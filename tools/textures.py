@@ -134,3 +134,23 @@ art("bedrock/corner_top_left", curl)
 art("bedrock/corner_top_right", curl, flip_x=True)
 art("bedrock/corner_bottom_left", curl, flip_y=True)
 art("bedrock/corner_bottom_right", curl, flip_x=True, flip_y=True)
+
+art("create/bolt", [
+    "kkkkkk",
+    "kwhhlk",
+    "khkwmk",
+    "khwlmk",
+    "klmmdk",
+    "kkkkkk",
+])
+
+def create_slot(x, y):
+    e = edge(x, y)
+    if corner(x, y) == 0: return 0, 0
+    if e == 0: return 8, 255
+    if (x in (2, 17)) and (y in (2, 17)): return 255, 255
+    if e == 1: return (225 if y == 1 or x == 1 else 120), 255
+    if e == 2: return (90 if y == 2 or x == 2 else 150), 255
+    return 34, 235
+
+save("create/slot", 20, 20, create_slot)
