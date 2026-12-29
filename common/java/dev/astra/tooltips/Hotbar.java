@@ -25,10 +25,7 @@ public final class Hotbar {
     private static ItemStack last = ItemStack.EMPTY;
     private static long time;
     private static float shown;
-    private static final Spring widen = new Spring();
-    private static final Spring grow = new Spring();
-    private static final Spring lift = new Spring();
-    private static int head;
+    private static final Spring bump = new Spring();
     private static List<ClientTooltipComponent> lines;
     private static Font font;
     private static int targetWidth;
@@ -48,7 +45,6 @@ public final class Hotbar {
         float delta = Math.min(now - time, 1000);
         boolean gap = delta > 300 || shown <= 0;
         int previousWidth = targetWidth;
-        int previousHeight = targetHeight;
         boolean fresh = gap || !config.animation;
         time = now;
         drawn = true;
@@ -79,28 +75,20 @@ public final class Hotbar {
         LOOK.kind = kind;
         LOOK.foil = stack.hasFoil();
         LOOK.color = config.color(kind);
-        LOOK.recolor = Math.min(1, LOOK.recolor + delta / 160);
+        LOOK.recolor = Math.min(1, LOOK.recolor + delta / 70);
 
         LOOK.leaving = ARGB.alpha(color) < 255;
         if (!config.animation) shown = LOOK.leaving ? 0 : 1;
         else if (LOOK.leaving) shown = Math.max(0, shown - Math.min(delta, 40) / EXIT);
         else shown = Math.min(1, shown + Math.min(delta, 40) / 130);
 
-        int nextHead = lines.getFirst() instanceof Card v ? v.head() : 0;
-        if (fresh) {
-            widen.stop();
-            grow.stop();
-            lift.stop();
-        } else {
-            widen.step(delta);
-            grow.step(delta);
-            lift.step(delta);
-            widen.push(previousWidth - targetWidth);
-            grow.push(previousHeight - targetHeight);
-            lift.push(head - nextHead);
+        if (fresh) bump.stop();
+        else bump.step(delta);
+        if (different && !fresh) {
+            float change = Math.clamp(previousWidth / (float) targetWidth - 1, -0.12f, 0.12f);
+            bump.stop();
+            bump.push(Math.abs(change) < 0.07f ? -0.07f : change);
         }
-        head = nextHead;
-        LOOK.headShift = Math.round(lift.value);
         float share = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
         float wiggle = stack.isDamageableItem() ? 1 : 0;
         float ease = fresh ? 0 : (float) Math.exp(-delta / 110);
@@ -129,7 +117,7 @@ public final class Hotbar {
         float gone = Mth.square(1 - shown);
         LOOK.alpha = LOOK.leaving ? 1 - gone : shown;
         if (LOOK.alpha <= 0.03f) return;
-        float scale = LOOK.leaving ? 1 - 0.25f * gone : 1;
+        float scale = (LOOK.leaving ? 1 - 0.25f * gone : 1) * (1 + bump.value);
         float drop = !Config.get().animation ? 0 : gone * (LOOK.leaving ? 14 : 6);
         int left = (graphics.guiWidth() - targetWidth) / 2;
         int top = bottom - targetHeight;
@@ -139,7 +127,7 @@ public final class Hotbar {
         graphics.pose().translate(center, bottom + Tooltips.snap(drop));
         graphics.pose().scale(scale, scale);
         graphics.pose().translate(-center, -bottom);
-        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, targetWidth + widen.value, targetHeight + grow.value, now);
+        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, now);
         graphics.pose().popMatrix();
     }
 

@@ -21,7 +21,6 @@ public final class Tooltips {
     private static final float FADE_IN = 130;
     private static final float FADE_OUT = 170;
     private static final float GLIDE = 45;
-    private static final float REVEAL = 100;
 
     static final float RIPPLE = 850;
     private static final int RIPPLES = 5;
@@ -91,6 +90,7 @@ public final class Tooltips {
     }
 
     public static void end(GuiGraphicsExtractor graphics) {
+        if (pushed) graphics.pose().popMatrix();
         if (clipped) graphics.disableScissor();
         if (pushed) graphics.pose().popMatrix();
         clipped = false;
@@ -100,10 +100,8 @@ public final class Tooltips {
 
     public static int fade(int color) {
         if (!pushed) return color;
-        float reveal = Config.get().animation ? Mth.clamp(0.45f + 0.55f * (time - changed) / REVEAL, 0, 1) : 1;
-        float shade = alpha * reveal;
-        if (shade >= 1) return color;
-        return ARGB.color((int) (ARGB.alpha(color) * shade), color);
+        if (alpha >= 1) return color;
+        return ARGB.color((int) (ARGB.alpha(color) * alpha), color);
     }
 
     static int headShift() {
@@ -197,7 +195,7 @@ public final class Tooltips {
         glideHeight.step(delta);
         glideHead.step(delta);
         headShift = Math.round(glideHead.value);
-        recolor = Math.min(1, recolor + delta / 160);
+        recolor = Math.min(1, recolor + delta / 70);
 
         boolean astra = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.VANILLA;
         float shrink = astra ? 0.04f : 0.08f;
@@ -226,9 +224,15 @@ public final class Tooltips {
         panels(graphics, card, kind, foil, x, y, currentWidth, currentHeight, height, alpha, now);
         graphics.pose().popMatrix();
         if (glideWidth.value != 0 || glideHeight.value != 0) {
-            graphics.enableScissor((int) Math.floor(x + lead) - 3, y - 3, (int) Math.ceil(x + lead + currentWidth) + 3, (int) Math.ceil(y + currentHeight) + 3);
+            graphics.enableScissor((int) Math.floor(x + lead) - 30, y - 3, (int) Math.ceil(x + lead + currentWidth) + 30, (int) Math.ceil(y + currentHeight) + 3);
             clipped = true;
         }
+        float fitted = Math.min(1, currentWidth / width);
+        float pivot = centered ? x + width / 2f : x;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(pivot, y);
+        graphics.pose().scale(fitted, fitted);
+        graphics.pose().translate(-pivot, -y);
     }
 
     private static void panels(GuiGraphicsExtractor graphics, Card card, Kind kind, boolean foil, int x, int y, float width, float height, int full, float alpha, long now) {
@@ -259,18 +263,17 @@ public final class Tooltips {
         float level;
         float swing;
         long changed;
-        int headShift;
         final ArrayDeque<Ripple> ripples = new ArrayDeque<>();
     }
 
-    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float shownWidth, float shownHeight, long now) {
+    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, long now) {
         var saved = ripples;
         int savedColor = color, savedOld = oldColor;
         float savedRecolor = recolor, savedAlpha = alpha, savedLevel = level, savedSwing = swing, savedScroll = scroll;
         long savedTime = time, savedChanged = changed;
         boolean savedPushed = pushed, savedClosing = closing;
         int savedShift = headShift;
-        headShift = look.headShift;
+        headShift = 0;
         ripples = look.ripples;
         color = look.color;
         oldColor = look.oldColor;
@@ -285,19 +288,7 @@ public final class Tooltips {
         closing = look.leaving;
 
         var card = lines.getFirst() instanceof Card v ? v : null;
-        float left = x + (width - shownWidth) / 2;
-        float top = y + height - shownHeight;
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(snap(left) - Math.round(left), snap(top) - Math.round(top));
-        panels(graphics, card, look.kind, look.foil, Math.round(left), Math.round(top), shownWidth, shownHeight, height, alpha, now);
-        graphics.pose().popMatrix();
-        boolean resizing = Math.abs(shownWidth - width) > 0.2f || Math.abs(shownHeight - height) > 0.2f;
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(Config.get().theme == Theme.VANILLA ? 0 : snap(left - x), snap(top - y));
-        if (resizing) graphics.pose().pushMatrix();
-        if (resizing) graphics.pose().translate(-(Config.get().theme == Theme.VANILLA ? 0 : snap(left - x)), -snap(top - y));
-        if (resizing) graphics.enableScissor((int) left - 3, (int) top - 3, (int) Math.ceil(left + shownWidth) + 3, (int) Math.ceil(top + shownHeight) + 3);
-        if (resizing) graphics.pose().popMatrix();
+        panels(graphics, card, look.kind, look.foil, x, y, width, height, height, alpha, now);
         int line = y;
         for (var part : lines) {
             part.extractText(graphics, font, x, line);
@@ -308,8 +299,6 @@ public final class Tooltips {
             part.extractImage(font, x, line, width, height, graphics);
             line += part.getHeight(font);
         }
-        if (resizing) graphics.disableScissor();
-        graphics.pose().popMatrix();
 
         ripples = saved;
         color = savedColor;
