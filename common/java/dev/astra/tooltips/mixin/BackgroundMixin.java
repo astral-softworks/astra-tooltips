@@ -1,5 +1,6 @@
 package dev.astra.tooltips.mixin;
 
+import dev.astra.tooltips.Config;
 import dev.astra.tooltips.Tooltips;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
@@ -14,7 +15,7 @@ public abstract class BackgroundMixin {
 
     @Inject(method = "extractTooltipBackground", at = @At("HEAD"), cancellable = true)
     private static void astra$background(GuiGraphicsExtractor graphics, int x, int y, int width, int height, Identifier style, CallbackInfo info) {
-        if (style != null) return;
+        if (style != null || !Config.get().enabled) return;
         Tooltips.draw(graphics, x, y, width, height);
         info.cancel();
     }

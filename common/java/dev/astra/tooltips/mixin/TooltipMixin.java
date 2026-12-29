@@ -1,6 +1,7 @@
 package dev.astra.tooltips.mixin;
 
 import dev.astra.tooltips.Card;
+import dev.astra.tooltips.Config;
 import dev.astra.tooltips.Tooltips;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -36,6 +37,10 @@ public abstract class TooltipMixin {
     private void astra$content(Font font, List<ClientTooltipComponent> lines, int x, int y, ClientTooltipPositioner positioner, Identifier style, boolean replace, CallbackInfo info) {
         astra$lines = null;
         if (lines.isEmpty() || deferredTooltip != null && !replace) return;
+        if (!Config.get().enabled) {
+            Tooltips.queue((Tooltips.Content) null);
+            return;
+        }
         if (style == null) astra$lines = Card.wrap(Tooltips.stack(), lines, font);
         var content = style == null ? new Tooltips.Content(font, astra$lines, x, y, positioner) : null;
         Tooltips.queue(content);

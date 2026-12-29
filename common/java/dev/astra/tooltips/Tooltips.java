@@ -141,7 +141,7 @@ public final class Tooltips {
 
     public static void finish(GuiGraphicsExtractor graphics) {
         if (!shown && alpha > 0) {
-            if (content == null || screen != Minecraft.getInstance().screen || !Config.get().animation) {
+            if (content == null || screen != Minecraft.getInstance().screen || !Config.get().animation || !Config.get().enabled) {
                 alpha = 0;
             } else {
                 closing = true;
@@ -184,7 +184,7 @@ public final class Tooltips {
         float scale = 1 - shrink + shrink * (1 - (1 - alpha) * (1 - alpha));
         float currentWidth = snap(width + offsetWidth);
         float currentHeight = snap(height + offsetHeight);
-        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), astra ? 10 : 7) - x;
+        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), Config.get().theme == Theme.VANILLA ? 13 : astra ? 10 : 7) - x;
         float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), 10) - y;
         scrollLimit = height + 20 - graphics.guiHeight();
         scrollTarget = Mth.clamp(scrollTarget, 0, Math.max(0, scrollLimit));
@@ -205,9 +205,12 @@ public final class Tooltips {
             int split = card.split();
             float box = currentHeight - (height - card.modelHeight());
             float body = currentHeight - (height - card.content());
-            Painter.draw(graphics, kind, foil, color(), x, y, card.modelWidth(), box, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
+            int lift = Config.get().theme == Theme.VANILLA ? 3 : 0;
+            Painter.draw(graphics, kind, foil, color(), x, y - lift, card.modelWidth(), box + lift, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
+            if (lift > 0) Painter.shape(0);
             Painter.draw(graphics, kind, foil, color(), x + split, y, currentWidth - split, body, 10, 10, alpha, now);
         } else {
+            if (card != null) Painter.shape(card.head());
             Painter.draw(graphics, kind, foil, color(), x, y, currentWidth, currentHeight, focusX, focusY, alpha, now);
         }
         if (offsetWidth != 0 || offsetHeight != 0) {

@@ -14,14 +14,6 @@ public final class Painter {
 
     private static final int MARGIN = 20;
     private static final float WAVE = Mth.TWO_PI / 15;
-    private static final String[][] CORNERS = {
-            {"", "", "", "...ooo", "...oko", "...ooo"},
-            {"", "", "..ooooo", "..okkko", "..okloo", "..okkko", "..ooooo"},
-            {"", ".ooooooo", ".okkkkko", ".okoooko", ".okolooo", ".okokkk", ".okooo", ".okkk", ".ooo"},
-            {"oooooo.oo.o", "okkkkk", "okooooooo.o", "okokkk", "okokolo", "okokl", "..oko.oooo.oo.o",
-                    "o.o...o", "o.....o", "", "o.....o", "", "......o"},
-            {"ooo.ooooooo.oo.o", "olokkk", "ooooooooooo", "..oko", "o.ooooo", "o.okolo", "o.okooooooo.oo.o",
-                    "o.o...o", "o.o...o", "o.....o", "o", "......o", "o.....o", "", "o"}};
     private static final Outline OUTLINE = new Outline();
 
     private final Mesh mesh;
@@ -30,7 +22,7 @@ public final class Painter {
     private final boolean foil;
     private final int color;
     private final float left;
-    private final float top;
+    private float top;
     private final float right;
     private final float bottom;
     private final float focusX;
@@ -52,10 +44,17 @@ public final class Painter {
         this.now = now;
     }
 
+    private static final int BANNER = 15;
+    private static int head = -1;
+
+    static void shape(int value) {
+        head = value;
+    }
+
     public static void draw(GuiGraphicsExtractor graphics, Kind kind, boolean foil, int color, int x, int y, float width, float height, int focusX, int focusY, float alpha, long now) {
         var config = Config.get();
         int padX = config.theme == Theme.ASTRA || config.theme == Theme.VANILLA ? 7 : 4;
-        int padY = config.theme == Theme.ASTRA || config.theme == Theme.VANILLA ? 6 : 4;
+        int padY = config.theme == Theme.ASTRA ? 6 : 4;
         var area = new ScreenRectangle(x - padX - MARGIN, y - padY - MARGIN, (int) width + padX * 2 + 1 + MARGIN * 2, (int) height + padY * 2 + 1 + MARGIN * 2);
         var mesh = new Mesh(graphics.pose(), area, alpha);
         var painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
@@ -67,14 +66,14 @@ public final class Painter {
             case VANILLA -> painter.vanilla();
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        head = -1;
         ornaments(graphics, config, kind, color, x - 4, y - 4, x + width + 4, y + height + 4, alpha);
     }
 
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
         var theme = Config.get().theme;
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
-        else if (theme == Theme.VANILLA) well(graphics, x, y, color, alpha);
-        else if (theme != Theme.JADE) sprite(graphics, theme, "slot", x, y, 20, 20, color, alpha);
+        else if (theme != Theme.JADE && theme != Theme.VANILLA) sprite(graphics, theme, "slot", x, y, 20, 20, color, alpha);
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
@@ -82,13 +81,6 @@ public final class Painter {
         if (theme == Theme.JADE) return;
         if (theme == Theme.ASTRA) {
             wave(graphics, x, y, width, color, alpha);
-            return;
-        }
-        if (theme == Theme.VANILLA) {
-            var line = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
-            line.horizontal(x, y, x + width / 2f, y + 1, argb(color, 40), argb(color, 255));
-            line.horizontal(x + width / 2f, y, x + width, y + 1, argb(color, 255), argb(color, 40));
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(line);
             return;
         }
         if (theme == Theme.BEDROCK) color = mix(color, 0xFFD060, 0.5f);
@@ -144,20 +136,6 @@ public final class Painter {
         graphics.pose().translate(x, y);
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, id, 0, 0, width, height, argb(color, (int) (255 * alpha)));
         graphics.pose().popMatrix();
-    }
-
-    private static void well(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
-        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, Card.BADGE, Card.BADGE), alpha);
-        int end = x + Card.BADGE;
-        int bottom = y + Card.BADGE;
-        int fill = argb(mix(0x060507, color, 0.24f), 255);
-        int line = argb(color, 110);
-        mesh.rect(x + 1, y + 1, end - 1, bottom - 1, fill);
-        mesh.rect(x + 1, y, end - 1, y + 1, line);
-        mesh.rect(x + 1, bottom - 1, end - 1, bottom, line);
-        mesh.rect(x, y + 1, x + 1, bottom - 1, line);
-        mesh.rect(end - 1, y + 1, end, bottom - 1, line);
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     private static void badge(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
@@ -566,50 +544,76 @@ public final class Painter {
 
     private void vanilla() {
         int tier = kind.ordinal();
+        float origin = top + 4;
+        float banner = origin + (head > 0 ? head : -2);
+        if (head >= 0) top = head > 0 ? origin + head - 6 : origin - 7;
         OUTLINE.set(left, top, right, bottom, 1);
         if (config.glow && tier >= 3) glow(0.45f, 6);
 
-        int edge = argb(mix(0x050406, color, 0.08f), panel(255));
-        mesh.rect(left, top - 1, right, top, edge);
-        mesh.rect(left, bottom, right, bottom + 1, edge);
-        mesh.rect(left - 1, top, left, bottom, edge);
-        mesh.rect(right, top, right + 1, bottom, edge);
-        int upper = argb(mix(0x060507, color, 0.13f), panel(246));
-        int lower = argb(mix(0x060507, color, 0.07f), panel(246));
-        mesh.vertical(left, top, right, bottom, upper, lower);
+        int dark = mix(0x0E0710, color, 0.06f);
+        int back = argb(dark, panel(244));
+        mesh.rect(left + 1, top, right - 1, top + 1, back);
+        mesh.rect(left, top + 1, right, bottom - 1, back);
+        mesh.rect(left + 1, bottom - 1, right - 1, bottom, back);
         shimmer();
 
-        int bright = argb(color, panel(tier == 0 ? 90 : 255));
-        frame(bright, bright);
-        if (tier == 0) return;
-        int light = argb(mix(color, 0xFFFFFF, 0.5f), panel(255));
-        String[] art = CORNERS[tier - 1];
-        for (int row = 0; row < art.length; row++) {
-            for (int column = 0; column < 17; column++) {
-                char pixel = at(art, row, column);
-                int tint;
-                if (pixel == 'o') tint = bright;
-                else if (pixel == 'l') tint = light;
-                else if ((row < 4 || column < 4) && (at(art, row - 1, column) != '.' || at(art, row + 1, column) != '.'
-                        || at(art, row, column - 1) != '.' || at(art, row, column + 1) != '.')) tint = edge;
-                else if (pixel == 'k') tint = edge;
-                else continue;
-                for (int side = 0; side < 4; side++) {
-                    boolean across = (side & 1) != 0;
-                    boolean down = (side & 2) != 0;
-                    if (across && column - 4 >= (right - left) / 2 - 1 || down && row - 4 >= (bottom - top) / 2 - 1) continue;
-                    float x = across ? right - 2 - (column - 4) : left + 1 + (column - 4);
-                    float y = down ? bottom - 2 - (row - 4) : top + 1 + (row - 4);
-                    mesh.rect(x, y, x + 1, y + 1, tint);
-                }
-            }
-        }
+        int upper = argb(color, panel(255));
+        int lower = argb(mix(color, 0x000000, 0.6f), panel(255));
+        mesh.vertical(left + 1, top + 2, left + 2, bottom - 2, upper, lower);
+        mesh.vertical(right - 2, top + 2, right - 1, bottom - 2, upper, lower);
+        mesh.rect(left + 1, bottom - 2, right - 1, bottom - 1, lower);
+        if (head < 0) mesh.rect(left + 1, top + 1, right - 1, top + 2, upper);
+        if (tier >= 3) gem((int) ((left + right) / 2), (int) bottom - 2, edge(dark));
+        if (head > 0) medallion((int) ((left + right) / 2), (int) origin, edge(dark));
+        if (head >= 0) banner((int) left - 5, (int) banner, (int) (right - left) + 10, tier);
         if (config.sparkles && tier >= 2) flecks(Math.min(tier, 4));
     }
 
-    private static char at(String[] art, int row, int column) {
-        if (row < 0 || row >= art.length || column < 0 || column >= art[row].length()) return '.';
-        return art[row].charAt(column);
+    private int edge(int dark) {
+        return argb(mix(dark, 0x000000, 0.4f), panel(255));
+    }
+
+    private void gem(int x, int y, int outline) {
+        int bright = argb(mix(color, 0xFFFFFF, 0.35f), panel(255));
+        for (int row = -3; row <= 3; row++) {
+            int half = 3 - Math.abs(row);
+            mesh.rect(x - half - 1, y + row, x + half + 2, y + row + 1, outline);
+            mesh.rect(x - half, y + row, x + half + 1, y + row + 1, row < 0 ? bright : argb(color, panel(255)));
+        }
+    }
+
+    private void medallion(int center, int y, int outline) {
+        int width = head > 30 ? head + 2 : head;
+        int x = center - width / 2;
+        int line = argb(color, panel(255));
+        int back = argb(mix(0x0E0710, color, 0.14f), panel(250));
+        for (int row = 0; row < head; row++) {
+            int cut = Math.max(0, Math.max(4 - row, 4 - (head - 1 - row)));
+            mesh.rect(x + cut - 1, y + row, x + width - cut + 1, y + row + 1, outline);
+            mesh.rect(x + cut, y + row, x + width - cut, y + row + 1, line);
+            if (row > 0 && row < head - 1) mesh.rect(x + cut + 1, y + row, x + width - cut - 1, y + row + 1, back);
+        }
+    }
+
+    private void banner(int x, int y, int width, int tier) {
+        int fill = argb(mix(color, 0x000000, tier == 0 ? 0.45f : 0.32f), panel(255));
+        int light = argb(mix(color, 0xFFFFFF, 0.35f), panel(255));
+        int shade = argb(mix(color, 0x000000, 0.65f), panel(255));
+        int outline = argb(0x0A060E, panel(255));
+        for (int row = 0; row < BANNER; row++) {
+            int notch = Math.round(5 * (1 - Math.abs(row - 7) / 7f));
+            int from = x + notch;
+            int to = x + width - notch;
+            boolean rim = row == 0 || row == BANNER - 1;
+            mesh.rect(from, y + row, to, y + row + 1, rim ? outline : row == 1 ? light : row == BANNER - 2 ? shade : fill);
+            mesh.rect(from, y + row, from + 1, y + row + 1, outline);
+            mesh.rect(to - 1, y + row, to, y + row + 1, outline);
+        }
+        if (tier < 4) return;
+        for (int side : new int[]{x + 7, x + width - 8}) {
+            mesh.rect(side, y + 6, side + 1, y + 9, light);
+            mesh.rect(side - 1, y + 7, side + 2, y + 8, light);
+        }
     }
 
     private void flecks(int tier) {

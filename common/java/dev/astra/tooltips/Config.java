@@ -27,6 +27,7 @@ public final class Config {
     public boolean popup = true;
     public boolean flat = false;
     public boolean separate = false;
+    public boolean enabled = true;
     public boolean glow = true;
     public boolean sparkles = true;
     public boolean rays = true;

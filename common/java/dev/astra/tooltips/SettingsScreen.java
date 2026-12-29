@@ -35,6 +35,8 @@ public final class SettingsScreen extends Screen {
                     config.theme = v;
                     rebuildWidgets();
                 }));
+        addRenderableWidget(CycleButton.onOffBuilder(config.enabled)
+                .create(width - 134, 2, 130, 20, Component.literal("Custom tooltips"), (button, v) -> config.enabled = v));
         toggle(1, "Animation", config.animation, v -> config.animation = v);
         toggle(2, "Glow", config.glow, v -> config.glow = v);
         if (config.theme == Theme.ASTRA) toggle(3, "Wavy line", config.wavy, v -> config.wavy = v);
@@ -81,8 +83,9 @@ public final class SettingsScreen extends Screen {
             int y = 26 + ROW * kind.ordinal();
             graphics.text(font, name(kind), start + 136, y + 6, 0xFFFFFFFF);
             boolean foil = kind == Kind.ENCHANTED;
-            Painter.draw(graphics, kind, foil, Config.get().color(kind), start + 268, 34 + 31 * kind.ordinal(), 130, 8, 6, 4, 1f, Util.getMillis());
-            graphics.text(font, name(kind) + " item", start + 268, 34 + 31 * kind.ordinal(), 0xFFFFFFFF);
+            Painter.shape(0);
+            Painter.draw(graphics, kind, foil, Config.get().color(kind), start + 268, 34 + 31 * kind.ordinal(), 130, 11, 6, 4, 1f, Util.getMillis());
+            graphics.text(font, name(kind) + " item", start + 268, (Config.get().theme == Theme.VANILLA ? 36 : 34) + 31 * kind.ordinal(), 0xFFFFFFFF);
         }
     }
 

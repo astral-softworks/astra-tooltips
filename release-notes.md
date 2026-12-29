@@ -1,4 +1,4 @@
-- New Enhanced Vanilla theme with rarity frames, enchantment level badges and rarity and type tags (hold Shift for stats)
+- New Enhanced Vanilla theme with a rarity banner, the item or 3D model on top, coloured enchantment levels and rarity and type tags (hold Shift for stats)
 - Redesigned Astra theme, with a durability line that can be wavy or straight
 - New preview settings: 3D, 3D in its own box, 2D or off, plus a preview pop toggle
-- Items without a 3D model get a 2D preview in Enhanced Vanilla
+- A Custom tooltips switch to go back to the default Minecraft tooltips

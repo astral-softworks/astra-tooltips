@@ -51,6 +51,7 @@ public final class Preview {
         float fit = Math.min(boxHeight * 0.87f / height, boxWidth * 0.9f / length);
         if (last.is(Items.DRAGON_HEAD)) fit *= 0.68f;
         if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;
+        if (boxWidth == boxHeight && entity.getType() == EntityType.HORSE) fit *= 0.8f;
 
         var state = state(entity);
         state.shadowPieces.clear();

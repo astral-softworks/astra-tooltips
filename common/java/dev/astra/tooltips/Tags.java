@@ -36,7 +36,6 @@ final class Tags {
             ".#### #.... .###. ....# ####.", "##### ..#.. ..#.. ..#.. ..#..", "#...# #...# #...# #...# .###.",
             "#...# #...# .#.#. .#.#. ..#..", "#...# #...# #.#.# ##.## #...#", "#...# .#.#. ..#.. .#.#. #...#",
             "#...# .#.#. ..#.. ..#.. ..#..", "##### ...#. ..#.. .#... #####"};
-    private static final String SERIF_V = "##.## .#.#. .#.#. ..#.. ..#..";
     private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
 
     private static int scale() {
@@ -124,70 +123,50 @@ final class Tags {
     }
 
     static int width(Font font, Component label) {
-        return width(font, label, false);
-    }
-
-    private static int width(Font font, Component label, boolean numeral) {
         var text = label.getString().toUpperCase(Locale.ROOT);
-        if (!pixel(text)) return font.width(label) + 4;
-        return numeral ? measure(text, true) + 4 : units(measure(text, false) + 6);
+        return pixel(text) ? units(measure(text) + 6) : font.width(label) + 4;
     }
 
-    private static String glyph(char letter, boolean numeral) {
-        return numeral && letter == 'V' ? SERIF_V : GLYPHS[LETTERS.indexOf(letter)];
+    private static String glyph(char letter) {
+        return GLYPHS[LETTERS.indexOf(letter)];
     }
 
-    private static int gap(String text, int i, boolean numeral) {
-        return numeral && text.charAt(i - 1) == 'I' && text.charAt(i) == 'I' ? -1 : 1;
-    }
-
-    private static int measure(String text, boolean numeral) {
-        int width = 0;
-        for (int i = 0; i < text.length(); i++) {
-            if (i > 0) width += gap(text, i, numeral);
-            width += text.charAt(i) == ' ' ? 3 : glyph(text.charAt(i), numeral).indexOf(' ');
-        }
+    private static int measure(String text) {
+        int width = Math.max(0, text.length() - 1);
+        for (int i = 0; i < text.length(); i++) width += text.charAt(i) == ' ' ? 3 : glyph(text.charAt(i)).indexOf(' ');
         return width;
     }
 
     static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color) {
-        draw(graphics, font, label, x, y, color, false);
-    }
-
-    private static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color, boolean numeral) {
         var text = label.getString().toUpperCase(Locale.ROOT);
         boolean pixel = pixel(text);
-        float size = pixel && !numeral ? unit() / (float) scale() : 1;
-        int measured = pixel ? measure(text, numeral) : font.width(label);
-        int pad = pixel && !numeral ? 3 : 2;
-        int width = measured + pad * 2;
-        int base = numeral ? 7 : 8;
+        float size = pixel ? unit() / (float) scale() : 1;
+        int width = pixel ? measure(text) + 6 : font.width(label) + 4;
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
         graphics.pose().scale(size, size);
         fill(graphics, 1, 0, width - 1, 1, Painter.mix(color, 0xFFFFFF, 0.3f));
-        fill(graphics, 0, 1, width, base, color);
-        fill(graphics, 1, base, width - 1, base + 1, Painter.mix(color, 0x000000, 0.45f));
-        fill(graphics, 0, base - 1, 1, base, Painter.mix(color, 0x000000, 0.3f));
-        fill(graphics, width - 1, base - 1, width, base, Painter.mix(color, 0x000000, 0.3f));
+        fill(graphics, 0, 1, width, 8, color);
+        fill(graphics, 1, 8, width - 1, 9, Painter.mix(color, 0x000000, 0.45f));
+        fill(graphics, 0, 7, 1, 8, Painter.mix(color, 0x000000, 0.3f));
+        fill(graphics, width - 1, 7, width, 8, Painter.mix(color, 0x000000, 0.3f));
         if (!pixel) {
             graphics.text(font, label, 2, 0, 0xFFFFFFFF, false);
         } else {
-            int top = numeral ? 1 : 2;
-            letters(graphics, text, numeral, pad, top + 1, Painter.mix(color, 0x000000, 0.5f));
-            letters(graphics, text, numeral, pad, top, 0xFFFFFF);
+            letters(graphics, text, 3, 3, Painter.mix(color, 0x000000, 0.5f));
+            letters(graphics, text, 3, 2, 0xFFFFFF);
         }
         graphics.pose().popMatrix();
     }
 
-    private static void letters(GuiGraphicsExtractor graphics, String text, boolean numeral, int x, int y, int color) {
+    private static void letters(GuiGraphicsExtractor graphics, String text, int x, int y, int color) {
         for (int i = 0; i < text.length(); i++) {
-            if (i > 0) x += gap(text, i, numeral);
+            if (i > 0) x++;
             if (text.charAt(i) == ' ') {
                 x += 3;
                 continue;
             }
-            var rows = glyph(text.charAt(i), numeral).split(" ");
+            var rows = glyph(text.charAt(i)).split(" ");
             for (int row = 0; row < rows.length; row++) {
                 for (int column = 0; column < rows[row].length(); column++) {
                     if (rows[row].charAt(column) == '#') fill(graphics, x + column, y + row, x + column + 1, y + row + 1, color);
@@ -213,19 +192,18 @@ final class Tags {
 
         @Override
         public int getHeight(Font font) {
-            return 10;
+            return 11;
         }
 
         @Override
         public int getWidth(Font font) {
-            return font.width(name) + 3 + width(font, number(), true);
+            return font.width(name) + 4 + font.width(number());
         }
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-            graphics.text(font, name, x, y + 1, 0xFFFFFFFF);
-            int color = level >= 5 ? 0xE0303A : level == 4 ? 0x9A55F5 : level == 3 ? 0x3F6BE8 : 0x4FB82E;
-            draw(graphics, font, number(), x + font.width(name) + 3, y + 1, color, true);
+            graphics.text(font, name, x, y, 0xFFFFFFFF);
+            graphics.text(font, number(), x + font.width(name) + 4, y, 0xFF000000 | Painter.mix(Tooltips.color(), 0xFFFFFF, 0.45f));
         }
     }
 }
