@@ -44,6 +44,9 @@ public final class Tooltips {
     private static float offsetY;
     private static float offsetWidth;
     private static float offsetHeight;
+    private static float scroll;
+    private static float scrollTarget;
+    private static float scrollLimit;
     private static long time;
     private static long changed;
 
@@ -59,6 +62,12 @@ public final class Tooltips {
 
     public static void queue(Content content) {
         queued = content;
+    }
+
+    public static boolean scroll(double amount) {
+        if (alpha == 0 || scrollLimit <= 0 || content == null) return false;
+        scrollTarget = Mth.clamp(scrollTarget - (float) amount * 24, 0, scrollLimit);
+        return true;
     }
 
     public static void begin() {
@@ -144,8 +153,12 @@ public final class Tooltips {
         float scale = 0.92f + 0.08f * (1 - (1 - alpha) * (1 - alpha));
         float currentWidth = snap(width + offsetWidth);
         float currentHeight = snap(height + offsetHeight);
-        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth()) - x;
-        float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight()) - y;
+        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), 7) - x;
+        float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), 10) - y;
+        scrollLimit = height + 20 - graphics.guiHeight();
+        scrollTarget = Mth.clamp(scrollTarget, 0, Math.max(0, scrollLimit));
+        scroll = Config.get().animation ? scrollTarget + settle((scroll - scrollTarget) * keep) : scrollTarget;
+        moveY -= snap(scroll);
         float centerX = x + currentWidth / 2;
         float centerY = y + currentHeight / 2;
         graphics.pose().pushMatrix();
@@ -177,6 +190,7 @@ public final class Tooltips {
         int shade = color();
         if (different) {
             last = stack.copy();
+            scrollTarget = 0;
             kind = Kind.of(stack);
             foil = stack.hasFoil();
         }
@@ -186,6 +200,7 @@ public final class Tooltips {
         if (!visible) {
             offsetX = offsetY = offsetWidth = offsetHeight = 0;
             recolor = 1;
+            scroll = scrollTarget = 0;
         } else if (different || newWidth != width || newHeight != height) {
             offsetX += x - newX;
             offsetY += y - newY;
@@ -203,8 +218,8 @@ public final class Tooltips {
         alpha = Config.get().animation ? Math.min(1, alpha + Mth.clamp(delta, 1, 40) / FADE_IN) : 1;
     }
 
-    private static float fit(float position, float size, int limit) {
-        return Math.max(7, Math.min(position, limit - size - 7));
+    private static float fit(float position, float size, int limit, int margin) {
+        return Math.max(margin, Math.min(position, limit - size - margin));
     }
 
     private static float settle(float offset) {

@@ -50,7 +50,7 @@ public final class Card implements ClientTooltipComponent {
     }
 
     public int focusY() {
-        return side > 0 ? height / 2 : 10;
+        return side > 0 ? lift() + Preview.HEIGHT / 2 : 10;
     }
 
     @Override
@@ -66,12 +66,12 @@ public final class Card implements ClientTooltipComponent {
             width += ICON;
         }
         for (var line : body) width = Math.max(width, line.getWidth(font));
-        return Config.get().theme == Theme.DUNGEONS ? width + side | 1 : width + side;
+        return Config.get().theme == Theme.DUNGEONS || Config.get().theme == Theme.BEDROCK ? width + side | 1 : width + side;
     }
 
     @Override
     public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-        if (side > 0) Painter.stage(graphics, x, y, Preview.WIDTH, height, Tooltips.color(), Tooltips.alpha());
+        if (side > 0) Painter.stage(graphics, x, y + lift(), Preview.WIDTH, Preview.HEIGHT, Tooltips.color(), Tooltips.alpha());
         x += side;
         int width = getWidth(font) - side;
         if (icon) {
@@ -93,7 +93,7 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
-        if (side > 0) Preview.draw(graphics, x, y + (this.height - Preview.HEIGHT) / 2, Tooltips.pop(60, 380), Util.getMillis());
+        if (side > 0) Preview.draw(graphics, x, y + lift(), Tooltips.pop(60, 380), Util.getMillis());
         x += side;
         if (icon) {
             float pop = Tooltips.pop(0, 300);
@@ -109,6 +109,10 @@ public final class Card implements ClientTooltipComponent {
             if (!Tooltips.closing()) line.extractImage(font, x, y, width - side, height, graphics);
             y += line.getHeight(font);
         }
+    }
+
+    private int lift() {
+        return Math.min((height - Preview.HEIGHT) / 2, 8);
     }
 
     private int header(Font font) {

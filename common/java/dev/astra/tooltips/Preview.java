@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import org.joml.Quaternionf;
 import org.joml.Vector2f;
@@ -24,6 +25,7 @@ public final class Preview {
 
     public static final int WIDTH = 42;
     public static final int HEIGHT = 58;
+    private static final int MARGIN = 16;
     private static final List<EntityType<?>> PREFERRED = List.of(EntityType.HORSE, EntityType.WOLF, EntityType.NAUTILUS, EntityType.LLAMA, EntityType.HAPPY_GHAST);
 
     private static ItemStack last = ItemStack.EMPTY;
@@ -41,12 +43,14 @@ public final class Preview {
 
     public static void draw(GuiGraphicsExtractor graphics, int x, int y, float pop, long now) {
         if (entity == null || pop <= 0.02f) return;
-        var from = graphics.pose().transformPosition(x, y, new Vector2f());
-        var to = graphics.pose().transformPosition(x + WIDTH, y + HEIGHT, new Vector2f());
+        var from = graphics.pose().transformPosition(x - MARGIN, y - MARGIN, new Vector2f());
+        var to = graphics.pose().transformPosition(x + WIDTH + MARGIN, y + HEIGHT + MARGIN, new Vector2f());
         float width = entity.getBbWidth();
         float height = entity.getBbHeight();
         float length = entity instanceof ArmorStand ? width : width * 1.5f;
         float fit = Math.min((HEIGHT - 8) / height, (WIDTH - 4) / length);
+        if (last.is(Items.DRAGON_HEAD)) fit *= 0.68f;
+        if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;
 
         var state = state(entity);
         state.shadowPieces.clear();

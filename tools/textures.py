@@ -19,6 +19,13 @@ def save(name, width, height, pixel):
 
 SHADES = {".": (0, 0), "k": (8, 255), "d": (70, 255), "m": (130, 255), "l": (190, 255), "h": (235, 255), "w": (255, 255), "s": (255, 130), "t": (255, 60)}
 
+def outlined(rows):
+    rows = ["." * (len(rows[0]) + 2)] + ["." + row + "." for row in rows] + ["." * (len(rows[0]) + 2)]
+    def solid(x, y):
+        return 0 <= y < len(rows) and 0 <= x < len(rows[0]) and rows[y][x] != "."
+    return ["".join(c if c != "." else "k" if solid(x - 1, y) or solid(x + 1, y) or solid(x, y - 1) or solid(x, y + 1) else "."
+                    for x, c in enumerate(row)) for y, row in enumerate(rows)]
+
 def art(name, rows, flip_x=False, flip_y=False):
     if flip_y:
         rows = rows[::-1]
@@ -34,11 +41,12 @@ def corner(x, y):
     return min(x, 19 - x) + min(y, 19 - y)
 
 def astra_slot(x, y):
-    c, e = corner(x, y), edge(x, y)
-    if c < 2: return 0, 0
-    if e == 0 or c == 2: return (255 if x + y < 14 else 150), (230 if x + y < 14 else 170)
-    if e == 1: return 90, 110
-    return 60, 60 + (19 - y) * 3
+    corner = min(x, 19 - x) + min(y, 19 - y)
+    if corner < 2:
+        return 0, 0
+    if edge(x, y) == 0 or corner == 2:
+        return 255, 200
+    return 40, 150
 
 def dungeons_slot(x, y):
     c, e = corner(x, y), edge(x, y)
@@ -50,10 +58,10 @@ def dungeons_slot(x, y):
     return 45 - abs(x - 9) - abs(y - 9), 230
 
 def bedrock_slot(x, y):
-    e = edge(x, y)
-    if e == 0 and (y == 0 or x == 0) and x != 19 and y != 19: return 70, 255
-    if e == 0: return 220, 255
-    return 40, 170
+    if corner(x, y) == 0: return 0, 0
+    if edge(x, y) == 0: return 255, 210
+    if edge(x, y) == 1: return 0, 120
+    return 60, 90
 
 save("astra/slot", 20, 20, astra_slot)
 save("dungeons/slot", 20, 20, dungeons_slot)
@@ -100,3 +108,29 @@ art("astra/star", [
     ".....s.....",
     ".....t.....",
 ])
+
+crest = outlined([row + row[-2::-1] for row in [
+    "............h",
+    "......l....hw",
+    "...l..hl..hkw",
+    "l..hl.khl.hkh",
+    "hl.khl.khlkhw",
+    "khhkkhhkkhhhw",
+]])
+art("bedrock/crest_top", crest)
+art("bedrock/crest_bottom", crest, flip_y=True)
+
+curl = outlined([
+    "..hhwhhl",
+    ".hwkkmd.",
+    "hwhhk...",
+    "hkhw....",
+    "wkk.....",
+    "hm......",
+    "hd......",
+    "l.......",
+])
+art("bedrock/corner_top_left", curl)
+art("bedrock/corner_top_right", curl, flip_x=True)
+art("bedrock/corner_bottom_left", curl, flip_y=True)
+art("bedrock/corner_bottom_right", curl, flip_x=True, flip_y=True)

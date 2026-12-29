@@ -63,7 +63,9 @@ public final class Painter {
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
-        if (Config.get().theme == Theme.JADE) return;
+        var theme = Config.get().theme;
+        if (theme == Theme.JADE) return;
+        if (theme == Theme.BEDROCK) color = mix(color, 0xFFD060, 0.5f);
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
         mesh.horizontal(x, y, x + width, y + 1, argb(color, 170), argb(color, 0));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
@@ -94,6 +96,18 @@ public final class Painter {
             sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 7, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_bottom_right", right - 7, bottom - 7, 9, 9, color, alpha);
             sprite(graphics, theme, "gem", Tooltips.snap((left + right) / 2 - 4.5f), top - 6, 9, 9, color, alpha);
+        }
+        if (theme == Theme.BEDROCK && kind != Kind.COMMON) {
+            int trim = trim(kind, color);
+            sprite(graphics, theme, "corner_top_left", left - 2, top - 2, 10, 10, trim, alpha);
+            sprite(graphics, theme, "corner_top_right", right - 8, top - 2, 10, 10, trim, alpha);
+            sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 8, 10, 10, trim, alpha);
+            sprite(graphics, theme, "corner_bottom_right", right - 8, bottom - 8, 10, 10, trim, alpha);
+            if (right - left > 56) {
+                float x = Tooltips.snap((left + right) / 2 - 13.5f);
+                sprite(graphics, theme, "crest_top", x, top - 5, 27, 8, trim, alpha);
+                sprite(graphics, theme, "crest_bottom", x, bottom - 3, 27, 8, trim, alpha);
+            }
         }
         if (theme == Theme.ASTRA && kind != Kind.COMMON) {
             sprite(graphics, theme, "star", left - 5, top - 5, 11, 11, color, alpha);
@@ -164,13 +178,163 @@ public final class Painter {
     }
 
     private void bedrock() {
-        int back = argb(0x100110, panel(240));
+        boolean plain = kind == Kind.COMMON;
+        OUTLINE.set(left, top, right, bottom, 1);
+        if (config.glow && !plain) glow(0.9f, 10);
+
+        int back = argb(mix(0x100110, color, 0.06f), panel(244));
         mesh.rect(left + 1, top, right - 1, top + 1, back);
         mesh.rect(left + 1, bottom - 1, right - 1, bottom, back);
         mesh.rect(left, top + 1, right, bottom - 1, back);
+
+        if (config.glow) aura(plain ? 0.5f : 1);
+        int trim = trim(kind, color);
+        if (config.rays && !plain) {
+            ribbon(trim, 0, 6200);
+            ribbon(mix(color, 0xFFFFFF, 0.2f), 1, 7900);
+        }
+        rays(focusX, focusY);
         shimmer();
-        frame(argb(color, panel(255)), argb(color, panel(255)));
+
+        if (plain) {
+            int line = argb(color, panel(255));
+            frame(line, line);
+        } else {
+            gild(argb(trim, panel(255)), argb(color, panel(255)));
+        }
+        if (config.sparkles && !plain) {
+            glints(trim);
+            twinkles();
+        }
         sparkles(true);
+    }
+
+    private void aura(float strength) {
+        int columns = Math.max(2, (int) (right - left) / 8);
+        int rows = Math.max(2, (int) (bottom - top) / 8);
+        float w = (right - left - 2) / columns;
+        float h = (bottom - top - 2) / rows;
+        float[] above = new float[columns + 1];
+        float[] below = new float[columns + 1];
+        for (int row = 0; row <= rows; row++) {
+            float y = top + 1 + row * h;
+            for (int i = 0; i <= columns; i++) below[i] = haze(left + 1 + i * w, y) * strength;
+            for (int i = 0; row > 0 && i < columns; i++) {
+                float x = left + 1 + i * w;
+                mesh.rect(x, y - h, x + w, y, tint(above[i]), tint(below[i]), tint(below[i + 1]), tint(above[i + 1]));
+            }
+            var swap = above;
+            above = below;
+            below = swap;
+        }
+    }
+
+    private float haze(float x, float y) {
+        float time = now % 6283185 / 1000f;
+        x -= left;
+        y -= top;
+        float edge = Math.min(Math.min(x, right - left - x), Math.min(y, bottom - top - y));
+        float rim = Mth.square(1 - Math.min(edge / 20, 1)) * (0.75f + 0.25f * Mth.sin(x * 0.035f - y * 0.05f - time));
+        float cloud = 0.5f + 0.5f * Mth.sin(x * 0.03f + 1.8f * Mth.sin(y * 0.05f + time) + time);
+        return rim * 165 + cloud * cloud * 34;
+    }
+
+    private int tint(float strength) {
+        return argb(color, (int) (strength * config.amount * config.opacity));
+    }
+
+    private void ribbon(int tint, int index, int period) {
+        float time = now % 6283185 / 1000f;
+        float head = now % period / (float) period * 2.2f - 0.1f;
+        float width = right - left - 2;
+        float height = bottom - top - 4;
+        int points = 30;
+        float lastX = 0, lastY = 0, lastSize = 0;
+        int lastColor = 0;
+        for (int i = 0; i <= points; i++) {
+            float along = i / (float) points;
+            float place = index == 0 ? along : 1 - along;
+            float behind = head - place;
+            float light = behind < 0 ? Math.max(0, 1 + behind * 12) : Math.max(0, 1 - behind * 1.1f);
+            light *= Math.min(1, Math.min(along, 1 - along) * 8);
+            float x = left + 1 + along * width;
+            float wave = Mth.sin(along * 4.2f + time + index * 2.4f) * 0.3f + Mth.sin(along * 7.5f - time * 2 + index) * 0.1f;
+            float y = top + 2 + height * (index == 0 ? 0.66f : 0.36f) + wave * height;
+            float size = 3 + 7 * Mth.square(Mth.sin(along * 5 + time + index));
+            int shade = argb(tint, (int) (105 * light * Math.min(config.amount, 2)));
+            if (i > 0 && (shade | lastColor) >>> 24 != 0) {
+                strip(lastX, lastY, lastSize, lastColor, x, y, size, shade);
+                strip(lastX, lastY, -lastSize * 0.5f, lastColor, x, y, -size * 0.5f, shade);
+            }
+            lastX = x;
+            lastY = y;
+            lastSize = size;
+            lastColor = shade;
+        }
+    }
+
+    private void strip(float x0, float y0, float size0, int c0, float x1, float y1, float size1, int c1) {
+        mesh.quad(x0, inside(y0), c0, x1, inside(y1), c1, x1, inside(y1 + size1), c1 & 0xFFFFFF, x0, inside(y0 + size0), c0 & 0xFFFFFF);
+    }
+
+    private float inside(float y) {
+        return Mth.clamp(y, top + 2, bottom - 2);
+    }
+
+    private void glints(int tint) {
+        int count = (int) (4 * config.amount);
+        for (int i = 0; i < count; i++) {
+            float time = now % 100000000 / (1500 + noise(i, 21) * 1800) + noise(i, 22);
+            long cycle = (long) time;
+            float phase = time - cycle;
+            float x = left + 8 + noise(cycle * 17 + i, 23) * (right - left - 34) + phase * 12;
+            float y = top + 6 + noise(cycle * 17 + i, 24) * (bottom - top - 14) + phase * 4;
+            float fade = Mth.sin(phase * Mth.PI);
+            float length = 13 * fade;
+            int core = argb(mix(tint, 0xFFFFFF, 0.6f), (int) (170 * fade));
+            mesh.triangle(x + length, y + length * 0.32f + 0.4f, core, x + length, y + length * 0.32f - 0.4f, core, x, y, argb(tint, 0));
+        }
+    }
+
+    private void twinkles() {
+        for (int i = 0; i < 7; i++) {
+            float time = now % 100000000 / (900 + noise(i, 31) * 900) + noise(i, 32);
+            long cycle = (long) time;
+            float phase = time - cycle;
+            float angle = noise(cycle * 13 + i, 33) * Mth.TWO_PI;
+            float reach = 10 + noise(cycle * 13 + i, 34) * 5;
+            int x = (int) Mth.clamp(focusX + Mth.cos(angle) * reach, left + 3, right - 4);
+            int y = (int) Mth.clamp(focusY + Mth.sin(angle) * reach, top + 3, bottom - 4);
+            float fade = Mth.sin(phase * Mth.PI);
+            int arm = argb(mix(color, 0xFFFFFF, 0.45f), (int) (150 * fade));
+            if (fade > 0.55f) {
+                mesh.rect(x - 1, y, x + 2, y + 1, arm);
+                mesh.rect(x, y - 1, x + 1, y + 2, arm);
+            }
+            mesh.rect(x, y, x + 1, y + 1, argb(mix(color, 0xFFFFFF, 0.85f), (int) (255 * fade)));
+        }
+    }
+
+    private void gild(int corner, int middle) {
+        float cx = (left + right) / 2;
+        float cy = (top + bottom) / 2;
+        for (int i = 0; i < 2; i++) {
+            float y = i == 0 ? top + 1 : bottom - 2;
+            mesh.horizontal(left + 1, y, cx, y + 1, corner, middle);
+            mesh.horizontal(cx, y, right - 1, y + 1, middle, corner);
+            float x = i == 0 ? left + 1 : right - 2;
+            mesh.vertical(x, top + 2, x + 1, cy, corner, middle);
+            mesh.vertical(x, cy, x + 1, bottom - 2, middle, corner);
+        }
+    }
+
+    private static int trim(Kind kind, int color) {
+        return switch (kind) {
+            case RARE -> mix(color, 0xFFFFFF, 0.68f);
+            case CURSED -> mix(color, 0xFFB060, 0.7f);
+            case ENCHANTED -> mix(color, 0xFFFFFF, 0.65f);
+            default -> 0xFFD060;
+        };
     }
 
     private void jade() {

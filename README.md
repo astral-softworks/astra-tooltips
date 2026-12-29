@@ -6,6 +6,7 @@ Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
 - Effects by rarity: glow, sparkles, light rays, shimmer on enchanted items, drips on cursed items
 - Item icon, rarity line and a 3D preview for armor, elytra and animal gear
 - Tooltips glide and resize between items and fade out when you stop hovering
+- Long tooltips scroll with the mouse wheel
 - Press F8 in any inventory to open the settings, or edit `config/astra_tooltips.json`
 
 Fabric needs [Fabric API](https://modrinth.com/mod/fabric-api). NeoForge needs nothing else.
