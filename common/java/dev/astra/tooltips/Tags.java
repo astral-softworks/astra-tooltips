@@ -1,6 +1,7 @@
 package dev.astra.tooltips;
 
 import dev.astra.tooltips.mixin.TextTooltipAccessor;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
@@ -8,6 +9,8 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -16,40 +19,54 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
 final class Tags {
 
-    static final int HEIGHT = 9;
-    private static final String LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    private static final String LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private static final String[] GLYPHS = {
-            "010101111101101", "110101110101110", "011100100100011", "110101101101110", "111100110100111",
-            "111100110100100", "011100101101011", "101101111101101", "111010010010111", "001001001101010",
-            "101101110101101", "100100100100111", "101111111101101", "110101101101101", "010101101101010",
-            "110101110100100", "010101101110011", "110101110101101", "011100010001110", "111010010010010",
-            "101101101101111", "101101101101010", "101101111111101", "101101010101101", "101101010010010",
-            "111001010100111",
-            "111101101101111", "010110010010111", "110001010100111", "110001010001110", "101101111001001",
-            "111100110001110", "011100111101111", "111001010010010", "111101111101111", "111101111001110"};
+            ".###. #...# ##### #...# #...#", "####. #...# ####. #...# ####.", ".#### #.... #.... #.... .####",
+            "####. #...# #...# #...# ####.", "##### #.... ####. #.... #####", "##### #.... ####. #.... #....",
+            ".#### #.... #..## #...# .###.", "#...# #...# ##### #...# #...#", "### .#. .#. .#. ###",
+            "..### ...#. ...#. #..#. .##..", "#...# #..#. ###.. #..#. #...#", "#.... #.... #.... #.... #####",
+            "#...# ##.## #.#.# #...# #...#", "#...# ##..# #.#.# #..## #...#", ".###. #...# #...# #...# .###.",
+            "####. #...# ####. #.... #....", ".###. #...# #.#.# #..#. .##.#", "####. #...# ####. #..#. #...#",
+            ".#### #.... .###. ....# ####.", "##### ..#.. ..#.. ..#.. ..#..", "#...# #...# #...# #...# .###.",
+            "#...# #...# .#.#. .#.#. ..#..", "#...# #...# #.#.# ##.## #...#", "#...# .#.#. ..#.. .#.#. #...#",
+            "#...# .#.#. ..#.. ..#.. ..#..", "##### ...#. ..#.. .#... #####"};
+    private static final String SERIF_V = "##.## .#.#. .#.#. ..#.. ..#..";
     private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+
+    private static int scale() {
+        return Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+    }
+
+    private static int unit() {
+        return Math.max(1, Math.round(scale() * 2 / 3f));
+    }
+
+    private static int units(int gui) {
+        return Mth.ceil(gui * unit() / (float) scale());
+    }
+
+    static int height() {
+        return units(9);
+    }
 
     static List<ClientTooltipComponent> enchantments(ItemStack stack, List<ClientTooltipComponent> lines) {
         var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
         var result = new ArrayList<>(lines);
         for (int i = 0; i < result.size(); i++) {
             if (!(result.get(i) instanceof ClientTextTooltip line)) continue;
-            var text = new StringBuilder();
-            ((TextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
-                text.appendCodePoint(point);
-                return true;
-            });
+            var text = read(line);
             for (var entry : enchantments.entrySet()) {
                 var holder = entry.getKey();
                 int level = entry.getIntValue();
                 if (level == 1 && holder.value().getMaxLevel() == 1) continue;
                 var full = Enchantment.getFullname(holder, level);
-                if (!full.getString().contentEquals(text)) continue;
+                if (!full.getString().equals(text)) continue;
                 var name = holder.value().description().copy().withStyle(full.getStyle());
                 result.set(i, new Level(name, level));
                 break;
@@ -59,7 +76,12 @@ final class Tags {
     }
 
     static Component rarity(ItemStack stack, Kind kind) {
-        return Component.translatable("astra_tooltips.rarity." + (kind == Kind.CURSED ? "cursed" : stack.getRarity().getSerializedName()));
+        String name = switch (kind) {
+            case CURSED -> "cursed";
+            case ENCHANTED -> "legendary";
+            default -> stack.getRarity().getSerializedName();
+        };
+        return Component.translatable("astra_tooltips.rarity." + name);
     }
 
     static Component type(ItemStack stack) {
@@ -73,37 +95,110 @@ final class Tags {
         return Component.translatable("astra_tooltips.type." + type);
     }
 
+    static List<ClientTooltipComponent> withoutStats(List<ClientTooltipComponent> lines) {
+        var headers = new HashSet<String>();
+        for (var group : EquipmentSlotGroup.values()) headers.add(Component.translatable("item.modifiers." + group.getSerializedName()).getString());
+        var result = new ArrayList<ClientTooltipComponent>();
+        boolean stats = false;
+        for (var line : lines) {
+            var text = line instanceof ClientTextTooltip value ? read(value) : null;
+            if (text != null && headers.contains(text)) {
+                stats = true;
+                if (!result.isEmpty() && result.getLast() instanceof ClientTextTooltip last && read(last).isEmpty()) result.removeLast();
+                continue;
+            }
+            if (stats && text != null && (text.startsWith(" ") || text.startsWith("+") || text.startsWith("-"))) continue;
+            stats = false;
+            result.add(line);
+        }
+        return result;
+    }
+
+    private static String read(ClientTextTooltip line) {
+        var text = new StringBuilder();
+        ((TextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
+            text.appendCodePoint(point);
+            return true;
+        });
+        return text.toString();
+    }
+
     static int width(Font font, Component label) {
+        return width(font, label, false);
+    }
+
+    private static int width(Font font, Component label, boolean numeral) {
         var text = label.getString().toUpperCase(Locale.ROOT);
-        return (pixel(text) ? text.length() * 4 - 1 : font.width(label)) + 4;
+        return pixel(text) ? units(measure(text, numeral) + 6) : font.width(label) + 4;
+    }
+
+    private static String glyph(char letter, boolean numeral) {
+        return numeral && letter == 'V' ? SERIF_V : GLYPHS[LETTERS.indexOf(letter)];
+    }
+
+    private static int gap(String text, int i, boolean numeral) {
+        return numeral && text.charAt(i - 1) == 'I' && text.charAt(i) == 'I' ? -1 : 1;
+    }
+
+    private static int measure(String text, boolean numeral) {
+        int width = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (i > 0) width += gap(text, i, numeral);
+            width += text.charAt(i) == ' ' ? 3 : glyph(text.charAt(i), numeral).indexOf(' ');
+        }
+        return width;
     }
 
     static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color) {
-        int width = width(font, label);
-        int back = Tooltips.fade(0xFF000000 | color);
-        graphics.fill(x + 1, y, x + width - 1, y + HEIGHT, back);
-        graphics.fill(x, y + 1, x + 1, y + HEIGHT - 1, back);
-        graphics.fill(x + width - 1, y + 1, x + width, y + HEIGHT - 1, back);
+        draw(graphics, font, label, x, y, color, false);
+    }
+
+    private static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color, boolean numeral) {
         var text = label.getString().toUpperCase(Locale.ROOT);
-        if (!pixel(text)) {
-            graphics.text(font, label, x + 2, y, 0xFFFFFFFF, false);
-            return;
+        boolean pixel = pixel(text);
+        float size = pixel ? unit() / (float) scale() : 1;
+        int measured = pixel ? measure(text, numeral) : font.width(label);
+        int width = measured + (pixel ? 6 : 4);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().scale(size, size);
+        fill(graphics, 1, 0, width - 1, 1, Painter.mix(color, 0xFFFFFF, 0.3f));
+        fill(graphics, 0, 1, width, 8, color);
+        fill(graphics, 1, 8, width - 1, 9, Painter.mix(color, 0x000000, 0.45f));
+        fill(graphics, 0, 7, 1, 8, Painter.mix(color, 0x000000, 0.3f));
+        fill(graphics, width - 1, 7, width, 8, Painter.mix(color, 0x000000, 0.3f));
+        if (!pixel) {
+            graphics.text(font, label, 2, 0, 0xFFFFFFFF, false);
+        } else {
+            letters(graphics, text, numeral, 3, 3, Painter.mix(color, 0x000000, 0.5f));
+            letters(graphics, text, numeral, 3, 2, 0xFFFFFF);
         }
-        int white = Tooltips.fade(0xFFFFFFFF);
+        graphics.pose().popMatrix();
+    }
+
+    private static void letters(GuiGraphicsExtractor graphics, String text, boolean numeral, int x, int y, int color) {
         for (int i = 0; i < text.length(); i++) {
-            int index = LETTERS.indexOf(text.charAt(i));
-            if (index < 0) continue;
-            for (int p = 0; p < 15; p++) {
-                if (GLYPHS[index].charAt(p) != '1') continue;
-                int px = x + 2 + i * 4 + p % 3;
-                int py = y + 2 + p / 3;
-                graphics.fill(px, py, px + 1, py + 1, white);
+            if (i > 0) x += gap(text, i, numeral);
+            if (text.charAt(i) == ' ') {
+                x += 3;
+                continue;
             }
+            var rows = glyph(text.charAt(i), numeral).split(" ");
+            for (int row = 0; row < rows.length; row++) {
+                for (int column = 0; column < rows[row].length(); column++) {
+                    if (rows[row].charAt(column) == '#') fill(graphics, x + column, y + row, x + column + 1, y + row + 1, color);
+                }
+            }
+            x += rows[0].length();
         }
     }
 
+    private static void fill(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
+        graphics.fill(left, top, right, bottom, Tooltips.fade(0xFF000000 | color));
+    }
+
     private static boolean pixel(String text) {
-        return text.chars().allMatch(v -> v == ' ' || LETTERS.indexOf(v) >= 0);
+        return text.chars().allMatch(v -> v == ' ' || v >= 'A' && v <= 'Z');
     }
 
     private record Level(Component name, int level) implements ClientTooltipComponent {
@@ -114,19 +209,19 @@ final class Tags {
 
         @Override
         public int getHeight(Font font) {
-            return 11;
+            return 10;
         }
 
         @Override
         public int getWidth(Font font) {
-            return font.width(name) + 4 + width(font, number());
+            return font.width(name) + 3 + width(font, number(), true);
         }
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
             graphics.text(font, name, x, y + 1, 0xFFFFFFFF);
-            int color = level >= 5 ? 0xD63A3F : level == 4 ? 0x8E4BD0 : level == 3 ? 0x3A62D8 : 0x43A53C;
-            draw(graphics, font, number(), x + font.width(name) + 4, y, color);
+            int color = level >= 5 ? 0xE0303A : level == 4 ? 0x9A55F5 : level == 3 ? 0x3F6BE8 : 0x4FB82E;
+            draw(graphics, font, number(), x + font.width(name) + 3, y + 1 + Math.round((7 - height()) / 2f), color, true);
         }
     }
 }

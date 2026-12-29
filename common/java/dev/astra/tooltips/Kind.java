@@ -34,7 +34,7 @@ public enum Kind {
             case COMMON -> stack.hasFoil() ? ENCHANTED : COMMON;
             case UNCOMMON -> UNCOMMON;
             case RARE -> RARE;
-            case EPIC -> EPIC;
+            case EPIC -> Config.get().theme == Theme.VANILLA && stack.hasFoil() ? ENCHANTED : EPIC;
         };
     }
 }

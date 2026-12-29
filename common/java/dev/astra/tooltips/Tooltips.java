@@ -175,7 +175,7 @@ public final class Tooltips {
         offsetHeight = settle(offsetHeight * keep);
         recolor = Math.min(1, recolor + delta / 160);
 
-        boolean astra = Config.get().theme == Theme.ASTRA;
+        boolean astra = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.VANILLA;
         float shrink = astra ? 0.04f : 0.08f;
         float scale = 1 - shrink + shrink * (1 - (1 - alpha) * (1 - alpha));
         float currentWidth = snap(width + offsetWidth);

@@ -1,6 +1,6 @@
 package dev.astra.tooltips;
 
-import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
@@ -36,11 +36,11 @@ public final class Card implements ClientTooltipComponent {
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
         boolean vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
-        body = vanilla ? Tags.enchantments(stack, rest) : rest;
+        body = vanilla ? Tags.enchantments(stack, Minecraft.getInstance().hasShiftDown() ? rest : Tags.withoutStats(rest)) : rest;
         rarity = vanilla ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla ? Tags.type(stack) : null;
-        title = vanilla && Kind.of(stack) == Kind.CURSED
-                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(ChatFormatting.RED).getVisualOrderText())
+        title = vanilla
+                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(config.color(Kind.of(stack)))).getVisualOrderText())
                 : lines.getFirst();
         icon = config.icon && !vanilla;
         boolean astra = config.theme == Theme.ASTRA;
@@ -51,7 +51,7 @@ public final class Card implements ClientTooltipComponent {
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += gap / 2 + 2;
         for (var line : body) content += line.getHeight(font);
-        if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.HEIGHT + 3;
+        if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.height() + 3;
 
         boolean model = config.preview && Preview.has(stack);
         modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
@@ -59,6 +59,10 @@ public final class Card implements ClientTooltipComponent {
         side = model ? modelWidth + (astra ? 7 : 4) : 0;
         height = model ? Math.max(content, modelHeight) : content;
         inset = (height - content) / 2;
+    }
+
+    private static int kind(int color) {
+        return Painter.mix(color, 0x000000, 0.12f);
     }
 
     public static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font) {
@@ -117,8 +121,8 @@ public final class Card implements ClientTooltipComponent {
             y += line.getHeight(font);
         }
         if (rarity == null) return;
-        Tags.draw(graphics, font, rarity, x, y + 2, Painter.mix(Tooltips.color(), 0x101018, 0.45f));
-        Tags.draw(graphics, font, type, x + Tags.width(font, rarity) + 2, y + 2, 0x3A4058);
+        Tags.draw(graphics, font, rarity, x, y + 2, kind(Tooltips.color()));
+        Tags.draw(graphics, font, type, x + Tags.width(font, rarity) + 2, y + 2, 0x353D58);
     }
 
     @Override
