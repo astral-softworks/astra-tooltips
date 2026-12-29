@@ -157,7 +157,7 @@ public final class Painter {
         float swing = Tooltips.swing();
         int track = mix(color, 0xFFFFFF, 0.5f);
         int fill = mix(track, mix(0xFF5A4F, color, (level - 0.15f) * 20), swing);
-        line(mesh, x + 1, end, y + 0.5f, 0.6f + 0.25f * swing, swing * 1.6f, phase, argb(fill, (int) (50 + 205 * swing)));
+        line(mesh, x + 1, end, y + 0.5f, 0.6f + 0.25f * swing, Config.get().wavy ? swing * 1.6f : 0, phase, argb(fill, (int) (50 + 205 * swing)));
         float rest = end + 4 * swing;
         if (rest < x + width - 1) line(mesh, rest, x + width - 1, y + 0.5f, 0.6f, 0, 0, argb(track, 50));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);

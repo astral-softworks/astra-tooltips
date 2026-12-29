@@ -2,6 +2,7 @@ package dev.astra.tooltips;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
@@ -36,8 +37,9 @@ public final class SettingsScreen extends Screen {
                 }));
         toggle(1, "Animation", config.animation, v -> config.animation = v);
         toggle(2, "Glow", config.glow, v -> config.glow = v);
-        toggle(3, "Sparkles", config.sparkles, v -> config.sparkles = v);
-        toggle(4, "Light rays", config.rays, v -> config.rays = v);
+        if (config.theme == Theme.ASTRA) toggle(3, "Wavy line", config.wavy, v -> config.wavy = v);
+        else toggle(3, "Sparkles", config.sparkles, v -> config.sparkles = v);
+        toggle(4, "Light rays", config.rays, v -> config.rays = v).active = config.theme != Theme.ASTRA;
         toggle(5, "Shimmer", config.shimmer, v -> config.shimmer = v);
         addRenderableWidget(new Slider(start, y + ROW * 6, "Opacity", config.opacity, 0.2f, 1f, v -> config.opacity = v));
         addRenderableWidget(new Slider(start, y + ROW * 7, "Effects", config.amount, 0f, 2f, v -> config.amount = v));
@@ -83,10 +85,9 @@ public final class SettingsScreen extends Screen {
         minecraft.setScreen(parent);
     }
 
-    private void toggle(int row, String name, boolean value, Consumer<Boolean> change) {
-        var button = addRenderableWidget(CycleButton.onOffBuilder(value)
+    private AbstractWidget toggle(int row, String name, boolean value, Consumer<Boolean> change) {
+        return addRenderableWidget(CycleButton.onOffBuilder(value)
                 .create(start, 26 + ROW * row, 126, 20, Component.literal(name), (widget, v) -> change.accept(v)));
-        button.active = Config.get().theme != Theme.ASTRA || !name.equals("Sparkles") && !name.equals("Light rays");
     }
 
     private static String name(Kind kind) {
