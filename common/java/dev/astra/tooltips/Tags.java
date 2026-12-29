@@ -129,7 +129,8 @@ final class Tags {
 
     private static int width(Font font, Component label, boolean numeral) {
         var text = label.getString().toUpperCase(Locale.ROOT);
-        return pixel(text) ? units(measure(text, numeral) + 6) : font.width(label) + 4;
+        if (!pixel(text)) return font.width(label) + 4;
+        return numeral ? measure(text, true) + 4 : units(measure(text, false) + 6);
     }
 
     private static String glyph(char letter, boolean numeral) {
@@ -156,22 +157,25 @@ final class Tags {
     private static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color, boolean numeral) {
         var text = label.getString().toUpperCase(Locale.ROOT);
         boolean pixel = pixel(text);
-        float size = pixel ? unit() / (float) scale() : 1;
+        float size = pixel && !numeral ? unit() / (float) scale() : 1;
         int measured = pixel ? measure(text, numeral) : font.width(label);
-        int width = measured + (pixel ? 6 : 4);
+        int pad = pixel && !numeral ? 3 : 2;
+        int width = measured + pad * 2;
+        int base = numeral ? 7 : 8;
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
         graphics.pose().scale(size, size);
         fill(graphics, 1, 0, width - 1, 1, Painter.mix(color, 0xFFFFFF, 0.3f));
-        fill(graphics, 0, 1, width, 8, color);
-        fill(graphics, 1, 8, width - 1, 9, Painter.mix(color, 0x000000, 0.45f));
-        fill(graphics, 0, 7, 1, 8, Painter.mix(color, 0x000000, 0.3f));
-        fill(graphics, width - 1, 7, width, 8, Painter.mix(color, 0x000000, 0.3f));
+        fill(graphics, 0, 1, width, base, color);
+        fill(graphics, 1, base, width - 1, base + 1, Painter.mix(color, 0x000000, 0.45f));
+        fill(graphics, 0, base - 1, 1, base, Painter.mix(color, 0x000000, 0.3f));
+        fill(graphics, width - 1, base - 1, width, base, Painter.mix(color, 0x000000, 0.3f));
         if (!pixel) {
             graphics.text(font, label, 2, 0, 0xFFFFFFFF, false);
         } else {
-            letters(graphics, text, numeral, 3, 3, Painter.mix(color, 0x000000, 0.5f));
-            letters(graphics, text, numeral, 3, 2, 0xFFFFFF);
+            int top = numeral ? 1 : 2;
+            letters(graphics, text, numeral, pad, top + 1, Painter.mix(color, 0x000000, 0.5f));
+            letters(graphics, text, numeral, pad, top, 0xFFFFFF);
         }
         graphics.pose().popMatrix();
     }
@@ -221,7 +225,7 @@ final class Tags {
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
             graphics.text(font, name, x, y + 1, 0xFFFFFFFF);
             int color = level >= 5 ? 0xE0303A : level == 4 ? 0x9A55F5 : level == 3 ? 0x3F6BE8 : 0x4FB82E;
-            draw(graphics, font, number(), x + font.width(name) + 3, y + 1 + Math.round((7 - height()) / 2f), color, true);
+            draw(graphics, font, number(), x + font.width(name) + 3, y + 1, color, true);
         }
     }
 }
