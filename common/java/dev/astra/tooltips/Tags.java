@@ -1,7 +1,6 @@
 package dev.astra.tooltips;
 
 import dev.astra.tooltips.mixin.TextTooltipAccessor;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
@@ -9,7 +8,6 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.BlockItem;
@@ -38,20 +36,8 @@ final class Tags {
             "#...# .#.#. ..#.. ..#.. ..#..", "##### ...#. ..#.. .#... #####"};
     private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
 
-    private static int scale() {
-        return Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
-    }
-
-    private static int unit() {
-        return Math.max(1, Math.round(scale() * 2 / 3f));
-    }
-
-    private static int units(int gui) {
-        return Mth.ceil(gui * unit() / (float) scale());
-    }
-
     static int height() {
-        return units(9);
+        return 9;
     }
 
     static List<ClientTooltipComponent> enchantments(ItemStack stack, List<ClientTooltipComponent> lines) {
@@ -124,7 +110,7 @@ final class Tags {
 
     static int width(Font font, Component label) {
         var text = label.getString().toUpperCase(Locale.ROOT);
-        return pixel(text) ? units(measure(text) + 6) : font.width(label) + 4;
+        return pixel(text) ? measure(text) + 6 : font.width(label) + 4;
     }
 
     private static String glyph(char letter) {
@@ -140,11 +126,9 @@ final class Tags {
     static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color) {
         var text = label.getString().toUpperCase(Locale.ROOT);
         boolean pixel = pixel(text);
-        float size = pixel ? unit() / (float) scale() : 1;
         int width = pixel ? measure(text) + 6 : font.width(label) + 4;
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
-        graphics.pose().scale(size, size);
         fill(graphics, 1, 0, width - 1, 1, Painter.mix(color, 0xFFFFFF, 0.3f));
         fill(graphics, 0, 1, width, 8, color);
         fill(graphics, 1, 8, width - 1, 9, Painter.mix(color, 0x000000, 0.45f));
