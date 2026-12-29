@@ -37,7 +37,7 @@ public final class Mesh implements GuiElementRenderState {
         rect(x0, y0, x1, y1, left, left, right, right);
     }
 
-    private void rect(float x0, float y0, float x1, float y1, int c0, int c1, int c2, int c3) {
+    public void rect(float x0, float y0, float x1, float y1, int c0, int c1, int c2, int c3) {
         if (x1 <= x0 || y1 <= y0) return;
         quad(x0, y0, c0, x0, y1, c1, x1, y1, c2, x1, y0, c3);
     }

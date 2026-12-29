@@ -1,0 +1,117 @@
+package dev.astra.tooltips;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
+
+public final class Card implements ClientTooltipComponent {
+
+    private static final int ICON = 25;
+    private static final int HEADER = 20;
+    private static final int GAP = 5;
+
+    private final ItemStack stack;
+    private final ClientTooltipComponent title;
+    private final List<ClientTooltipComponent> body;
+    private final Component label;
+    private final boolean icon;
+    private final int side;
+    private final int height;
+
+    private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config) {
+        this.stack = stack;
+        title = lines.getFirst();
+        int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
+        body = lines.subList(start, lines.size());
+        icon = config.icon;
+        label = config.theme == Theme.JADE ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
+        side = config.preview && Preview.has(stack) ? Preview.WIDTH + 4 : 0;
+        int content = header(font);
+        if (!body.isEmpty()) content += GAP;
+        for (var line : body) content += line.getHeight(font);
+        height = side > 0 ? Math.max(content, Preview.HEIGHT) : content;
+    }
+
+    public static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font) {
+        var config = Config.get();
+        if (stack.isEmpty() || !config.icon && !config.preview) return lines;
+        if (lines.getFirst() instanceof Card) return lines;
+        return List.of(new Card(stack, List.copyOf(lines), font, config));
+    }
+
+    public int focusX() {
+        return side > 0 ? Preview.WIDTH / 2 : 10;
+    }
+
+    public int focusY() {
+        return side > 0 ? height / 2 : 10;
+    }
+
+    @Override
+    public int getHeight(Font font) {
+        return height + 2;
+    }
+
+    @Override
+    public int getWidth(Font font) {
+        int width = title.getWidth(font);
+        if (icon) {
+            if (label != null) width = Math.max(width, font.width(label));
+            width += ICON;
+        }
+        for (var line : body) width = Math.max(width, line.getWidth(font));
+        return width + side;
+    }
+
+    @Override
+    public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
+        if (side > 0) Painter.stage(graphics, x, y, Preview.WIDTH, height, Tooltips.color(), Tooltips.alpha());
+        x += side;
+        int width = getWidth(font) - side;
+        if (icon) {
+            Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
+            title.extractText(graphics, font, x + ICON, label == null ? y + 6 : y + 1);
+            if (label != null) graphics.text(font, label, x + ICON, y + 11, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, 0.45f));
+        } else {
+            title.extractText(graphics, font, x, y);
+        }
+        if (body.isEmpty()) return;
+        y += header(font);
+        Painter.divider(graphics, x, y + 2, width, Tooltips.color(), Tooltips.alpha());
+        y += GAP;
+        for (var line : body) {
+            line.extractText(graphics, font, x, y);
+            y += line.getHeight(font);
+        }
+    }
+
+    @Override
+    public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
+        if (side > 0) Preview.draw(graphics, x, y + (this.height - Preview.HEIGHT) / 2, Tooltips.pop(60, 380), Util.getMillis());
+        x += side;
+        if (icon) {
+            float pop = Tooltips.pop(0, 300);
+            var pose = graphics.pose();
+            pose.pushMatrix();
+            pose.translate(x + 10, y + 10);
+            pose.scale(pop, pop);
+            if (pop > 0.02f) graphics.fakeItem(stack, -8, -8);
+            pose.popMatrix();
+        }
+        y += header(font) + GAP;
+        for (var line : body) {
+            if (!Tooltips.closing()) line.extractImage(font, x, y, width - side, height, graphics);
+            y += line.getHeight(font);
+        }
+    }
+
+    private int header(Font font) {
+        return icon ? HEADER : title.getHeight(font) - 1;
+    }
+}

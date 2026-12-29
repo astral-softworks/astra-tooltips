@@ -1,0 +1,93 @@
+package dev.astra.tooltips;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.joml.Quaternionf;
+import org.joml.Vector2f;
+import org.joml.Vector3f;
+
+import java.util.List;
+
+public final class Preview {
+
+    public static final int WIDTH = 42;
+    public static final int HEIGHT = 58;
+    private static final List<EntityType<?>> PREFERRED = List.of(EntityType.HORSE, EntityType.WOLF, EntityType.NAUTILUS, EntityType.LLAMA, EntityType.HAPPY_GHAST);
+
+    private static ItemStack last = ItemStack.EMPTY;
+    private static Level level;
+    private static LivingEntity entity;
+
+    public static boolean has(ItemStack stack) {
+        var current = Minecraft.getInstance().level;
+        if (current == level && ItemStack.isSameItemSameComponents(stack, last)) return entity != null;
+        level = current;
+        last = stack.copy();
+        entity = current == null ? null : create(last, current);
+        return entity != null;
+    }
+
+    public static void draw(GuiGraphicsExtractor graphics, int x, int y, float pop, long now) {
+        if (entity == null || pop <= 0.02f) return;
+        var from = graphics.pose().transformPosition(x, y, new Vector2f());
+        var to = graphics.pose().transformPosition(x + WIDTH, y + HEIGHT, new Vector2f());
+        float width = entity.getBbWidth();
+        float height = entity.getBbHeight();
+        float length = entity instanceof ArmorStand ? width : width * 1.5f;
+        float fit = Math.min((HEIGHT - 8) / height, (WIDTH - 4) / length);
+
+        var state = state(entity);
+        state.shadowPieces.clear();
+        state.outlineColor = 0;
+        if (state instanceof LivingEntityRenderState living) {
+            living.bodyRot = 180 + 35 * Mth.sin(now % 6283000 / 1000f) + (1 - Math.min(pop, 1)) * 200;
+            living.yRot = 0;
+            living.xRot = 0;
+        }
+        var tilt = new Quaternionf().rotateX(-0.2f);
+        var rotation = new Quaternionf().rotateZ(Mth.PI).mul(tilt);
+        graphics.entity(state, fit * pop, new Vector3f(0, height / 2, 0), rotation, tilt, Math.round(from.x), Math.round(from.y), Math.round(to.x), Math.round(to.y));
+    }
+
+    private static <T extends Entity> EntityRenderState state(T entity) {
+        return Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity).createRenderState(entity, 1);
+    }
+
+    private static LivingEntity create(ItemStack stack, Level level) {
+        var equippable = stack.get(DataComponents.EQUIPPABLE);
+        if (equippable == null) return null;
+        var slot = equippable.slot();
+        if (slot.getType() == EquipmentSlot.Type.HAND) return null;
+
+        LivingEntity entity;
+        if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+            entity = new ArmorStand(EntityType.ARMOR_STAND, level);
+        } else {
+            var allowed = equippable.allowedEntities().orElse(null);
+            if (allowed == null || allowed.size() == 0) return null;
+            EntityType<?> type = allowed.get(0).value();
+            for (var v : PREFERRED) {
+                if (allowed.contains(v.builtInRegistryHolder())) {
+                    type = v;
+                    break;
+                }
+            }
+            if (!(type.create(level, EntitySpawnReason.LOAD) instanceof LivingEntity living)) return null;
+            entity = living;
+        }
+        entity.setItemSlot(slot, stack.copyWithCount(1));
+        return entity;
+    }
+}

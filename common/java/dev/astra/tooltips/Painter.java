@@ -3,7 +3,11 @@ package dev.astra.tooltips;
 import dev.astra.tooltips.mixin.GraphicsAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+
+import java.util.Locale;
 
 public final class Painter {
 
@@ -15,30 +19,34 @@ public final class Painter {
     private final Kind kind;
     private final boolean foil;
     private final int color;
-    private final int left;
-    private final int top;
-    private final int right;
-    private final int bottom;
+    private final float left;
+    private final float top;
+    private final float right;
+    private final float bottom;
+    private final float focusX;
+    private final float focusY;
     private final long now;
 
-    private Painter(Mesh mesh, Config config, Kind kind, boolean foil, int left, int top, int right, int bottom, long now) {
+    private Painter(Mesh mesh, Config config, Kind kind, boolean foil, int color, float left, float top, float right, float bottom, float focusX, float focusY, long now) {
         this.mesh = mesh;
         this.config = config;
         this.kind = kind;
         this.foil = foil;
-        this.color = config.color(kind);
+        this.color = color;
         this.left = left;
         this.top = top;
         this.right = right;
         this.bottom = bottom;
+        this.focusX = focusX;
+        this.focusY = focusY;
         this.now = now;
     }
 
-    public static void draw(GuiGraphicsExtractor graphics, Kind kind, boolean foil, int x, int y, int width, int height, float alpha, long now) {
+    public static void draw(GuiGraphicsExtractor graphics, Kind kind, boolean foil, int color, int x, int y, float width, float height, int focusX, int focusY, float alpha, long now) {
         var config = Config.get();
-        var area = new ScreenRectangle(x - 4 - MARGIN, y - 4 - MARGIN, width + 8 + MARGIN * 2, height + 8 + MARGIN * 2);
+        var area = new ScreenRectangle(x - 4 - MARGIN, y - 4 - MARGIN, (int) width + 9 + MARGIN * 2, (int) height + 9 + MARGIN * 2);
         var mesh = new Mesh(graphics.pose(), area, alpha);
-        var painter = new Painter(mesh, config, kind, foil, x - 4, y - 4, x + width + 4, y + height + 4, now);
+        var painter = new Painter(mesh, config, kind, foil, color, x - 4, y - 4, x + width + 4, y + height + 4, x + focusX, y + focusY, now);
         switch (config.theme) {
             case ASTRA -> painter.astra();
             case DUNGEONS -> painter.dungeons();
@@ -46,6 +54,59 @@ public final class Painter {
             case JADE -> painter.jade();
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ornaments(graphics, config, kind, color, x - 4, y - 4, x + width + 4, y + height + 4, alpha);
+    }
+
+    public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
+        var theme = Config.get().theme;
+        if (theme != Theme.JADE) sprite(graphics, theme, "slot", x, y, 20, 20, color, alpha);
+    }
+
+    public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
+        if (Config.get().theme == Theme.JADE) return;
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
+        mesh.horizontal(x, y, x + width, y + 1, argb(color, 170), argb(color, 0));
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    public static void stage(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color, float alpha) {
+        if (Config.get().theme == Theme.JADE) return;
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, height), alpha);
+        float cx = x + width / 2f;
+        float cy = y + height / 2f;
+        int inner = argb(color, 70);
+        int none = argb(color, 0);
+        for (int i = 0; i < 24; i++) {
+            float a = i * Mth.TWO_PI / 24;
+            float b = (i + 1) * Mth.TWO_PI / 24;
+            float rx = width / 2f;
+            float ry = Math.min(height, 58) / 2f;
+            mesh.triangle(cx, cy, inner, cx + Mth.cos(a) * rx, cy + Mth.sin(a) * ry, none, cx + Mth.cos(b) * rx, cy + Mth.sin(b) * ry, none);
+        }
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    private static void ornaments(GuiGraphicsExtractor graphics, Config config, Kind kind, int color, float left, float top, float right, float bottom, float alpha) {
+        var theme = config.theme;
+        if (theme == Theme.DUNGEONS) {
+            sprite(graphics, theme, "corner_top_left", left - 2, top - 2, 9, 9, color, alpha);
+            sprite(graphics, theme, "corner_top_right", right - 7, top - 2, 9, 9, color, alpha);
+            sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 7, 9, 9, color, alpha);
+            sprite(graphics, theme, "corner_bottom_right", right - 7, bottom - 7, 9, 9, color, alpha);
+            sprite(graphics, theme, "gem", (left + right) / 2 - 6.5f, top - 6, 13, 13, color, alpha);
+        }
+        if (theme == Theme.ASTRA && kind != Kind.COMMON) {
+            sprite(graphics, theme, "star", left - 5, top - 5, 11, 11, color, alpha);
+            sprite(graphics, theme, "star", right - 6, bottom - 6, 11, 11, color, alpha);
+        }
+    }
+
+    private static void sprite(GuiGraphicsExtractor graphics, Theme theme, String name, float x, float y, int width, int height, int color, float alpha) {
+        var id = Identifier.fromNamespaceAndPath("astra_tooltips", theme.name().toLowerCase(Locale.ROOT) + "/" + name);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, id, 0, 0, width, height, argb(color, (int) (255 * alpha)));
+        graphics.pose().popMatrix();
     }
 
     private void astra() {
@@ -62,7 +123,7 @@ public final class Painter {
         }
 
         stars();
-        rays(left + 10, top + 10);
+        rays(focusX, focusY);
         shimmer();
 
         for (int i = 0; i < Outline.COUNT; i++) {
@@ -79,31 +140,26 @@ public final class Painter {
         if (config.glow && kind != Kind.COMMON) glow(0.7f, 7);
 
         int frame = argb(0x050405, panel(255));
-        mesh.rect(left - 1, top + 1, right + 1, bottom - 1, frame);
-        mesh.rect(left + 1, top - 1, right - 1, top + 1, frame);
-        mesh.rect(left + 1, bottom - 1, right - 1, bottom + 1, frame);
+        mesh.rect(left, top - 1, right, top + 1, frame);
+        mesh.rect(left, bottom - 1, right, bottom + 1, frame);
+        mesh.rect(left - 1, top, left, bottom, frame);
+        mesh.rect(right, top, right + 1, bottom, frame);
+        mesh.rect(left, top + 1, left + 1, bottom - 1, frame);
+        mesh.rect(right - 1, top + 1, right, bottom - 1, frame);
         mesh.vertical(left + 1, top + 1, right - 1, bottom - 1, argb(0x1D191C, panel(255)), argb(0x0E0C0E, panel(255)));
 
-        int band = Math.min(top + 15, bottom - 1);
-        mesh.horizontal(left + 1, top + 1, right - 1, band, argb(color, 125), argb(color, 12));
-        rays(left + 10, top + 8);
+        float band = Math.min(top + 22, bottom - 1);
+        mesh.rect(left + 1, top + 1, right - 1, band, argb(color, 150), argb(color, 0), argb(color, 0), argb(color, 25));
+        rays(focusX, focusY);
         shimmer();
 
         int bright = argb(color, 255);
         int dark = argb(mix(0x050405, color, 0.4f), 255);
-        mesh.rect(left + 2, top, right - 2, top + 1, bright);
-        mesh.rect(left + 2, bottom - 1, right - 2, bottom, dark);
-        mesh.vertical(left, top + 2, left + 1, bottom - 2, bright, dark);
-        mesh.vertical(right - 1, top + 2, right, bottom - 2, bright, dark);
-        for (int x : new int[] {left + 1, right - 2}) {
-            mesh.rect(x, top + 1, x + 1, top + 2, bright);
-            mesh.rect(x, bottom - 2, x + 1, bottom - 1, dark);
-        }
+        mesh.rect(left + 1, top, right - 1, top + 1, bright);
+        mesh.rect(left + 1, bottom - 1, right - 1, bottom, dark);
+        mesh.vertical(left, top + 1, left + 1, bottom - 1, bright, dark);
+        mesh.vertical(right - 1, top + 1, right, bottom - 1, bright, dark);
 
-        float cx = (left + right) / 2f;
-        diamond(cx, top, 5, argb(0x050405, 255));
-        diamond(cx, top, 3.5f, bright);
-        diamond(cx, top - 0.7f, 1.4f, argb(mix(color, 0xFFFFFF, 0.7f), 255));
         sparkles(true);
     }
 
@@ -170,7 +226,7 @@ public final class Painter {
 
     private void stars() {
         if (!config.sparkles) return;
-        int count = (int) (Math.min((right - left) * (bottom - top) / 420, 28) * config.amount);
+        int count = (int) (Math.min((int) ((right - left) * (bottom - top) / 420), 28) * config.amount);
         for (int i = 0; i < count; i++) {
             float x = left + 3 + noise(i, 11) * (right - left - 6);
             float y = top + 3 + noise(i, 12) * (bottom - top - 6);
@@ -188,15 +244,19 @@ public final class Painter {
             float dx = Mth.cos(angle);
             float dy = Mth.sin(angle);
             float length = 26 + noise(i, 2) * 26;
-            float spread = length * 0.09f;
+            float full = length;
             if (dx > 0) length = Math.min(length, (right - 3 - x) / dx);
             if (dx < 0) length = Math.min(length, (left + 1 - x) / dx);
             if (dy > 0) length = Math.min(length, (bottom - 3 - y) / dy);
             if (dy < 0) length = Math.min(length, (top + 1 - y) / dy);
             float ex = x + dx * length;
             float ey = y + dy * length;
-            int near = argb(mix(color, 0xFFFFFF, 0.25f), (int) Math.min(95 * config.amount, 255));
-            mesh.triangle(x, y, near, ex - dy * spread, ey + dx * spread, argb(color, 0), ex + dy * spread, ey - dx * spread, argb(color, 0));
+            float spread = length * 0.13f;
+            float shine = Math.min(1, length / full + 0.25f);
+            int near = argb(mix(color, 0xFFFFFF, 0.25f), (int) Math.min(120 * shine * config.amount, 255));
+            int none = argb(color, 0);
+            mesh.triangle(x, y, near, ex, ey, none, ex - dy * spread, ey + dx * spread, none);
+            mesh.triangle(x, y, near, ex, ey, none, ex + dy * spread, ey - dx * spread, none);
         }
     }
 
@@ -281,10 +341,6 @@ public final class Painter {
         }
     }
 
-    private void diamond(float x, float y, float size, int color) {
-        mesh.quad(x, y - size, color, x - size, y, color, x, y + size, color, x + size, y, color);
-    }
-
     private int panel(int alpha) {
         return (int) (alpha * config.opacity);
     }
@@ -293,7 +349,7 @@ public final class Painter {
         return Mth.clamp(alpha, 0, 255) << 24 | rgb & 0xFFFFFF;
     }
 
-    private static int mix(int from, int to, float delta) {
+    public static int mix(int from, int to, float delta) {
         delta = Mth.clamp(delta, 0, 1);
         int r = (int) Mth.lerp(delta, from >> 16 & 255, to >> 16 & 255);
         int g = (int) Mth.lerp(delta, from >> 8 & 255, to >> 8 & 255);

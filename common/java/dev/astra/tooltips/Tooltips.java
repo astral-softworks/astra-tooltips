@@ -2,67 +2,221 @@ package dev.astra.tooltips;
 
 import dev.astra.tooltips.mixin.ContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
+
 public final class Tooltips {
 
-    private static final float POP_TIME = 170;
+    private static final float FADE_IN = 130;
+    private static final float FADE_OUT = 170;
+    private static final float GLIDE = 45;
+
+    public record Content(Font font, List<ClientTooltipComponent> lines, int x, int y, ClientTooltipPositioner positioner) {}
+
+    private static ItemStack pending = ItemStack.EMPTY;
+    private static Content queued;
+    private static Content content;
+    private static Screen screen;
 
     private static ItemStack last = ItemStack.EMPTY;
-    private static ItemStack pending = ItemStack.EMPTY;
     private static Kind kind = Kind.COMMON;
     private static boolean foil;
-    private static long opened;
-    private static long seen;
-    private static boolean drawing;
+    private static int color;
+    private static int oldColor;
+    private static float recolor = 1;
+
+    private static float alpha;
+    private static int x;
+    private static int y;
+    private static int width;
+    private static int height;
+    private static float offsetX;
+    private static float offsetY;
+    private static float offsetWidth;
+    private static float offsetHeight;
+    private static long time;
+    private static long changed;
+
+    private static boolean shown;
+    private static boolean closing;
+    private static boolean active;
     private static boolean pushed;
+    private static boolean clipped;
 
     public static void queue(ItemStack stack) {
         pending = stack;
     }
 
+    public static void queue(Content content) {
+        queued = content;
+    }
+
     public static void begin() {
-        drawing = true;
+        active = true;
     }
 
     public static void end(GuiGraphicsExtractor graphics) {
+        if (clipped) graphics.disableScissor();
         if (pushed) graphics.pose().popMatrix();
+        clipped = false;
         pushed = false;
-        drawing = false;
+        active = false;
+    }
+
+    public static int fade(int color) {
+        if (!pushed || alpha >= 1) return color;
+        return ARGB.color((int) (ARGB.alpha(color) * alpha), color);
+    }
+
+    public static boolean closing() {
+        return closing;
+    }
+
+    public static float alpha() {
+        return alpha;
+    }
+
+    public static int color() {
+        return Painter.mix(oldColor, color, recolor);
+    }
+
+    public static float pop(int delay, int length) {
+        if (!Config.get().animation) return 1;
+        float t = Mth.clamp((time - changed - delay) / (float) length, 0, 1) - 1;
+        float pop = 1 + 2.9f * t * t * t + 1.9f * t * t;
+        return closing ? pop * alpha * alpha : pop;
+    }
+
+    public static ItemStack stack() {
+        return hovered();
+    }
+
+    public static void finish(GuiGraphicsExtractor graphics) {
+        if (!shown && alpha > 0) {
+            if (content == null || screen != Minecraft.getInstance().screen || !Config.get().animation) {
+                alpha = 0;
+            } else {
+                closing = true;
+                graphics.nextStratum();
+                graphics.tooltip(content.font(), content.lines(), content.x(), content.y(), content.positioner(), null);
+                closing = false;
+            }
+            if (alpha == 0) content = null;
+        }
+        shown = false;
+        queued = null;
         pending = ItemStack.EMPTY;
     }
 
-    public static void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
-        var stack = current();
+    public static void draw(GuiGraphicsExtractor graphics, int newX, int newY, int newWidth, int newHeight) {
         long now = Util.getMillis();
-        boolean changed = stack != last && !ItemStack.isSameItemSameComponents(stack, last);
-        if (changed) {
+        if (shown || !active) {
+            var stack = pending;
+            var kind = Kind.of(stack);
+            Painter.draw(graphics, kind, stack.hasFoil(), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, 1, now);
+            return;
+        }
+
+        float delta = now - time;
+        time = now;
+        if (closing) {
+            alpha = Math.max(0, alpha - delta / FADE_OUT);
+        } else {
+            open(newX, newY, newWidth, newHeight, delta);
+        }
+        float keep = (float) Math.exp(-delta / GLIDE);
+        offsetX = settle(offsetX * keep);
+        offsetY = settle(offsetY * keep);
+        offsetWidth = settle(offsetWidth * keep);
+        offsetHeight = settle(offsetHeight * keep);
+        recolor = Math.min(1, recolor + delta / 160);
+
+        float scale = 0.92f + 0.08f * (1 - (1 - alpha) * (1 - alpha));
+        float currentWidth = snap(width + offsetWidth);
+        float currentHeight = snap(height + offsetHeight);
+        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth()) - x;
+        float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight()) - y;
+        float centerX = x + currentWidth / 2;
+        float centerY = y + currentHeight / 2;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(moveX + centerX, moveY + centerY);
+        graphics.pose().scale(scale, scale);
+        graphics.pose().translate(-centerX, -centerY);
+        pushed = true;
+
+        var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
+        int focusX = card == null ? 10 : card.focusX();
+        int focusY = card == null ? 10 : card.focusY();
+        Painter.draw(graphics, kind, foil, color(), x, y, currentWidth, currentHeight, focusX, focusY, alpha, now);
+        if (offsetWidth != 0 || offsetHeight != 0) {
+            graphics.enableScissor(x - 3, y - 3, (int) Math.ceil(x + currentWidth) + 3, (int) Math.ceil(y + currentHeight) + 3);
+            clipped = true;
+        }
+    }
+
+    private static void open(int newX, int newY, int newWidth, int newHeight, float delta) {
+        shown = true;
+        content = queued;
+        var current = Minecraft.getInstance().screen;
+        if (screen != current || delta > 300) alpha = 0;
+        screen = current;
+
+        var stack = hovered();
+        boolean different = stack != last && !ItemStack.isSameItemSameComponents(stack, last);
+        boolean visible = alpha > 0 && Config.get().animation;
+        int shade = color();
+        if (different) {
             last = stack.copy();
             kind = Kind.of(stack);
             foil = stack.hasFoil();
         }
-        if (changed || now - seen > 120) opened = now;
-        seen = now;
+        color = Config.get().color(kind);
+        if (different || !visible) changed = time;
 
-        float progress = Config.get().animation ? Math.min(1f, (now - opened) / POP_TIME) : 1f;
-        float ease = 1f - (1f - progress) * (1f - progress) * (1f - progress);
-        if (drawing && !pushed && progress < 1f) {
-            float scale = 0.88f + 0.12f * ease;
-            float cx = x + width / 2f;
-            float cy = y + height / 2f;
-            graphics.pose().pushMatrix();
-            graphics.pose().translate(cx, cy);
-            graphics.pose().scale(scale, scale);
-            graphics.pose().translate(-cx, -cy);
-            pushed = true;
+        if (!visible) {
+            offsetX = offsetY = offsetWidth = offsetHeight = 0;
+            recolor = 1;
+        } else if (different || newWidth != width || newHeight != height) {
+            offsetX += x - newX;
+            offsetY += y - newY;
+            offsetWidth += width - newWidth;
+            offsetHeight += height - newHeight;
+            if (different) {
+                oldColor = shade;
+                recolor = 0;
+            }
         }
-        Painter.draw(graphics, kind, foil, x, y, width, height, 0.3f + 0.7f * ease, now);
+        x = newX;
+        y = newY;
+        width = newWidth;
+        height = newHeight;
+        alpha = Config.get().animation ? Math.min(1, alpha + Mth.clamp(delta, 1, 40) / FADE_IN) : 1;
     }
 
-    private static ItemStack current() {
+    private static float fit(float position, float size, int limit) {
+        return Math.max(7, Math.min(position, limit - size - 7));
+    }
+
+    private static float settle(float offset) {
+        return Math.abs(offset) < 0.2f ? 0 : offset;
+    }
+
+    private static float snap(float value) {
+        float scale = Minecraft.getInstance().getWindow().getGuiScale();
+        return Math.round(value * scale) / scale;
+    }
+
+    private static ItemStack hovered() {
         if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen) {
             var slot = ((ContainerScreenAccessor) screen).astra$slot();
             if (slot != null && slot.hasItem()) return slot.getItem();

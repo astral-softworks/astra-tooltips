@@ -22,6 +22,8 @@ public final class Config {
 
     public Theme theme = Theme.ASTRA;
     public boolean animation = true;
+    public boolean icon = true;
+    public boolean preview = true;
     public boolean glow = true;
     public boolean sparkles = true;
     public boolean rays = true;

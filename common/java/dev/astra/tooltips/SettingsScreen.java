@@ -42,6 +42,10 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(new Slider(start, y + ROW * 6, "Opacity", config.opacity, 0.2f, 1f, v -> config.opacity = v));
         addRenderableWidget(new Slider(start, y + ROW * 7, "Effects", config.amount, 0f, 2f, v -> config.amount = v));
 
+        toggle(8, "Item icon", config.icon, v -> config.icon = v);
+        addRenderableWidget(CycleButton.onOffBuilder(config.preview)
+                .create(start + 136, y + ROW * 6, 110, 20, Component.literal("3D preview"), (button, v) -> config.preview = v));
+
         for (var kind : Kind.values()) {
             var box = new EditBox(font, start + 192, y + ROW * kind.ordinal(), 54, 20, Component.literal(kind.id()));
             box.setMaxLength(7);
@@ -56,8 +60,8 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Reset colors"), v -> {
             config.colors.clear();
             rebuildWidgets();
-        }).bounds(start + 136, y + ROW * 6, 110, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start + 136, y + ROW * 7, 110, 20).build());
+        }).bounds(start + 136, y + ROW * 7, 110, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start + 136, y + ROW * 8, 110, 20).build());
     }
 
     @Override
@@ -68,7 +72,7 @@ public final class SettingsScreen extends Screen {
             int y = 26 + ROW * kind.ordinal();
             graphics.text(font, name(kind), start + 136, y + 6, 0xFFFFFFFF);
             boolean foil = kind == Kind.ENCHANTED;
-            Painter.draw(graphics, kind, foil, start + 268, 34 + 31 * kind.ordinal(), 130, 8, 1f, Util.getMillis());
+            Painter.draw(graphics, kind, foil, Config.get().color(kind), start + 268, 34 + 31 * kind.ordinal(), 130, 8, 6, 4, 1f, Util.getMillis());
             graphics.text(font, name(kind) + " item", start + 268, 34 + 31 * kind.ordinal(), 0xFFFFFFFF);
         }
     }
