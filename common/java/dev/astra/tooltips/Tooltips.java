@@ -124,6 +124,10 @@ public final class Tooltips {
         return 1f / Minecraft.getInstance().getWindow().getGuiScale();
     }
 
+    static float still() {
+        return closing ? alpha * alpha : 1;
+    }
+
     public static float pop(int delay, int length) {
         if (!Config.get().animation) return 1;
         float t = Mth.clamp((time - changed - delay) / (float) length, 0, 1) - 1;

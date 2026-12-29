@@ -30,6 +30,7 @@ public final class Card implements ClientTooltipComponent {
     private final int gap;
     private final int inset;
     private final int split;
+    private final boolean solid;
     private final int content;
     private final int height;
 
@@ -55,9 +56,10 @@ public final class Card implements ClientTooltipComponent {
         for (var line : body) content += line.getHeight(font);
         if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.height() + 2;
 
-        boolean model = config.preview && Preview.has(stack);
+        solid = config.preview && !config.flat && Preview.has(stack);
+        boolean model = solid || config.preview && vanilla;
         modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
-        modelWidth = Preview.WIDTH * modelHeight / Preview.HEIGHT;
+        modelWidth = solid ? Preview.WIDTH * modelHeight / Preview.HEIGHT : SMALLEST;
         side = model ? modelWidth + (vanilla ? 21 : astra ? 7 : 4) : 0;
         split = vanilla ? side : 0;
         this.content = content;
@@ -147,23 +149,32 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
-        if (side > 0) Preview.draw(graphics, x, y + lift(), modelWidth, modelHeight, Config.get().popup ? Tooltips.pop(60, 380) : 1, Util.getMillis());
+        if (side > 0) {
+            float pop = Config.get().popup ? Tooltips.pop(60, 380) : Tooltips.still();
+            if (solid) Preview.draw(graphics, x, y + lift(), modelWidth, modelHeight, pop, Util.getMillis());
+            else item(graphics, x + modelWidth / 2f, y + lift() + modelHeight / 2f, 2 * pop);
+        }
         x += side;
         y += inset;
         if (icon) {
             float pop = Tooltips.pop(0, 300);
-            var pose = graphics.pose();
-            pose.pushMatrix();
-            pose.translate(x + badge / 2f, y + badge / 2f);
-            pose.scale(pop, pop);
-            if (pop > 0.02f) graphics.fakeItem(stack, -8, -8);
-            pose.popMatrix();
+            item(graphics, x + badge / 2f, y + badge / 2f, pop);
         }
         y += header(font) + gap;
         for (var line : body) {
             if (!Tooltips.closing()) line.extractImage(font, x, y, width - side, height, graphics);
             y += line.getHeight(font);
         }
+    }
+
+    private void item(GuiGraphicsExtractor graphics, float x, float y, float scale) {
+        if (scale <= 0.04f) return;
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(x, y);
+        pose.scale(scale, scale);
+        graphics.fakeItem(stack, -8, -8);
+        pose.popMatrix();
     }
 
     private boolean durability() {

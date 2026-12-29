@@ -45,8 +45,12 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(new Slider(start, y + ROW * 7, "Effects", config.amount, 0f, 2f, v -> config.amount = v));
 
         toggle(8, "Item icon", config.icon, v -> config.icon = v).active = config.theme != Theme.VANILLA;
-        addRenderableWidget(CycleButton.onOffBuilder(config.preview)
-                .create(start + 136, y + ROW * 6, 110, 20, Component.literal("3D preview"), (button, v) -> config.preview = v));
+        addRenderableWidget(CycleButton.<String>builder(Component::literal, !config.preview ? "Off" : config.flat ? "2D" : "3D")
+                .withValues("3D", "2D", "Off")
+                .create(start + 136, y + ROW * 6, 110, 20, Component.literal("Preview"), (button, v) -> {
+                    config.preview = !v.equals("Off");
+                    config.flat = v.equals("2D");
+                }));
         addRenderableWidget(CycleButton.onOffBuilder(config.popup)
                 .create(start + 136, y + ROW * 7, 110, 20, Component.literal("Preview pop"), (button, v) -> config.popup = v));
 
