@@ -2,7 +2,7 @@
 
 Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
 
-- Themes: Astra (default), Dungeons, Bedrock, Jade, Enhanced Vanilla (ornamented frames by rarity, enchantment level badges, rarity and type tags; hold Shift for stats, 3D or 2D item preview)
+- Themes: Astra (default), Dungeons, Bedrock, Jade, Enhanced Vanilla (ornamented frames by rarity, enchantment level badges, rarity and type tags; hold Shift for stats, 3D or 2D item preview, optionally in its own box)
 - The Astra theme is a calm dark panel with a slow color glow, a wavy (or straight) line that shows the durability, and a soft ripple when you hover a new item
 - Effects by rarity in the other themes: glow, sparkles, light rays, shimmer on enchanted items, drips on cursed items
 - Item icon, rarity line and a 3D preview for armor, elytra and animal gear

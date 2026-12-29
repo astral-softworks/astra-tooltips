@@ -58,13 +58,16 @@ public final class Card implements ClientTooltipComponent {
         if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.height() + 2;
 
         boolean model = solid;
-        modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
-        modelWidth = Preview.WIDTH * modelHeight / Preview.HEIGHT;
-        side = model ? modelWidth + (vanilla ? 21 : astra ? 7 : 4) : 0;
-        split = vanilla ? side : 0;
+        boolean separate = model && config.separate;
+        boolean centered = config.theme == Theme.DUNGEONS || config.theme == Theme.BEDROCK;
+        modelHeight = Math.clamp(content, vanilla && !separate ? 34 : SMALLEST, Preview.HEIGHT);
+        modelWidth = Preview.WIDTH * modelHeight / Preview.HEIGHT | (separate && centered ? 1 : 0);
+        int padding = astra || vanilla ? 7 : 4;
+        side = model ? modelWidth + (separate ? padding * 2 + 7 : astra ? 7 : 4) : 0;
+        split = separate ? side : 0;
         this.content = content;
         height = model ? Math.max(content, modelHeight) : content;
-        inset = vanilla ? 0 : (height - content) / 2;
+        inset = separate ? 0 : (height - content) / 2;
     }
 
     private static int kind(int color) {
@@ -116,7 +119,8 @@ public final class Card implements ClientTooltipComponent {
         }
         for (var line : body) width = Math.max(width, line.getWidth(font));
         if (rarity != null) width = Math.max(width, Tags.width(font, rarity) + 2 + Tags.width(font, type));
-        return Config.get().theme == Theme.DUNGEONS || Config.get().theme == Theme.BEDROCK ? width + side | 1 : width + side;
+        if (Config.get().theme != Theme.DUNGEONS && Config.get().theme != Theme.BEDROCK) return width + side;
+        return split > 0 ? (width | 1) + side : width + side | 1;
     }
 
     @Override
