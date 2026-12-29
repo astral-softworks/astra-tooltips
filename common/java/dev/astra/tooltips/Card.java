@@ -15,13 +15,17 @@ public final class Card implements ClientTooltipComponent {
     private static final int ICON = 25;
     private static final int HEADER = 20;
     private static final int GAP = 5;
+    private static final int SMALLEST = 40;
 
     private final ItemStack stack;
     private final ClientTooltipComponent title;
     private final List<ClientTooltipComponent> body;
     private final Component label;
     private final boolean icon;
+    private final int modelWidth;
+    private final int modelHeight;
     private final int side;
+    private final int inset;
     private final int height;
 
     private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config) {
@@ -31,11 +35,16 @@ public final class Card implements ClientTooltipComponent {
         body = lines.subList(start, lines.size());
         icon = config.icon;
         label = config.theme == Theme.JADE ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
-        side = config.preview && Preview.has(stack) ? Preview.WIDTH + 4 : 0;
         int content = header(font);
         if (!body.isEmpty()) content += GAP;
         for (var line : body) content += line.getHeight(font);
-        height = side > 0 ? Math.max(content, Preview.HEIGHT) : content;
+
+        boolean model = config.preview && Preview.has(stack);
+        modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
+        modelWidth = Preview.WIDTH * modelHeight / Preview.HEIGHT;
+        side = model ? modelWidth + 4 : 0;
+        height = model ? Math.max(content, modelHeight) : content;
+        inset = (height - content) / 2;
     }
 
     public static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font) {
@@ -46,11 +55,11 @@ public final class Card implements ClientTooltipComponent {
     }
 
     public int focusX() {
-        return side > 0 ? Preview.WIDTH / 2 : 10;
+        return side > 0 ? modelWidth / 2 : 10;
     }
 
     public int focusY() {
-        return side > 0 ? lift() + Preview.HEIGHT / 2 : 10;
+        return side > 0 ? lift() + modelHeight / 2 : 10;
     }
 
     @Override
@@ -71,8 +80,9 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-        if (side > 0) Painter.stage(graphics, x, y + lift(), Preview.WIDTH, Preview.HEIGHT, Tooltips.color(), Tooltips.alpha());
+        if (side > 0) Painter.stage(graphics, x, y + lift(), modelWidth, modelHeight, Tooltips.color(), Tooltips.alpha());
         x += side;
+        y += inset;
         int width = getWidth(font) - side;
         if (icon) {
             Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
@@ -93,8 +103,9 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
-        if (side > 0) Preview.draw(graphics, x, y + lift(), Tooltips.pop(60, 380), Util.getMillis());
+        if (side > 0) Preview.draw(graphics, x, y + lift(), modelWidth, modelHeight, Tooltips.pop(60, 380), Util.getMillis());
         x += side;
+        y += inset;
         if (icon) {
             float pop = Tooltips.pop(0, 300);
             var pose = graphics.pose();
@@ -112,7 +123,7 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private int lift() {
-        return Math.min((height - Preview.HEIGHT) / 2, 8);
+        return Math.min((height - modelHeight) / 2, 8);
     }
 
     private int header(Font font) {

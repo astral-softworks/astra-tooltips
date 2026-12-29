@@ -41,14 +41,14 @@ public final class Preview {
         return entity != null;
     }
 
-    public static void draw(GuiGraphicsExtractor graphics, int x, int y, float pop, long now) {
+    public static void draw(GuiGraphicsExtractor graphics, int x, int y, int boxWidth, int boxHeight, float pop, long now) {
         if (entity == null || pop <= 0.02f) return;
         var from = graphics.pose().transformPosition(x - MARGIN, y - MARGIN, new Vector2f());
-        var to = graphics.pose().transformPosition(x + WIDTH + MARGIN, y + HEIGHT + MARGIN, new Vector2f());
+        var to = graphics.pose().transformPosition(x + boxWidth + MARGIN, y + boxHeight + MARGIN, new Vector2f());
         float width = entity.getBbWidth();
         float height = entity.getBbHeight();
         float length = entity instanceof ArmorStand ? width : width * 1.5f;
-        float fit = Math.min((HEIGHT - 8) / height, (WIDTH - 4) / length);
+        float fit = Math.min(boxHeight * 0.87f / height, boxWidth * 0.9f / length);
         if (last.is(Items.DRAGON_HEAD)) fit *= 0.68f;
         if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;
 

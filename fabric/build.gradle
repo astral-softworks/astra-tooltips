@@ -2,7 +2,7 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.20.2'
 }
 
-version = '0.2'
+version = '0.3'
 base.archivesName = 'astra-tooltips-fabric-26.1.2'
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
