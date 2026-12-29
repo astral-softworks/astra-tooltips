@@ -154,9 +154,9 @@ public final class Tooltips {
         float currentWidth = snap(width + offsetWidth);
         float currentHeight = snap(height + offsetHeight);
         boolean create = Config.get().theme == Theme.CREATE;
-        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), create ? 17 : 7) - x;
-        float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), create ? 17 : 10) - y;
-        scrollLimit = height + (create ? 34 : 20) - graphics.guiHeight();
+        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), create ? 12 : 7) - x;
+        float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), create ? 19 : 10) - y;
+        scrollLimit = height + (create ? 38 : 20) - graphics.guiHeight();
         scrollTarget = Mth.clamp(scrollTarget, 0, Math.max(0, scrollLimit));
         scroll = Config.get().animation ? scrollTarget + settle((scroll - scrollTarget) * keep) : scrollTarget;
         moveY -= snap(scroll);

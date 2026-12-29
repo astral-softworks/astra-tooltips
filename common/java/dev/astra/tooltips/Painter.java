@@ -46,6 +46,7 @@ public final class Painter {
         var config = Config.get();
         var area = new ScreenRectangle(x - 4 - MARGIN, y - 4 - MARGIN, (int) width + 9 + MARGIN * 2, (int) height + 9 + MARGIN * 2);
         var mesh = new Mesh(graphics.pose(), area, alpha);
+        if (config.theme == Theme.CREATE) cogs(graphics, color, x + width + 4, y - 4, alpha, now);
         var painter = new Painter(mesh, config, kind, foil, color, x - 4, y - 4, x + width + 4, y + height + 4, x + focusX, y + focusY, now);
         switch (config.theme) {
             case ASTRA -> painter.astra();
@@ -68,12 +69,12 @@ public final class Painter {
         if (theme == Theme.JADE) return;
         if (theme == Theme.BEDROCK) color = mix(color, 0xFFD060, 0.5f);
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
-        mesh.horizontal(x, y, x + width, y + 1, argb(color, 170), argb(color, 0));
+        mesh.horizontal(x, y, x + width, y + 1, argb(color, 170), argb(color, theme == Theme.CREATE ? 170 : 0));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     public static void stage(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color, float alpha) {
-        if (Config.get().theme == Theme.JADE) return;
+        if (Config.get().theme == Theme.JADE || Config.get().theme == Theme.CREATE) return;
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, height), alpha);
         float cx = x + width / 2f;
         float cy = y + height / 2f;
@@ -97,12 +98,6 @@ public final class Painter {
             sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 7, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_bottom_right", right - 7, bottom - 7, 9, 9, color, alpha);
             sprite(graphics, theme, "gem", Tooltips.snap((left + right) / 2 - 4.5f), top - 6, 9, 9, color, alpha);
-        }
-        if (theme == Theme.CREATE) {
-            sprite(graphics, theme, "bolt", left - 2, top - 2, 6, 6, color, alpha);
-            sprite(graphics, theme, "bolt", right - 4, top - 2, 6, 6, color, alpha);
-            sprite(graphics, theme, "bolt", left - 2, bottom - 4, 6, 6, color, alpha);
-            sprite(graphics, theme, "bolt", right - 4, bottom - 4, 6, 6, color, alpha);
         }
         if (theme == Theme.BEDROCK && kind != Kind.COMMON) {
             int trim = trim(kind, color);
@@ -355,130 +350,49 @@ public final class Painter {
     }
 
     private void create() {
-        float size = Mth.clamp((bottom - top) / 48, 0.5f, 1);
-        float turn = config.animation ? now % 6283185 / 1000f * (kind == Kind.COMMON ? 0.6f : 1) : 0;
-        OUTLINE.set(left, top, right, bottom, 1);
-        if (config.glow && kind != Kind.COMMON) glow(0.6f, 8);
-        cog(right + 2 * size, top - 2 * size, 13.5f * size, 16, turn);
-        cog(right - 17.5f * size, top - 2 * size, 9 * size, 8, 0.3927f - turn * 2);
-        cog(left - size, bottom + size, 12 * size, 16, turn + 0.2f);
-        if (config.sparkles && kind != Kind.COMMON) steam();
-
-        int edge = argb(0x0D0A08, panel(255));
+        int metal = argb(color, panel(255));
+        int light = argb(mix(color, 0xFFFFFF, 0.45f), panel(255));
+        int dark = argb(mix(color, 0x1A1410, 0.5f), panel(255));
+        int edge = argb(0x0E0E0E, panel(255));
         mesh.rect(left - 1, top, right + 1, bottom, edge);
         mesh.rect(left, top - 1, right, bottom + 1, edge);
-        int shine = argb(mix(color, 0xFFFFFF, 0.3f), panel(255));
-        int metal = argb(color, panel(255));
-        int shade = argb(mix(color, 0x1A100A, 0.5f), panel(255));
-        mesh.vertical(left, top, right, bottom, shine, shade);
-        mesh.rect(left + 1, top + 1, right - 1, bottom - 1, metal);
-        mesh.vertical(left + 2, top + 2, right - 2, bottom - 2, argb(mix(0x2E2620, color, 0.05f), 255), argb(0x17120F, 255));
-        mesh.rect(left + 2, top + 2, right - 2, top + 3, argb(0, 110));
-        mesh.rect(left + 2, top + 3, left + 3, bottom - 2, argb(0, 80));
-
-        if (config.glow) aura(kind == Kind.COMMON ? 0.18f : 0.5f);
-        float wheel = Math.min((bottom - top) / 2 - 4, 30);
-        if (config.rays && wheel > 10) ghost(right - wheel - 5, (top + bottom) / 2, wheel, turn * 0.35f);
-        shimmer();
-        belt(turn);
-        sparkles(true);
+        mesh.rect(left, top, right, bottom, metal);
+        mesh.rect(left, top, right, top + 1, light);
+        mesh.rect(left, top, left + 1, bottom, light);
+        mesh.rect(left + 1, bottom - 1, right, bottom, dark);
+        mesh.rect(right - 1, top + 1, right, bottom, dark);
+        mesh.rect(left + 2, top + 2, right - 2, bottom - 2, edge);
+        mesh.rect(left + 3, top + 3, right - 3, bottom - 3, argb(0x2B2622, panel(255)));
+        belt();
+        if (config.sparkles && kind != Kind.COMMON) steam();
     }
 
-    private void belt(float turn) {
-        float move = Mth.positiveModulo(turn * 5, 8);
-        int groove = argb(mix(color, 0x1A100A, 0.65f), panel(210));
+    private void belt() {
+        int move = config.animation ? (int) (now / 130 % 8) : 0;
+        int groove = argb(mix(color, 0x1A1410, 0.65f), panel(255));
         for (float x = left - 8; x < right; x += 8) {
-            float a = x + move;
-            float b = x + 8 - move;
-            mesh.rect(Math.max(a, left + 1), top, Math.min(a + 2, right - 1), top + 2, groove);
-            mesh.rect(Math.max(b, left + 1), bottom - 2, Math.min(b + 2, right - 1), bottom, groove);
+            mesh.rect(Math.max(x + move, left + 5), top, Math.min(x + move + 2, right - 5), top + 2, groove);
+            mesh.rect(Math.max(x + 8 - move, left + 5), bottom - 2, Math.min(x + 10 - move, right - 5), bottom, groove);
         }
     }
 
-    private void cog(float x, float y, float radius, int teeth, float turn) {
-        int light = mix(0xC2935A, color, 0.08f);
-        int wood = mix(0x9A6E40, color, 0.08f);
-        int dark = mix(0x65452A, color, 0.05f);
-        int end = argb(0x3F2A1B, 255);
-        int line = argb(0x140D08, 255);
-        float plate = radius * 0.6f;
-        float half = radius * (teeth > 8 ? 0.085f : 0.15f);
-        float rim = 0.7f;
-
-        for (int i = 0; i < teeth; i++) {
-            block(x, y, turn + i * Mth.TWO_PI / teeth, plate * 0.8f, -half - rim, radius + rim, half + rim, line);
-        }
-        plank(x, y, turn + Mth.PI / 4, plate + rim, line);
-        plank(x, y, turn, plate + rim, line);
-        for (int i = 0; i < teeth; i++) {
-            float angle = turn + i * Mth.TWO_PI / teeth;
-            float tip = radius * 0.86f;
-            block(x, y, angle, plate * 0.8f, -half, tip, 0, argb(light, 255));
-            block(x, y, angle, plate * 0.8f, 0, tip, half, argb(wood, 255));
-            block(x, y, angle, tip, -half, radius, half, end);
-        }
-
-        plank(x, y, turn + Mth.PI / 4, plate, argb(dark, 255));
-        plank(x, y, turn, plate, argb(dark, 255));
-        float inner = plate * 0.84f;
-        int cells = teeth > 8 ? 8 : 6;
-        float cell = inner * 2 / cells;
-        for (int row = 0; row < cells; row++) {
-            for (int i = 0; i < cells; i++) {
-                float grain = noise(row * 31 + i / 2, 51) * 0.7f + noise(row, 52) * 0.3f;
-                block(x, y, turn, i * cell - inner, row * cell - inner, (i + 1) * cell - inner, (row + 1) * cell - inner, argb(mix(wood, light, grain), 255));
-            }
-        }
-        ring(x, y, turn, plate * 0.6f, plate * 0.48f, argb(dark, 255));
-        float shaft = radius * (teeth > 8 ? 0.17f : 0.22f);
-        plank(x, y, turn, shaft + rim, line);
-        plank(x, y, turn, shaft, argb(0x7F8785, 255));
-        block(x, y, turn, -shaft, -shaft, shaft, -shaft * 0.4f, argb(0xA9B1AD, 255));
-        plank(x, y, turn, shaft * 0.4f, argb(0xC6CCC7, 255));
-    }
-
-    private void ghost(float x, float y, float radius, float turn) {
-        int tint = argb(color, (int) Math.min(30 * config.amount, 90));
-        float plate = radius * 0.6f;
-        for (int i = 0; i < 16; i++) {
-            float angle = i * Mth.TWO_PI / 16;
-            float start = plate / Math.max(Math.abs(Mth.cos(angle)), Math.abs(Mth.sin(angle))) + 0.8f;
-            block(x, y, turn + angle, start, -radius * 0.085f, radius, radius * 0.085f, tint);
-        }
-        ring(x, y, turn, plate, plate * 0.82f, tint);
-        ring(x, y, turn, plate * 0.62f, plate * 0.48f, tint);
-        plank(x, y, turn, radius * 0.17f, tint);
-    }
-
-    private void ring(float x, float y, float turn, float outer, float inner, int tint) {
-        block(x, y, turn, -outer, -outer, outer, -inner, tint);
-        block(x, y, turn, -outer, inner, outer, outer, tint);
-        block(x, y, turn, -outer, -inner, -inner, inner, tint);
-        block(x, y, turn, inner, -inner, outer, inner, tint);
-    }
-
-    private void plank(float x, float y, float turn, float size, int tint) {
-        block(x, y, turn, -size, -size, size, size, tint);
-    }
-
-    private void block(float x, float y, float turn, float x0, float y0, float x1, float y1, int tint) {
-        float dx = Mth.cos(turn);
-        float dy = Mth.sin(turn);
-        mesh.quad(x + dx * x0 - dy * y0, y + dy * x0 + dx * y0, tint, x + dx * x0 - dy * y1, y + dy * x0 + dx * y1, tint,
-                x + dx * x1 - dy * y1, y + dy * x1 + dx * y1, tint, x + dx * x1 - dy * y0, y + dy * x1 + dx * y0, tint);
+    private static void cogs(GuiGraphicsExtractor graphics, int color, float right, float top, float alpha, long now) {
+        int frame = Config.get().animation ? (int) (now / 90 % 16) : 0;
+        sprite(graphics, Theme.CREATE, "cog_" + (20 - frame) % 16, right - 32, top - 17, 23, 23, color, alpha);
+        sprite(graphics, Theme.CREATE, "cog_" + frame, right - 14, top - 18, 23, 23, color, alpha);
     }
 
     private void steam() {
-        int count = (int) (Math.max(4, kind.sparkles * 0.7f) * config.amount);
+        int count = (int) (Math.min(kind.sparkles, 8) * 0.5f * config.amount);
         for (int i = 0; i < count; i++) {
-            float time = now % 100000000 / (1300 + noise(i, 41) * 1100) + noise(i, 42);
+            float time = now % 100000000 / (1500 + noise(i, 41) * 1100) + noise(i, 42);
             long cycle = (long) time;
             float phase = time - cycle;
-            int x = (int) (left + 6 + noise(cycle * 19 + i, 43) * (right - left - 12) + Mth.sin(phase * 4 + i) * 2);
-            int y = (int) (top - phase * 15);
-            int size = 1 + (int) (phase * 3);
-            int tint = argb(mix(0xE8E4DC, color, 0.12f), (int) (135 * (1 - phase)));
-            mesh.rect(x - size, y - size, x + size, y + size, tint);
+            int x = (int) (left + 6 + noise(cycle * 19 + i, 43) * (right - left - 48));
+            int y = (int) (top - 1 - phase * 11);
+            int size = phase < 0.35f ? 1 : phase < 0.7f ? 2 : 3;
+            int tint = argb(0xE6E6E6, phase < 0.5f ? 150 : phase < 0.8f ? 95 : 45);
+            mesh.rect(x, y - size, x + size, y, tint);
         }
     }
 
