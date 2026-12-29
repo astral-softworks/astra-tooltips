@@ -354,17 +354,21 @@ public final class Painter {
         int light = argb(mix(color, 0xFFFFFF, 0.45f), panel(255));
         int dark = argb(mix(color, 0x1A1410, 0.5f), panel(255));
         int edge = argb(0x0E0E0E, panel(255));
-        mesh.rect(left - 1, top, right + 1, bottom, edge);
-        mesh.rect(left, top - 1, right, bottom + 1, edge);
-        mesh.rect(left, top, right, bottom, metal);
-        mesh.rect(left, top, right, top + 1, light);
-        mesh.rect(left, top, left + 1, bottom, light);
-        mesh.rect(left + 1, bottom - 1, right, bottom, dark);
-        mesh.rect(right - 1, top + 1, right, bottom, dark);
-        mesh.rect(left + 2, top + 2, right - 2, bottom - 2, edge);
+        border(left - 1, top - 1, right + 1, bottom + 1, edge, edge, true);
+        border(left, top, right, bottom, light, dark, false);
+        border(left + 1, top + 1, right - 1, bottom - 1, metal, metal, false);
+        border(left + 2, top + 2, right - 2, bottom - 2, edge, edge, false);
         mesh.rect(left + 3, top + 3, right - 3, bottom - 3, argb(0x2B2622, panel(255)));
         belt();
         if (config.sparkles && kind != Kind.COMMON) steam();
+    }
+
+    private void border(float x0, float y0, float x1, float y1, int upper, int lower, boolean open) {
+        float cut = open ? 1 : 0;
+        mesh.rect(x0 + cut, y0, x1 - cut, y0 + 1, upper);
+        mesh.rect(x0 + cut, y1 - 1, x1 - cut, y1, lower);
+        mesh.rect(x0, y0 + 1, x0 + 1, y1 - 1, upper);
+        mesh.rect(x1 - 1, y0 + 1, x1, y1 - 1, lower);
     }
 
     private void belt() {
@@ -378,8 +382,15 @@ public final class Painter {
 
     private static void cogs(GuiGraphicsExtractor graphics, int color, float right, float top, float alpha, long now) {
         int frame = Config.get().animation ? (int) (now / 90 % 16) : 0;
-        sprite(graphics, Theme.CREATE, "cog_" + (20 - frame) % 16, right - 32, top - 17, 23, 23, color, alpha);
-        sprite(graphics, Theme.CREATE, "cog_" + frame, right - 14, top - 18, 23, 23, color, alpha);
+        int x = Math.round(right);
+        int y = Math.round(top);
+        for (int part = 0; part < 2; part++) {
+            if (part == 0) graphics.enableScissor(x - 40, y - 24, x + 16, y - 1);
+            else graphics.enableScissor(x + 1, y - 1, x + 16, y + 16);
+            if (part == 0) sprite(graphics, Theme.CREATE, "cog_" + (20 - frame) % 16, right - 32, top - 17, 23, 23, color, alpha);
+            sprite(graphics, Theme.CREATE, "cog_" + frame, right - 14, top - 18, 23, 23, color, alpha);
+            graphics.disableScissor();
+        }
     }
 
     private void steam() {
