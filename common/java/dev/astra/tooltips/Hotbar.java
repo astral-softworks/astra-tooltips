@@ -1,28 +1,135 @@
 package dev.astra.tooltips;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class Hotbar {
 
-    public static void draw(GuiGraphicsExtractor graphics, Font font, ItemStack stack, Component name, int x, int y, int width, int color) {
+    private static final int ENCHANTMENTS = 3;
+    private static final Tooltips.Look LOOK = new Tooltips.Look();
+
+    private static ItemStack last = ItemStack.EMPTY;
+    private static long time;
+    private static float shown;
+    private static float width;
+    private static float height;
+    private static List<ClientTooltipComponent> lines;
+    private static Font font;
+    private static int targetWidth;
+    private static int targetHeight;
+    private static int bottom;
+    private static boolean drawn;
+
+    public static void draw(GuiGraphicsExtractor graphics, Font font, ItemStack stack, Component name, int x, int y, int textWidth, int color) {
         var config = Config.get();
         if (!config.enabled || !config.hotbar) {
-            graphics.textWithBackdrop(font, name, x, y, width, color);
+            graphics.textWithBackdrop(font, name, x, y, textWidth, color);
             return;
         }
+        if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>) return;
+
+        long now = Util.getMillis();
+        float delta = Math.min(now - time, 1000);
+        boolean gap = delta > 300;
+        boolean fresh = gap || !config.animation;
+        time = now;
+        drawn = true;
+        Hotbar.font = font;
+        bottom = y + 3;
+        lines = Card.wrap(stack, lines(stack, name), font);
+        targetWidth = 0;
+        targetHeight = lines.size() == 1 ? -2 : 0;
+        for (var line : lines) {
+            targetWidth = Math.max(targetWidth, line.getWidth(font));
+            targetHeight += line.getHeight(font);
+        }
+
+        boolean different = gap || !stack.is(last.getItem()) || !stack.getHoverName().equals(last.getHoverName());
         var kind = Kind.of(stack);
-        boolean vanilla = config.theme == Theme.VANILLA;
-        int wide = font.width(name);
-        int left = (graphics.guiWidth() - wide) / 2;
-        int top = y - 2;
-        if (vanilla) Painter.shape(0);
-        Painter.draw(graphics, kind, stack.hasFoil(), config.color(kind), left, vanilla ? top - 2 : top, wide, 9, wide / 2, 4, ARGB.alpha(color) / 255f, Util.getMillis());
-        var text = vanilla ? Component.literal(name.getString()).withStyle(name.getStyle().withColor(0xFFFFFF)) : name;
-        graphics.text(font, text, left, top, color);
+        if (different) {
+            LOOK.oldColor = fresh ? config.color(kind) : Painter.mix(LOOK.oldColor, LOOK.color, LOOK.recolor);
+            LOOK.recolor = fresh ? 1 : 0;
+            LOOK.changed = now;
+            if (gap) shown = 0;
+            LOOK.ripples.clear();
+            if (config.animation) {
+                var card = lines.getFirst() instanceof Card v ? v : null;
+                LOOK.ripples.add(new Tooltips.Ripple(now, 7 + (card == null ? 10 : card.focusX()), 6 + (card == null ? 10 : card.focusY()), config.color(kind)));
+            }
+        }
+        last = stack.copy();
+        LOOK.kind = kind;
+        LOOK.foil = stack.hasFoil();
+        LOOK.color = config.color(kind);
+        LOOK.recolor = Math.min(1, LOOK.recolor + delta / 160);
+
+        float wanted = ARGB.alpha(color) / 255f;
+        LOOK.leaving = wanted < 1;
+        if (!config.animation) shown = wanted;
+        else if (shown < wanted) shown = Math.min(wanted, shown + Math.min(delta, 40) / 130);
+        else shown = Math.max(wanted, shown - delta / 500);
+
+        float keep = fresh ? 0 : (float) Math.exp(-delta / 45);
+        width = Math.abs(width - targetWidth) < 0.2f ? targetWidth : targetWidth + (width - targetWidth) * keep;
+        height = Math.abs(height - targetHeight) < 0.2f ? targetHeight : targetHeight + (height - targetHeight) * keep;
+        float share = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
+        float wiggle = stack.isDamageableItem() ? 1 : 0;
+        float ease = fresh ? 0 : (float) Math.exp(-delta / 110);
+        LOOK.level = share + (LOOK.level - share) * ease;
+        LOOK.swing = wiggle + (LOOK.swing - wiggle) * ease;
+
+        render(graphics, now);
+    }
+
+    public static void finish(GuiGraphicsExtractor graphics) {
+        boolean skip = drawn;
+        drawn = false;
+        if (skip || shown <= 0) return;
+        var config = Config.get();
+        long now = Util.getMillis();
+        float delta = now - time;
+        time = now;
+        boolean gone = !config.enabled || !config.hotbar || !config.animation || delta > 300
+                || Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>;
+        shown = gone ? 0 : Math.max(0, shown - delta / 170);
+        LOOK.leaving = true;
+        if (shown > 0) render(graphics, now);
+    }
+
+    private static void render(GuiGraphicsExtractor graphics, long now) {
+        LOOK.alpha = shown;
+        if (shown <= 0.03f) return;
+        float rise = Config.get().animation ? Mth.square(1 - shown) * 6 : 0;
+        int left = (graphics.guiWidth() - targetWidth) / 2;
+        int top = bottom - targetHeight + Math.round(rise);
+        graphics.nextStratum();
+        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, width, height, now);
+    }
+
+    private static List<ClientTooltipComponent> lines(ItemStack stack, Component name) {
+        var lines = new ArrayList<ClientTooltipComponent>();
+        lines.add(ClientTooltipComponent.create(name.getVisualOrderText()));
+        var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
+        int count = 0;
+        for (var entry : enchantments.entrySet()) {
+            if (count++ == ENCHANTMENTS) break;
+            lines.add(ClientTooltipComponent.create(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getVisualOrderText()));
+        }
+        int more = enchantments.size() - ENCHANTMENTS;
+        if (more > 0) lines.add(ClientTooltipComponent.create(Component.literal("+" + more + " more").getVisualOrderText()));
+        return lines;
     }
 }

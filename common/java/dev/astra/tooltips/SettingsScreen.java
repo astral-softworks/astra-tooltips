@@ -62,7 +62,7 @@ public final class SettingsScreen extends Screen {
                 .withValues(Config.HideRarity.values())
                 .create(start + 136, y + ROW * 9, 126, 20, Component.literal("Hide rarity"), (button, v) -> config.hideRarity = v));
         addRenderableWidget(CycleButton.onOffBuilder(config.hotbar)
-                .create(start + 272, y + ROW * 9, 126, 20, Component.literal("Hotbar name"), (button, v) -> config.hotbar = v));
+                .create(start + 272, y + ROW * 9, 126, 20, Component.literal("Hotbar card"), (button, v) -> config.hotbar = v));
 
         for (var kind : Kind.values()) {
             var box = new EditBox(font, start + 192, y + ROW * kind.ordinal(), 54, 20, Component.literal(kind.id()));

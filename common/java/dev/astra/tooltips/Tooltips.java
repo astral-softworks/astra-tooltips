@@ -42,7 +42,7 @@ public final class Tooltips {
     private static float recolor = 1;
     private static float level;
     private static float swing;
-    private static final ArrayDeque<Ripple> ripples = new ArrayDeque<>();
+    private static ArrayDeque<Ripple> ripples = new ArrayDeque<>();
 
     private static float alpha;
     private static int x;
@@ -203,24 +203,96 @@ public final class Tooltips {
         graphics.pose().translate(-centerX, -centerY);
         pushed = true;
 
-        int focusX = card == null ? 10 : card.focusX();
-        int focusY = card == null ? 10 : card.focusY();
-        if (card != null && card.split() > 0) {
-            int split = card.split();
-            float box = currentHeight - (height - card.modelHeight());
-            float body = currentHeight - (height - card.content());
-            int lift = Config.get().theme == Theme.VANILLA ? 3 : 0;
-            Painter.draw(graphics, kind, foil, color(), x, y - lift, card.modelWidth(), box + lift, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
-            if (lift > 0) Painter.shape(0);
-            Painter.draw(graphics, kind, foil, color(), x + split, y, currentWidth - split, body, 10, 10, alpha, now);
-        } else {
-            if (card != null) Painter.shape(card.head());
-            Painter.draw(graphics, kind, foil, color(), x, y, currentWidth, currentHeight, focusX, focusY, alpha, now);
-        }
+        panels(graphics, card, kind, foil, x, y, currentWidth, currentHeight, height, alpha, now);
         if (offsetWidth != 0 || offsetHeight != 0) {
             graphics.enableScissor(x - 3, y - 3, (int) Math.ceil(x + currentWidth) + 3, (int) Math.ceil(y + currentHeight) + 3);
             clipped = true;
         }
+    }
+
+    private static void panels(GuiGraphicsExtractor graphics, Card card, Kind kind, boolean foil, int x, int y, float width, float height, int full, float alpha, long now) {
+        int focusX = card == null ? 10 : card.focusX();
+        int focusY = card == null ? 10 : card.focusY();
+        if (card != null && card.split() > 0) {
+            int split = card.split();
+            float box = height - (full - card.modelHeight());
+            float body = height - (full - card.content());
+            int lift = Config.get().theme == Theme.VANILLA ? 3 : 0;
+            Painter.draw(graphics, kind, foil, color(), x, y - lift, card.modelWidth(), box + lift, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
+            if (lift > 0) Painter.shape(0);
+            Painter.draw(graphics, kind, foil, color(), x + split, y, width - split, body, 10, 10, alpha, now);
+        } else {
+            if (card != null) Painter.shape(card.head());
+            Painter.draw(graphics, kind, foil, color(), x, y, width, height, focusX, focusY, alpha, now);
+        }
+    }
+
+    static final class Look {
+        Kind kind = Kind.COMMON;
+        boolean foil;
+        boolean leaving;
+        int color;
+        int oldColor;
+        float recolor = 1;
+        float alpha;
+        float level;
+        float swing;
+        long changed;
+        final ArrayDeque<Ripple> ripples = new ArrayDeque<>();
+    }
+
+    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float shownWidth, float shownHeight, long now) {
+        var saved = ripples;
+        int savedColor = color, savedOld = oldColor;
+        float savedRecolor = recolor, savedAlpha = alpha, savedLevel = level, savedSwing = swing, savedScroll = scroll;
+        long savedTime = time, savedChanged = changed;
+        boolean savedPushed = pushed, savedClosing = closing;
+        ripples = look.ripples;
+        color = look.color;
+        oldColor = look.oldColor;
+        recolor = look.recolor;
+        alpha = look.alpha;
+        level = look.level;
+        swing = look.swing;
+        scroll = 0;
+        time = now;
+        changed = look.changed;
+        pushed = true;
+        closing = look.leaving;
+
+        var card = lines.getFirst() instanceof Card v ? v : null;
+        float left = x + (width - shownWidth) / 2;
+        float top = y + height - shownHeight;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(snap(left) - Math.round(left), snap(top) - Math.round(top));
+        panels(graphics, card, look.kind, look.foil, Math.round(left), Math.round(top), shownWidth, shownHeight, height, alpha, now);
+        graphics.pose().popMatrix();
+        boolean resizing = Math.abs(shownWidth - width) > 0.2f || Math.abs(shownHeight - height) > 0.2f;
+        if (resizing) graphics.enableScissor((int) left - 3, (int) top - 3, (int) Math.ceil(left + shownWidth) + 3, (int) Math.ceil(top + shownHeight) + 3);
+        int line = y;
+        for (var part : lines) {
+            part.extractText(graphics, font, x, line);
+            line += part.getHeight(font);
+        }
+        line = y;
+        for (var part : lines) {
+            part.extractImage(font, x, line, width, height, graphics);
+            line += part.getHeight(font);
+        }
+        if (resizing) graphics.disableScissor();
+
+        ripples = saved;
+        color = savedColor;
+        oldColor = savedOld;
+        recolor = savedRecolor;
+        alpha = savedAlpha;
+        level = savedLevel;
+        swing = savedSwing;
+        scroll = savedScroll;
+        time = savedTime;
+        changed = savedChanged;
+        pushed = savedPushed;
+        closing = savedClosing;
     }
 
     private static void open(int newX, int newY, int newWidth, int newHeight, float delta) {

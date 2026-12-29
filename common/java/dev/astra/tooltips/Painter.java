@@ -252,12 +252,15 @@ public final class Painter {
 
         float pixel = Tooltips.pixel();
         float line = Math.max(pixel, 0.5f);
-        int border = argb(mix(color, 0xFFFFFF, 0.7f), panel(30));
+        int border = argb(mix(color, 0xFFFFFF, 0.45f), panel(55));
         for (int i = 0; i < Outline.COUNT; i++) {
             int a = atmosphere(OUTLINE.x[i], OUTLINE.y[i]);
             int b = atmosphere(OUTLINE.x[i + 1], OUTLINE.y[i + 1]);
-            mesh.quad(OUTLINE.x[i], OUTLINE.y[i], a, OUTLINE.x(i, pixel), OUTLINE.y(i, pixel), argb(a, 0),
-                    OUTLINE.x(i + 1, pixel), OUTLINE.y(i + 1, pixel), argb(b, 0), OUTLINE.x[i + 1], OUTLINE.y[i + 1], b);
+            float light = (border >>> 24) / 255f;
+            int outerA = mix(a, border, light) | a & 0xFF000000;
+            int outerB = mix(b, border, light) | b & 0xFF000000;
+            mesh.quad(OUTLINE.x[i], OUTLINE.y[i], outerA, OUTLINE.x(i, pixel), OUTLINE.y(i, pixel), outerA & 0xFFFFFF,
+                    OUTLINE.x(i + 1, pixel), OUTLINE.y(i + 1, pixel), outerB & 0xFFFFFF, OUTLINE.x[i + 1], OUTLINE.y[i + 1], outerB);
             ring(i, -line, 0, border, border);
             ring(i, -line - pixel, -line, border & 0xFFFFFF, border);
         }
@@ -265,8 +268,8 @@ public final class Painter {
 
     private void shadow() {
         for (int step = 0; step < 4; step++) {
-            int near = argb(0x05070C, panel(6 * (4 - step) * (4 - step)));
-            int far = argb(0x05070C, panel(6 * (3 - step) * (3 - step)));
+            int near = argb(0x05070C, panel(3 * (4 - step) * (4 - step)));
+            int far = argb(0x05070C, panel(3 * (3 - step) * (3 - step)));
             float from = step * 2.5f, to = from + 2.5f;
             float lower = step * 0.75f;
             for (int i = 0; i < Outline.COUNT; i++) {
@@ -483,17 +486,25 @@ public final class Painter {
 
     private void glints(int tint) {
         int count = (int) (4 * config.amount);
+        float grow = Mth.clamp((bottom - top) / 70, 1, 2);
+        float length = 13 * grow;
+        float slope = 0.32f;
+        float width = right - left - 4;
         for (int i = 0; i < count; i++) {
             float time = now % 100000000 / (1500 + noise(i, 21) * 1800) + noise(i, 22);
             long cycle = (long) time;
-            float phase = time - cycle;
-            float x = left + 8 + noise(cycle * 17 + i, 23) * (right - left - 34) + phase * 12;
-            float y = top + 6 + noise(cycle * 17 + i, 24) * (bottom - top - 14) + phase * 4;
-            float fade = Mth.sin(phase * Mth.PI);
-            float grow = Mth.clamp((bottom - top) / 70, 1, 2);
-            float length = 13 * fade * grow;
-            int core = argb(mix(tint, 0xFFFFFF, 0.6f), (int) (170 * fade));
-            mesh.triangle(x + length, y + length * 0.32f + 0.4f * grow, core, x + length, y + length * 0.32f - 0.4f * grow, core, x, y, argb(tint, 0));
+            float head = (time - cycle) * (width + length);
+            float start = top + 4 + noise(cycle * 17 + i, 24) * Math.max(1, bottom - top - 8 - width * slope);
+            float from = Math.max(0, head - length);
+            float to = Math.min(width, Math.min(head, (bottom - 2 - start) / slope));
+            if (to <= from) continue;
+            float thin = 0.4f * grow * (from - head + length) / length;
+            float thick = 0.4f * grow * (to - head + length) / length;
+            int back = argb(tint, (int) (170 * (from - head + length) / length));
+            int front = argb(mix(tint, 0xFFFFFF, 0.6f), (int) (170 * (to - head + length) / length));
+            float x0 = left + 2 + from, y0 = start + from * slope;
+            float x1 = left + 2 + to, y1 = start + to * slope;
+            mesh.quad(x0, y0 - thin, back, x0, y0 + thin, back, x1, y1 + thick, front, x1, y1 - thick, front);
         }
     }
 
