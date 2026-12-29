@@ -19,6 +19,7 @@ import java.util.List;
 public final class Hotbar {
 
     private static final int ENCHANTMENTS = 3;
+    private static final float EXIT = 200;
     private static final Tooltips.Look LOOK = new Tooltips.Look();
 
     private static ItemStack last = ItemStack.EMPTY;
@@ -76,11 +77,10 @@ public final class Hotbar {
         LOOK.color = config.color(kind);
         LOOK.recolor = Math.min(1, LOOK.recolor + delta / 160);
 
-        float wanted = ARGB.alpha(color) / 255f;
-        LOOK.leaving = wanted < 1;
-        if (!config.animation) shown = wanted;
-        else if (shown < wanted) shown = Math.min(wanted, shown + Math.min(delta, 40) / 130);
-        else shown = Math.max(wanted, shown - delta / 500);
+        LOOK.leaving = ARGB.alpha(color) < 255;
+        if (!config.animation) shown = LOOK.leaving ? 0 : 1;
+        else if (LOOK.leaving) shown = Math.max(0, shown - Math.min(delta, 40) / EXIT);
+        else shown = Math.min(1, shown + Math.min(delta, 40) / 130);
 
         float keep = fresh ? 0 : (float) Math.exp(-delta / 45);
         width = Math.abs(width - targetWidth) < 0.2f ? targetWidth : targetWidth + (width - targetWidth) * keep;
@@ -104,19 +104,27 @@ public final class Hotbar {
         time = now;
         boolean gone = !config.enabled || !config.hotbar || !config.animation || delta > 300
                 || Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>;
-        shown = gone ? 0 : Math.max(0, shown - delta / 170);
+        shown = gone ? 0 : Math.max(0, shown - Math.min(delta, 40) / EXIT);
         LOOK.leaving = true;
         if (shown > 0) render(graphics, now);
     }
 
     private static void render(GuiGraphicsExtractor graphics, long now) {
-        LOOK.alpha = shown;
-        if (shown <= 0.03f) return;
-        float rise = Config.get().animation ? Mth.square(1 - shown) * 6 : 0;
+        float gone = Mth.square(1 - shown);
+        LOOK.alpha = LOOK.leaving ? 1 - gone : shown;
+        if (LOOK.alpha <= 0.03f) return;
+        float scale = LOOK.leaving ? 1 - 0.25f * gone : 1;
+        float drop = !Config.get().animation ? 0 : gone * (LOOK.leaving ? 14 : 6);
         int left = (graphics.guiWidth() - targetWidth) / 2;
-        int top = bottom - targetHeight + Math.round(rise);
+        int top = bottom - targetHeight;
+        float center = graphics.guiWidth() / 2f;
         graphics.nextStratum();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(center, bottom + Tooltips.snap(drop));
+        graphics.pose().scale(scale, scale);
+        graphics.pose().translate(-center, -bottom);
         Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, width, height, now);
+        graphics.pose().popMatrix();
     }
 
     private static List<ClientTooltipComponent> lines(ItemStack stack, Component name) {
