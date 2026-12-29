@@ -47,7 +47,7 @@ public final class Preview {
         var to = graphics.pose().transformPosition(x + boxWidth + MARGIN, y + boxHeight + MARGIN, new Vector2f());
         float width = entity.getBbWidth();
         float height = entity.getBbHeight();
-        float length = entity instanceof ArmorStand ? width : width * 1.5f;
+        float length = entity instanceof ArmorStand ? width : width * (entity.getType() == EntityType.HORSE ? 1.1f : 1.5f);
         float fit = Math.min(boxHeight * 0.87f / height, boxWidth * 0.9f / length);
         if (last.is(Items.DRAGON_HEAD)) fit *= 0.68f;
         if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;

@@ -29,6 +29,7 @@ public final class Card implements ClientTooltipComponent {
     private final int badge;
     private final int gap;
     private final int inset;
+    private final int spare;
     private final int height;
 
     private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config) {
@@ -54,11 +55,12 @@ public final class Card implements ClientTooltipComponent {
         if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.height() + 2;
 
         boolean model = config.preview && Preview.has(stack);
-        modelHeight = Math.clamp(content, vanilla ? 28 : SMALLEST, Preview.HEIGHT);
+        modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
         modelWidth = Preview.WIDTH * modelHeight / Preview.HEIGHT;
         side = model ? modelWidth + (astra ? 7 : 4) : 0;
         height = model ? Math.max(content, modelHeight) : content;
-        inset = (height - content) / 2;
+        spare = vanilla ? height - content : 0;
+        inset = (height - content - spare) / 2;
     }
 
     private static int kind(int color) {
@@ -114,13 +116,14 @@ public final class Card implements ClientTooltipComponent {
         }
         if (body.isEmpty() && !durability() && rarity == null) return;
         y += header(font);
-        Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
-        y += gap;
+        Painter.divider(graphics, x, y + gap / 2 + spare / 2, width, Tooltips.color(), Tooltips.alpha());
+        y += gap + spare / 2;
         for (var line : body) {
             line.extractText(graphics, font, x, y);
             y += line.getHeight(font);
         }
         if (rarity == null) return;
+        y += spare - spare / 2;
         Tags.draw(graphics, font, rarity, x, y + 2, kind(Tooltips.color()));
         Tags.draw(graphics, font, type, x + Tags.width(font, rarity) + 2, y + 2, 0x353D58);
     }
@@ -139,7 +142,7 @@ public final class Card implements ClientTooltipComponent {
             if (pop > 0.02f) graphics.fakeItem(stack, -8, -8);
             pose.popMatrix();
         }
-        y += header(font) + gap;
+        y += header(font) + gap + spare / 2;
         for (var line : body) {
             if (!Tooltips.closing()) line.extractImage(font, x, y, width - side, height, graphics);
             y += line.getHeight(font);
