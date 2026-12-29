@@ -1,5 +1,6 @@
 package dev.astra.tooltips;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
@@ -19,6 +20,8 @@ public final class Card implements ClientTooltipComponent {
     private final ClientTooltipComponent title;
     private final List<ClientTooltipComponent> body;
     private final Component label;
+    private final Component rarity;
+    private final Component type;
     private final boolean icon;
     private final int modelWidth;
     private final int modelHeight;
@@ -30,18 +33,25 @@ public final class Card implements ClientTooltipComponent {
 
     private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config) {
         this.stack = stack;
-        title = lines.getFirst();
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
-        body = lines.subList(start, lines.size());
-        icon = config.icon;
+        boolean vanilla = config.theme == Theme.VANILLA;
+        var rest = lines.subList(start, lines.size());
+        body = vanilla ? Tags.enchantments(stack, rest) : rest;
+        rarity = vanilla ? Tags.rarity(stack, Kind.of(stack)) : null;
+        type = vanilla ? Tags.type(stack) : null;
+        title = vanilla && Kind.of(stack) == Kind.CURSED
+                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(ChatFormatting.RED).getVisualOrderText())
+                : lines.getFirst();
+        icon = config.icon && !vanilla;
         boolean astra = config.theme == Theme.ASTRA;
         badge = astra ? BADGE : 20;
         gap = astra ? 11 : 5;
-        label = config.theme == Theme.JADE ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
+        label = config.theme == Theme.JADE || vanilla ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += gap / 2 + 2;
         for (var line : body) content += line.getHeight(font);
+        if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.HEIGHT + 3;
 
         boolean model = config.preview && Preview.has(stack);
         modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
@@ -53,7 +63,7 @@ public final class Card implements ClientTooltipComponent {
 
     public static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font) {
         var config = Config.get();
-        if (stack.isEmpty() || !config.icon && !config.preview) return lines;
+        if (stack.isEmpty() || !config.icon && !config.preview && config.theme != Theme.VANILLA) return lines;
         if (lines.getFirst() instanceof Card) return lines;
         return List.of(new Card(stack, List.copyOf(lines), font, config));
     }
@@ -79,6 +89,7 @@ public final class Card implements ClientTooltipComponent {
             width += badge + space();
         }
         for (var line : body) width = Math.max(width, line.getWidth(font));
+        if (rarity != null) width = Math.max(width, Tags.width(font, rarity) + 2 + Tags.width(font, type));
         return Config.get().theme == Theme.DUNGEONS || Config.get().theme == Theme.BEDROCK ? width + side | 1 : width + side;
     }
 
@@ -97,7 +108,7 @@ public final class Card implements ClientTooltipComponent {
         } else {
             title.extractText(graphics, font, x, y);
         }
-        if (body.isEmpty() && !durability()) return;
+        if (body.isEmpty() && !durability() && rarity == null) return;
         y += header(font);
         Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
         y += gap;
@@ -105,6 +116,9 @@ public final class Card implements ClientTooltipComponent {
             line.extractText(graphics, font, x, y);
             y += line.getHeight(font);
         }
+        if (rarity == null) return;
+        Tags.draw(graphics, font, rarity, x, y + 2, Painter.mix(Tooltips.color(), 0x101018, 0.45f));
+        Tags.draw(graphics, font, type, x + Tags.width(font, rarity) + 2, y + 2, 0x3A4058);
     }
 
     @Override

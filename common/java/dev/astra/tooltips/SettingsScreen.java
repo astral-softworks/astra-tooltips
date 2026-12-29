@@ -39,12 +39,12 @@ public final class SettingsScreen extends Screen {
         toggle(2, "Glow", config.glow, v -> config.glow = v);
         if (config.theme == Theme.ASTRA) toggle(3, "Wavy line", config.wavy, v -> config.wavy = v);
         else toggle(3, "Sparkles", config.sparkles, v -> config.sparkles = v);
-        toggle(4, "Light rays", config.rays, v -> config.rays = v).active = config.theme != Theme.ASTRA;
+        toggle(4, "Light rays", config.rays, v -> config.rays = v).active = config.theme != Theme.ASTRA && config.theme != Theme.VANILLA;
         toggle(5, "Shimmer", config.shimmer, v -> config.shimmer = v);
         addRenderableWidget(new Slider(start, y + ROW * 6, "Opacity", config.opacity, 0.2f, 1f, v -> config.opacity = v));
         addRenderableWidget(new Slider(start, y + ROW * 7, "Effects", config.amount, 0f, 2f, v -> config.amount = v));
 
-        toggle(8, "Item icon", config.icon, v -> config.icon = v);
+        toggle(8, "Item icon", config.icon, v -> config.icon = v).active = config.theme != Theme.VANILLA;
         addRenderableWidget(CycleButton.onOffBuilder(config.preview)
                 .create(start + 136, y + ROW * 6, 110, 20, Component.literal("3D preview"), (button, v) -> config.preview = v));
 

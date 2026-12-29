@@ -2,5 +2,12 @@
   "astra_tooltips.rarity.common": "Common",
   "astra_tooltips.rarity.uncommon": "Uncommon",
   "astra_tooltips.rarity.rare": "Rare",
-  "astra_tooltips.rarity.epic": "Epic"
+  "astra_tooltips.rarity.epic": "Epic",
+  "astra_tooltips.rarity.cursed": "Cursed",
+  "astra_tooltips.type.armor": "Armor",
+  "astra_tooltips.type.weapon": "Weapon",
+  "astra_tooltips.type.tool": "Tool",
+  "astra_tooltips.type.food": "Food",
+  "astra_tooltips.type.block": "Block",
+  "astra_tooltips.type.item": "Item"
 }

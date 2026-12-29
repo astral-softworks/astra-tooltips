@@ -176,14 +176,13 @@ public final class Tooltips {
         recolor = Math.min(1, recolor + delta / 160);
 
         boolean astra = Config.get().theme == Theme.ASTRA;
-        boolean create = Config.get().theme == Theme.CREATE;
-        float shrink = create ? 0 : astra ? 0.04f : 0.08f;
+        float shrink = astra ? 0.04f : 0.08f;
         float scale = 1 - shrink + shrink * (1 - (1 - alpha) * (1 - alpha));
         float currentWidth = snap(width + offsetWidth);
         float currentHeight = snap(height + offsetHeight);
-        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), create ? 12 : astra ? 10 : 7) - x;
-        float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), create ? 19 : 10) - y;
-        scrollLimit = height + (create ? 38 : 20) - graphics.guiHeight();
+        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), astra ? 10 : 7) - x;
+        float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), 10) - y;
+        scrollLimit = height + 20 - graphics.guiHeight();
         scrollTarget = Mth.clamp(scrollTarget, 0, Math.max(0, scrollLimit));
         scroll = Config.get().animation ? scrollTarget + settle((scroll - scrollTarget) * keep) : scrollTarget;
         moveY -= snap(scroll);
