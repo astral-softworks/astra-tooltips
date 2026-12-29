@@ -197,7 +197,15 @@ public final class Tooltips {
         var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
         int focusX = card == null ? 10 : card.focusX();
         int focusY = card == null ? 10 : card.focusY();
-        Painter.draw(graphics, kind, foil, color(), x, y, currentWidth, currentHeight, focusX, focusY, alpha, now);
+        if (card != null && card.split() > 0) {
+            int split = card.split();
+            float box = currentHeight - (height - card.modelHeight());
+            float body = currentHeight - (height - card.content());
+            Painter.draw(graphics, kind, foil, color(), x, y, card.modelWidth(), box, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
+            Painter.draw(graphics, kind, foil, color(), x + split, y, currentWidth - split, body, 10, 10, alpha, now);
+        } else {
+            Painter.draw(graphics, kind, foil, color(), x, y, currentWidth, currentHeight, focusX, focusY, alpha, now);
+        }
         if (offsetWidth != 0 || offsetHeight != 0) {
             graphics.enableScissor(x - 3, y - 3, (int) Math.ceil(x + currentWidth) + 3, (int) Math.ceil(y + currentHeight) + 3);
             clipped = true;
