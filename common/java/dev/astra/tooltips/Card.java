@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import java.util.List;
 
@@ -44,7 +45,7 @@ public final class Card implements ClientTooltipComponent {
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
         vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
-        body = vanilla ? Tags.enchantments(stack, Minecraft.getInstance().hasShiftDown() ? rest : Tags.withoutStats(rest)) : rest;
+        body = Tags.enchantments(stack, !vanilla || Minecraft.getInstance().hasShiftDown() ? rest : Tags.withoutStats(rest), vanilla, config.enchantEffects);
         boolean hidden = config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla ? Tags.type(stack) : null;
@@ -96,7 +97,8 @@ public final class Card implements ClientTooltipComponent {
     static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font, boolean models) {
         var config = Config.get();
         if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
-        boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.hideRarity == Config.HideRarity.NOTHING;
+        boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.hideRarity == Config.HideRarity.NOTHING
+                && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());
         if (plain && total(lines, font) <= limit(config)) return lines;
         return List.of(new Card(stack, List.copyOf(lines), font, config, models));
     }
@@ -195,6 +197,7 @@ public final class Card implements ClientTooltipComponent {
             graphics.enableScissor(x - 1, y, x + width + 1, y + window);
             graphics.pose().pushMatrix();
             graphics.pose().translate(0, -scroll);
+            Effects.clip(y + scroll, y + window + scroll);
         }
         int line = y;
         for (var part : body) {
@@ -202,6 +205,7 @@ public final class Card implements ClientTooltipComponent {
             line += part.getHeight(font);
         }
         if (overflow <= 0) return;
+        Effects.unclip();
         graphics.pose().popMatrix();
         graphics.disableScissor();
         int thumb = Math.max(6, window * window / (window + overflow));

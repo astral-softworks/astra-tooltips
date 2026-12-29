@@ -36,6 +36,7 @@ public final class Config {
     public boolean rays = true;
     public boolean shimmer = true;
     public boolean wavy = true;
+    public boolean enchantEffects = true;
     public float opacity = 1f;
     public float amount = 1f;
     public int settingsKey = 297;

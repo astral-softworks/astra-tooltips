@@ -37,6 +37,8 @@ public final class SettingsScreen extends Screen {
                 }));
         addRenderableWidget(CycleButton.onOffBuilder(config.enabled)
                 .create(width - 134, 2, 130, 20, Component.literal("Custom tooltips"), (button, v) -> config.enabled = v));
+        addRenderableWidget(CycleButton.onOffBuilder(config.enchantEffects)
+                .create(4, 2, 130, 20, Component.literal("Enchant effects"), (button, v) -> config.enchantEffects = v));
         toggle(1, "Animation", config.animation, v -> config.animation = v);
         toggle(2, "Glow", config.glow, v -> config.glow = v);
         if (config.theme == Theme.ASTRA) toggle(3, "Wavy line", config.wavy, v -> config.wavy = v);
