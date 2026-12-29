@@ -25,3 +25,7 @@ neoForge {
         astra_tooltips { sourceSet sourceSets.main }
     }
 }
+
+jar {
+    from('../LICENSE.md') { rename { 'LICENSE_astra_tooltips.md' } }
+}

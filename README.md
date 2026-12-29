@@ -7,3 +7,7 @@ Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
 - Press F8 in any inventory to open the settings, or edit `config/astra_tooltips.json`
 
 Build with `./gradlew build` inside `fabric/` or `neoforge/` (Java 25). Shared code is in `common/`.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You can fork, change and share it for free, but you can't make money from it. Keep the copyright notice when you share it.

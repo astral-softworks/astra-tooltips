@@ -24,3 +24,7 @@ sourceSets.main {
     java.srcDirs = ['../common/java', 'src/main/java']
     resources.srcDirs = ['../common/resources', 'src/main/resources']
 }
+
+jar {
+    from('../LICENSE.md') { rename { 'LICENSE_astra_tooltips.md' } }
+}
