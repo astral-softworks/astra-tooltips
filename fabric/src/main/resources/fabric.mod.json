@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "astra_tooltips",
-  "version": "0.1.0",
+  "version": "0.1",
   "name": "Astra Tooltips",
   "description": "Fast, customizable tooltips with animated rarity effects and four themes.",
   "authors": ["astral"],

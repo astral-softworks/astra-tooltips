@@ -2,7 +2,7 @@ license="PolyForm-Noncommercial-1.0.0"
 
 [[mods]]
 modId="astra_tooltips"
-version="0.1.0"
+version="0.1"
 displayName="Astra Tooltips"
 authors="astral"
 description="Fast, customizable tooltips with animated rarity effects and four themes."
