@@ -7,3 +7,4 @@
 - A Hide rarity setting for items, blocks or both
 - 3D preview for the end crystal
 - Better ripple and light effects on big tooltips
+- Smoother gliding between items, and Pop animation now turns off the item icon pop too

@@ -21,6 +21,7 @@ public final class Tooltips {
     private static final float FADE_IN = 130;
     private static final float FADE_OUT = 170;
     private static final float GLIDE = 45;
+    private static final float REVEAL = 100;
 
     static final float RIPPLE = 850;
     private static final int RIPPLES = 5;
@@ -49,10 +50,16 @@ public final class Tooltips {
     private static int y;
     private static int width;
     private static int height;
-    private static float offsetX;
-    private static float offsetY;
-    private static float offsetWidth;
-    private static float offsetHeight;
+    private static final Spring glideX = new Spring();
+    private static final Spring glideY = new Spring();
+    private static final Spring glideWidth = new Spring();
+    private static final Spring glideHeight = new Spring();
+    private static final Spring glideHead = new Spring();
+    private static float placeX;
+    private static float placeY;
+    private static float anchor;
+    private static int head;
+    private static int headShift;
     private static float scroll;
     private static float scrollTarget;
     private static float scrollLimit;
@@ -92,8 +99,15 @@ public final class Tooltips {
     }
 
     public static int fade(int color) {
-        if (!pushed || alpha >= 1) return color;
-        return ARGB.color((int) (ARGB.alpha(color) * alpha), color);
+        if (!pushed) return color;
+        float reveal = Config.get().animation ? Mth.clamp(0.45f + 0.55f * (time - changed) / REVEAL, 0, 1) : 1;
+        float shade = alpha * reveal;
+        if (shade >= 1) return color;
+        return ARGB.color((int) (ARGB.alpha(color) * shade), color);
+    }
+
+    static int headShift() {
+        return pushed ? headShift : 0;
     }
 
     public static boolean closing() {
@@ -177,25 +191,29 @@ public final class Tooltips {
             open(newX, newY, newWidth, newHeight, delta);
         }
         float keep = (float) Math.exp(-delta / GLIDE);
-        offsetX = settle(offsetX * keep);
-        offsetY = settle(offsetY * keep);
-        offsetWidth = settle(offsetWidth * keep);
-        offsetHeight = settle(offsetHeight * keep);
+        glideX.step(delta);
+        glideY.step(delta);
+        glideWidth.step(delta);
+        glideHeight.step(delta);
+        glideHead.step(delta);
+        headShift = Math.round(glideHead.value);
         recolor = Math.min(1, recolor + delta / 160);
 
         boolean astra = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.VANILLA;
         float shrink = astra ? 0.04f : 0.08f;
         float scale = 1 - shrink + shrink * (1 - (1 - alpha) * (1 - alpha));
-        float currentWidth = snap(width + offsetWidth);
-        float currentHeight = snap(height + offsetHeight);
-        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), Config.get().theme == Theme.VANILLA ? 13 : astra ? 10 : 7) - x;
-        float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), 10) - y;
+        float currentWidth = snap(width + glideWidth.value);
+        float currentHeight = snap(height + glideHeight.value);
+        boolean centered = Config.get().theme == Theme.VANILLA;
+        float lead = centered ? snap(-glideWidth.value / 2) : 0;
+        float moveX = snap(placeX + glideX.value) - x;
+        float moveY = snap(placeY + glideY.value) - y;
         var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
         scrollLimit = card != null ? card.overflow() : height + 20 - graphics.guiHeight();
         scrollTarget = Mth.clamp(scrollTarget, 0, Math.max(0, scrollLimit));
         scroll = Config.get().animation ? scrollTarget + settle((scroll - scrollTarget) * keep) : scrollTarget;
         if (card == null) moveY -= snap(scroll);
-        float centerX = x + currentWidth / 2;
+        float centerX = x + lead + currentWidth / 2;
         float centerY = y + currentHeight / 2;
         graphics.pose().pushMatrix();
         graphics.pose().translate(moveX + centerX, moveY + centerY);
@@ -203,9 +221,12 @@ public final class Tooltips {
         graphics.pose().translate(-centerX, -centerY);
         pushed = true;
 
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(lead, 0);
         panels(graphics, card, kind, foil, x, y, currentWidth, currentHeight, height, alpha, now);
-        if (offsetWidth != 0 || offsetHeight != 0) {
-            graphics.enableScissor(x - 3, y - 3, (int) Math.ceil(x + currentWidth) + 3, (int) Math.ceil(y + currentHeight) + 3);
+        graphics.pose().popMatrix();
+        if (glideWidth.value != 0 || glideHeight.value != 0) {
+            graphics.enableScissor((int) Math.floor(x + lead) - 3, y - 3, (int) Math.ceil(x + lead + currentWidth) + 3, (int) Math.ceil(y + currentHeight) + 3);
             clipped = true;
         }
     }
@@ -222,7 +243,7 @@ public final class Tooltips {
             if (lift > 0) Painter.shape(0);
             Painter.draw(graphics, kind, foil, color(), x + split, y, width - split, body, 10, 10, alpha, now);
         } else {
-            if (card != null) Painter.shape(card.head());
+            if (card != null) Painter.shape(Math.max(0, card.head() + headShift));
             Painter.draw(graphics, kind, foil, color(), x, y, width, height, focusX, focusY, alpha, now);
         }
     }
@@ -238,6 +259,7 @@ public final class Tooltips {
         float level;
         float swing;
         long changed;
+        int headShift;
         final ArrayDeque<Ripple> ripples = new ArrayDeque<>();
     }
 
@@ -247,6 +269,8 @@ public final class Tooltips {
         float savedRecolor = recolor, savedAlpha = alpha, savedLevel = level, savedSwing = swing, savedScroll = scroll;
         long savedTime = time, savedChanged = changed;
         boolean savedPushed = pushed, savedClosing = closing;
+        int savedShift = headShift;
+        headShift = look.headShift;
         ripples = look.ripples;
         color = look.color;
         oldColor = look.oldColor;
@@ -268,7 +292,12 @@ public final class Tooltips {
         panels(graphics, card, look.kind, look.foil, Math.round(left), Math.round(top), shownWidth, shownHeight, height, alpha, now);
         graphics.pose().popMatrix();
         boolean resizing = Math.abs(shownWidth - width) > 0.2f || Math.abs(shownHeight - height) > 0.2f;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(Config.get().theme == Theme.VANILLA ? 0 : snap(left - x), snap(top - y));
+        if (resizing) graphics.pose().pushMatrix();
+        if (resizing) graphics.pose().translate(-(Config.get().theme == Theme.VANILLA ? 0 : snap(left - x)), -snap(top - y));
         if (resizing) graphics.enableScissor((int) left - 3, (int) top - 3, (int) Math.ceil(left + shownWidth) + 3, (int) Math.ceil(top + shownHeight) + 3);
+        if (resizing) graphics.pose().popMatrix();
         int line = y;
         for (var part : lines) {
             part.extractText(graphics, font, x, line);
@@ -280,6 +309,7 @@ public final class Tooltips {
             line += part.getHeight(font);
         }
         if (resizing) graphics.disableScissor();
+        graphics.pose().popMatrix();
 
         ripples = saved;
         color = savedColor;
@@ -293,6 +323,7 @@ public final class Tooltips {
         changed = savedChanged;
         pushed = savedPushed;
         closing = savedClosing;
+        headShift = savedShift;
     }
 
     private static void open(int newX, int newY, int newWidth, int newHeight, float delta) {
@@ -324,20 +355,41 @@ public final class Tooltips {
         level = approach(level, share, keep);
         swing = approach(swing, wiggle, keep);
 
+        var theme = Config.get().theme;
+        boolean centered = theme == Theme.VANILLA;
+        var window = Minecraft.getInstance().getWindow();
+        float nextX = fit(newX, newWidth, window.getGuiScaledWidth(), centered ? 13 : theme == Theme.ASTRA ? 10 : 7);
+        float nextY = fit(newY, newHeight, window.getGuiScaledHeight(), 10);
+        float nextAnchor = centered ? nextX + newWidth / 2f : nextX;
+        var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
+        int nextHead = card == null ? 0 : card.head();
         if (!visible) {
-            offsetX = offsetY = offsetWidth = offsetHeight = 0;
+            glideX.stop();
+            glideY.stop();
+            glideWidth.stop();
+            glideHeight.stop();
+            glideHead.stop();
+            headShift = 0;
             recolor = 1;
             scroll = scrollTarget = 0;
-        } else if (different || newWidth != width || newHeight != height) {
-            offsetX += x - newX;
-            offsetY += y - newY;
-            offsetWidth += width - newWidth;
-            offsetHeight += height - newHeight;
+        } else {
+            boolean jumped = Math.abs(nextAnchor - anchor) > 12 || Math.abs(nextY - placeY) > 12;
+            if (different || jumped || newWidth != width || newHeight != height) {
+                glideX.push(anchor - nextAnchor);
+                glideY.push(placeY - nextY);
+                glideWidth.push(width - newWidth);
+                glideHeight.push(height - newHeight);
+                glideHead.push(head - nextHead);
+            }
             if (different) {
                 oldColor = shade;
                 recolor = 0;
             }
         }
+        placeX = nextX;
+        placeY = nextY;
+        anchor = nextAnchor;
+        head = nextHead;
         x = newX;
         y = newY;
         width = newWidth;

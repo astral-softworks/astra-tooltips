@@ -2,6 +2,7 @@ package dev.astra.tooltips;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.EndCrystalRenderer;
 import net.minecraft.client.renderer.entity.state.EndCrystalRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -53,21 +54,26 @@ public final class Preview {
         float fit = Math.min(boxHeight * 0.87f / height, boxWidth * 0.9f / length);
         if (last.is(Items.DRAGON_HEAD)) fit *= 0.68f;
         if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;
-        if (boxWidth == boxHeight && entity.getType() == EntityType.HORSE) fit *= 0.8f;
-        if (entity instanceof EndCrystal) fit = Math.min(boxWidth, boxHeight) * 0.48f;
+        if (boxWidth == boxHeight) fit *= entity.getType() == EntityType.HORSE ? 0.7f : 0.86f;
+        if (entity instanceof EndCrystal) fit = Math.min(boxWidth, boxHeight) * 0.45f;
 
         var state = state(entity);
         state.shadowPieces.clear();
         state.outlineColor = 0;
         if (state instanceof EndCrystalRenderState crystal) crystal.ageInTicks = now % 6283000 / 50f;
         if (state instanceof LivingEntityRenderState living) {
-            living.bodyRot = 180 + 35 * Mth.sin(now % 6283000 / 1000f) + (1 - Math.min(pop, 1)) * 200;
+            living.bodyRot = 180 + 35 * Mth.sin(now % 6283000 / 1000f) + (Config.get().popup ? (1 - Math.min(pop, 1)) * 200 : 0);
             living.yRot = 0;
             living.xRot = 0;
         }
         var tilt = new Quaternionf().rotateX(-0.2f);
         var rotation = new Quaternionf().rotateZ(Mth.PI).mul(tilt);
-        graphics.entity(state, fit * pop, new Vector3f(0, height / 2, 0), rotation, tilt, Math.round(from.x), Math.round(from.y), Math.round(to.x), Math.round(to.y));
+        float centre = height / 2;
+        if (state instanceof EndCrystalRenderState crystal) {
+            float bob = EndCrystalRenderer.getY(crystal.ageInTicks);
+            centre = 2 + bob - (bob + 1.1f) * 0.12f;
+        }
+        graphics.entity(state, fit * pop, new Vector3f(0, centre, 0), rotation, tilt, Math.round(from.x), Math.round(from.y), Math.round(to.x), Math.round(to.y));
     }
 
     private static <T extends Entity> EntityRenderState state(T entity) {

@@ -233,7 +233,8 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private void banner(GuiGraphicsExtractor graphics, Font font, int x, int y, int width) {
-        y += head > 0 ? head : -2;
+        int shown = shownHead();
+        y += shown > 0 ? shown : -2;
         title.extractText(graphics, font, x + (width - title.getWidth(font)) / 2, y + 4);
         y += 19;
         lines(graphics, font, x, y, width, true);
@@ -255,19 +256,28 @@ public final class Card implements ClientTooltipComponent {
             pictures(graphics, font, x, y, width - side, height);
             return;
         }
-        if (icon) item(graphics, x + badge / 2f, y + badge / 2f, Tooltips.pop(0, 300));
+        if (icon) item(graphics, x + badge / 2f, y + badge / 2f, itemPop());
         y += header(font) + gap;
         images(graphics, font, x, y, width - side, height, false);
     }
 
     private void pictures(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height) {
         width = getWidth(font) - side;
-        if (head > 0) {
-            if (solid) Preview.draw(graphics, x + (width - head) / 2, y, head, head, previewPop(), Util.getMillis());
-            else item(graphics, x + width / 2, y + head / 2, Config.get().popup ? Tooltips.pop(0, 300) : Tooltips.still());
+        int shown = shownHead();
+        if (head > 0 && shown > 0) {
+            if (solid) Preview.draw(graphics, x + (width - shown) / 2, y, shown, shown, previewPop(), Util.getMillis());
+            else item(graphics, x + width / 2, y + shown / 2, itemPop());
         }
-        y += (head > 0 ? head : -2) + 19;
+        y += (shown > 0 ? shown : -2) + 19;
         images(graphics, font, x, y, width, height, true);
+    }
+
+    private int shownHead() {
+        return Math.max(0, head + Tooltips.headShift());
+    }
+
+    private float itemPop() {
+        return Config.get().popup ? Tooltips.pop(0, 300) : Tooltips.still();
     }
 
     private float previewPop() {
@@ -275,6 +285,8 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private void item(GuiGraphicsExtractor graphics, float x, float y, float scale) {
+        var theme = Config.get().theme;
+        if (theme == Theme.DUNGEONS || theme == Theme.BEDROCK) scale = Math.min(scale, 1.05f) * 0.75f;
         if (scale <= 0.04f) return;
         var pose = graphics.pose();
         pose.pushMatrix();

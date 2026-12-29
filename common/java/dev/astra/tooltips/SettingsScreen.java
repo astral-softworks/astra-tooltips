@@ -55,7 +55,7 @@ public final class SettingsScreen extends Screen {
                     config.separate = v.equals("3D split");
                 }));
         addRenderableWidget(CycleButton.onOffBuilder(config.popup)
-                .create(start + 136, y + ROW * 7, 110, 20, Component.literal("Preview pop"), (button, v) -> config.popup = v));
+                .create(start + 136, y + ROW * 7, 110, 20, Component.literal("Pop animation"), (button, v) -> config.popup = v));
 
         addRenderableWidget(new Slider(start, y + ROW * 9, "Max height", config.maxHeight, 0.3f, 1f, v -> config.maxHeight = v));
         addRenderableWidget(CycleButton.<Config.HideRarity>builder(v -> Component.literal(v.title), config.hideRarity)

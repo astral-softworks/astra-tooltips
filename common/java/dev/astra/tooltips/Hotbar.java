@@ -25,8 +25,10 @@ public final class Hotbar {
     private static ItemStack last = ItemStack.EMPTY;
     private static long time;
     private static float shown;
-    private static float width;
-    private static float height;
+    private static final Spring widen = new Spring();
+    private static final Spring grow = new Spring();
+    private static final Spring lift = new Spring();
+    private static int head;
     private static List<ClientTooltipComponent> lines;
     private static Font font;
     private static int targetWidth;
@@ -44,7 +46,9 @@ public final class Hotbar {
 
         long now = Util.getMillis();
         float delta = Math.min(now - time, 1000);
-        boolean gap = delta > 300;
+        boolean gap = delta > 300 || shown <= 0;
+        int previousWidth = targetWidth;
+        int previousHeight = targetHeight;
         boolean fresh = gap || !config.animation;
         time = now;
         drawn = true;
@@ -82,9 +86,21 @@ public final class Hotbar {
         else if (LOOK.leaving) shown = Math.max(0, shown - Math.min(delta, 40) / EXIT);
         else shown = Math.min(1, shown + Math.min(delta, 40) / 130);
 
-        float keep = fresh ? 0 : (float) Math.exp(-delta / 45);
-        width = Math.abs(width - targetWidth) < 0.2f ? targetWidth : targetWidth + (width - targetWidth) * keep;
-        height = Math.abs(height - targetHeight) < 0.2f ? targetHeight : targetHeight + (height - targetHeight) * keep;
+        int nextHead = lines.getFirst() instanceof Card v ? v.head() : 0;
+        if (fresh) {
+            widen.stop();
+            grow.stop();
+            lift.stop();
+        } else {
+            widen.step(delta);
+            grow.step(delta);
+            lift.step(delta);
+            widen.push(previousWidth - targetWidth);
+            grow.push(previousHeight - targetHeight);
+            lift.push(head - nextHead);
+        }
+        head = nextHead;
+        LOOK.headShift = Math.round(lift.value);
         float share = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
         float wiggle = stack.isDamageableItem() ? 1 : 0;
         float ease = fresh ? 0 : (float) Math.exp(-delta / 110);
@@ -123,7 +139,7 @@ public final class Hotbar {
         graphics.pose().translate(center, bottom + Tooltips.snap(drop));
         graphics.pose().scale(scale, scale);
         graphics.pose().translate(-center, -bottom);
-        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, width, height, now);
+        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, targetWidth + widen.value, targetHeight + grow.value, now);
         graphics.pose().popMatrix();
     }
 
