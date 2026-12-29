@@ -1,0 +1,25 @@
+license="All Rights Reserved"
+
+[[mods]]
+modId="astra_tooltips"
+version="0.1.0"
+displayName="Astra Tooltips"
+authors="astral"
+description="Fast, customizable tooltips with animated rarity effects and four themes."
+
+[[mixins]]
+config="astra_tooltips.mixins.json"
+
+[[dependencies.astra_tooltips]]
+modId="neoforge"
+type="required"
+versionRange="[26.1.2.130,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.astra_tooltips]]
+modId="minecraft"
+type="required"
+versionRange="[26.1.2]"
+ordering="NONE"
+side="CLIENT"

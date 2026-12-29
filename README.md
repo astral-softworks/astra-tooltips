@@ -1,0 +1,9 @@
+# Astra Tooltips
+
+Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
+
+- Themes: Astra (default), Dungeons, Bedrock, Jade
+- Effects by rarity: glow, sparkles, light rays, shimmer on enchanted items, drips on cursed items
+- Press F8 in any inventory to open the settings, or edit `config/astra_tooltips.json`
+
+Build with `./gradlew build` inside `fabric/` or `neoforge/` (Java 25). Shared code is in `common/`.

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.astra.tooltips.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["BackgroundMixin", "ContainerScreenAccessor", "ContainerScreenMixin", "GraphicsAccessor", "TooltipMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

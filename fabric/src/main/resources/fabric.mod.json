@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "astra_tooltips",
+  "version": "0.1.0",
+  "name": "Astra Tooltips",
+  "description": "Fast, customizable tooltips with animated rarity effects and four themes.",
+  "authors": ["astral"],
+  "license": "All Rights Reserved",
+  "environment": "client",
+  "entrypoints": { "modmenu": ["dev.astra.tooltips.fabric.ModMenuEntry"] },
+  "mixins": ["astra_tooltips.mixins.json"],
+  "depends": { "fabricloader": ">=0.19.4", "minecraft": "~26.1.2", "java": ">=25" }
+}

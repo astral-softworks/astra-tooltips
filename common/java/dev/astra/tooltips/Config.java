@@ -1,0 +1,84 @@
+package dev.astra.tooltips;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import net.minecraft.client.Minecraft;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+public final class Config {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("Astra Tooltips");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static Config instance;
+
+    public Theme theme = Theme.ASTRA;
+    public boolean animation = true;
+    public boolean glow = true;
+    public boolean sparkles = true;
+    public boolean rays = true;
+    public boolean shimmer = true;
+    public float opacity = 1f;
+    public float amount = 1f;
+    public int settingsKey = 297;
+    public Map<String, String> colors = new LinkedHashMap<>();
+
+    public static Config get() {
+        if (instance == null) instance = load();
+        return instance;
+    }
+
+    public int color(Kind kind) {
+        var hex = colors.get(key(kind));
+        if (hex != null && hex.matches("#?[0-9a-fA-F]{6}")) return Integer.parseInt(hex.replace("#", ""), 16);
+        return theme.color(kind);
+    }
+
+    public String key(Kind kind) {
+        return theme.name().toLowerCase(Locale.ROOT) + "." + kind.id();
+    }
+
+    public void save() {
+        try {
+            Files.createDirectories(path().getParent());
+            Files.writeString(path(), GSON.toJson(this));
+        } catch (IOException e) {
+            LOGGER.error("Could not save {}", path(), e);
+        }
+    }
+
+    private static Config load() {
+        if (Files.exists(path())) {
+            try {
+                var config = GSON.fromJson(Files.readString(path()), Config.class);
+                if (config != null) return config.repaired();
+            } catch (IOException | JsonParseException e) {
+                LOGGER.error("Could not read {}, using the defaults", path(), e);
+                return new Config();
+            }
+        }
+        var config = new Config();
+        config.save();
+        return config;
+    }
+
+    private Config repaired() {
+        if (theme == null) theme = Theme.ASTRA;
+        if (colors == null) colors = new LinkedHashMap<>();
+        opacity = Math.clamp(opacity, 0.2f, 1f);
+        amount = Math.clamp(amount, 0f, 2f);
+        return this;
+    }
+
+    private static Path path() {
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("config/astra_tooltips.json");
+    }
+}

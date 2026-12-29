@@ -1,0 +1,121 @@
+package dev.astra.tooltips;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
+
+import java.util.function.Consumer;
+
+public final class SettingsScreen extends Screen {
+
+    private static final int ROW = 22;
+    private final Screen parent;
+    private int start;
+
+    public SettingsScreen(Screen parent) {
+        super(Component.literal("Astra Tooltips"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        var config = Config.get();
+        start = Math.max(4, width / 2 - 204);
+        int y = 26;
+        addRenderableWidget(CycleButton.<Theme>builder(v -> Component.literal(v.title), config.theme)
+                .withValues(Theme.values())
+                .create(start, y, 126, 20, Component.literal("Theme"), (button, v) -> {
+                    config.theme = v;
+                    rebuildWidgets();
+                }));
+        toggle(1, "Animation", config.animation, v -> config.animation = v);
+        toggle(2, "Glow", config.glow, v -> config.glow = v);
+        toggle(3, "Sparkles", config.sparkles, v -> config.sparkles = v);
+        toggle(4, "Light rays", config.rays, v -> config.rays = v);
+        toggle(5, "Shimmer", config.shimmer, v -> config.shimmer = v);
+        addRenderableWidget(new Slider(start, y + ROW * 6, "Opacity", config.opacity, 0.2f, 1f, v -> config.opacity = v));
+        addRenderableWidget(new Slider(start, y + ROW * 7, "Effects", config.amount, 0f, 2f, v -> config.amount = v));
+
+        for (var kind : Kind.values()) {
+            var box = new EditBox(font, start + 192, y + ROW * kind.ordinal(), 54, 20, Component.literal(kind.id()));
+            box.setMaxLength(7);
+            box.setValue(String.format("%06X", config.color(kind)));
+            box.setResponder(v -> {
+                if (!v.matches("#?[0-9a-fA-F]{6}")) return;
+                if (Integer.parseInt(v.replace("#", ""), 16) == config.theme.color(kind)) config.colors.remove(config.key(kind));
+                else config.colors.put(config.key(kind), v);
+            });
+            addRenderableWidget(box);
+        }
+        addRenderableWidget(Button.builder(Component.literal("Reset colors"), v -> {
+            config.colors.clear();
+            rebuildWidgets();
+        }).bounds(start + 136, y + ROW * 6, 110, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start + 136, y + ROW * 7, 110, 20).build());
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        super.extractRenderState(graphics, mouseX, mouseY, a);
+        graphics.centeredText(font, title, width / 2, 10, 0xFFFFFFFF);
+        for (var kind : Kind.values()) {
+            int y = 26 + ROW * kind.ordinal();
+            graphics.text(font, name(kind), start + 136, y + 6, 0xFFFFFFFF);
+            boolean foil = kind == Kind.ENCHANTED;
+            Painter.draw(graphics, kind, foil, start + 268, 34 + 31 * kind.ordinal(), 130, 8, 1f, Util.getMillis());
+            graphics.text(font, name(kind) + " item", start + 268, 34 + 31 * kind.ordinal(), 0xFFFFFFFF);
+        }
+    }
+
+    @Override
+    public void onClose() {
+        Config.get().save();
+        minecraft.setScreen(parent);
+    }
+
+    private void toggle(int row, String name, boolean value, Consumer<Boolean> change) {
+        addRenderableWidget(CycleButton.onOffBuilder(value)
+                .create(start, 26 + ROW * row, 126, 20, Component.literal(name), (button, v) -> change.accept(v)));
+    }
+
+    private static String name(Kind kind) {
+        return kind.name().charAt(0) + kind.id().substring(1);
+    }
+
+    private static final class Slider extends AbstractSliderButton {
+
+        private final String name;
+        private final float min;
+        private final float max;
+        private final Consumer<Float> change;
+
+        private Slider(int x, int y, String name, float value, float min, float max, Consumer<Float> change) {
+            super(x, y, 126, 20, Component.empty(), (value - min) / (max - min));
+            this.name = name;
+            this.min = min;
+            this.max = max;
+            this.change = change;
+            updateMessage();
+        }
+
+        private float amount() {
+            return min + (float) value * (max - min);
+        }
+
+        @Override
+        protected void updateMessage() {
+            setMessage(Component.literal(name + ": " + Math.round(amount() * 100) + "%"));
+        }
+
+        @Override
+        protected void applyValue() {
+            change.accept(amount());
+        }
+    }
+}
