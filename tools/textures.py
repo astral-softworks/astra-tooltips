@@ -114,9 +114,9 @@ art("bedrock/corner_bottom_right", curl, flip_x=True, flip_y=True)
 
 def create_slot(x, y):
     e = edge(x, y)
-    if e == 0: return 14, 255
+    if e == 0: return 0, 170
     if e == 1: return (110 if y == 1 or x == 1 else 235), 255
-    return 24, 255
+    return 0, 110
 
 save("create/slot", 20, 20, create_slot)
 
