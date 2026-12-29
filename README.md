@@ -3,7 +3,7 @@
 Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
 
 - Themes: Astra (default), Dungeons, Bedrock, Jade, Create
-- The Astra theme is a calm dark panel with a slow color glow, a wavy line that shows the rarity, and a soft ripple when you hover a new item
+- The Astra theme is a calm dark panel with a slow color glow, a wavy line that shows the durability, and a soft ripple when you hover a new item
 - Effects by rarity in the other themes: glow, sparkles, light rays, shimmer on enchanted items, drips on cursed items
 - Item icon, rarity line and a 3D preview for armor, elytra and animal gear
 - Tooltips glide and resize between items and fade out when you stop hovering

@@ -227,12 +227,12 @@ public final class Tooltips {
             changed = time;
             ripple();
         }
-        float share = (stack.getRarity().ordinal() + 1) / 4f;
-        float wiggle = kind == Kind.COMMON ? 0 : 1;
-        float keep = Config.get().animation ? (float) Math.exp(-Math.min(delta, 40) / 110) : 0;
+        float share = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
+        float wiggle = stack.isDamageableItem() ? 1 : 0;
+        float keep = Config.get().animation ? (float) Math.exp(-Math.min(delta, 120) / 110) : 0;
         if (!visible) level = swing = 0;
-        level = share + (level - share) * keep;
-        swing = wiggle + (swing - wiggle) * keep;
+        level = approach(level, share, keep);
+        swing = approach(swing, wiggle, keep);
 
         if (!visible) {
             offsetX = offsetY = offsetWidth = offsetHeight = 0;
@@ -264,6 +264,10 @@ public final class Tooltips {
 
     private static float fit(float position, float size, int limit, int margin) {
         return Math.max(margin, Math.min(position, limit - size - margin));
+    }
+
+    private static float approach(float from, float to, float keep) {
+        return Math.abs(from - to) < 0.004f ? to : to + (from - to) * keep;
     }
 
     private static float settle(float offset) {

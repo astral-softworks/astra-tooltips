@@ -40,6 +40,7 @@ public final class Card implements ClientTooltipComponent {
         label = config.theme == Theme.JADE ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
+        else if (durability()) content += gap / 2 + 2;
         for (var line : body) content += line.getHeight(font);
 
         boolean model = config.preview && Preview.has(stack);
@@ -96,7 +97,7 @@ public final class Card implements ClientTooltipComponent {
         } else {
             title.extractText(graphics, font, x, y);
         }
-        if (body.isEmpty()) return;
+        if (body.isEmpty() && !durability()) return;
         y += header(font);
         Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
         y += gap;
@@ -125,6 +126,10 @@ public final class Card implements ClientTooltipComponent {
             if (!Tooltips.closing()) line.extractImage(font, x, y, width - side, height, graphics);
             y += line.getHeight(font);
         }
+    }
+
+    private boolean durability() {
+        return badge == BADGE && icon && stack.isDamageableItem();
     }
 
     private int space() {

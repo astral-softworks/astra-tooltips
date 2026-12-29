@@ -154,8 +154,12 @@ public final class Painter {
         float level = Tooltips.level();
         float end = x + 1 + (width - 2) * level;
         float phase = Config.get().animation ? Util.getMillis() % 2400 / 2400f * Mth.TWO_PI : 0;
-        line(mesh, x + 1, end, y + 0.5f, 0.85f, Tooltips.swing() * 1.6f, phase, argb(color, 255));
-        if (end + 4 < x + width - 1) line(mesh, end + 4, x + width - 1, y + 0.5f, 0.6f, 0, 0, argb(mix(color, 0xFFFFFF, 0.5f), 50));
+        float swing = Tooltips.swing();
+        int track = mix(color, 0xFFFFFF, 0.5f);
+        int fill = mix(track, mix(0xFF5A4F, color, (level - 0.15f) * 20), swing);
+        line(mesh, x + 1, end, y + 0.5f, 0.6f + 0.25f * swing, swing * 1.6f, phase, argb(fill, (int) (50 + 205 * swing)));
+        float rest = end + 4 * swing;
+        if (rest < x + width - 1) line(mesh, rest, x + width - 1, y + 0.5f, 0.6f, 0, 0, argb(track, 50));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
