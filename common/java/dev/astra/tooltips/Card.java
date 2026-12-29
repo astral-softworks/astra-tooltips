@@ -12,9 +12,7 @@ import java.util.List;
 
 public final class Card implements ClientTooltipComponent {
 
-    private static final int ICON = 25;
-    private static final int HEADER = 20;
-    private static final int GAP = 5;
+    static final int BADGE = 24;
     private static final int SMALLEST = 40;
 
     private final ItemStack stack;
@@ -25,6 +23,8 @@ public final class Card implements ClientTooltipComponent {
     private final int modelWidth;
     private final int modelHeight;
     private final int side;
+    private final int badge;
+    private final int gap;
     private final int inset;
     private final int height;
 
@@ -34,15 +34,18 @@ public final class Card implements ClientTooltipComponent {
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
         body = lines.subList(start, lines.size());
         icon = config.icon;
+        boolean astra = config.theme == Theme.ASTRA;
+        badge = astra ? BADGE : 20;
+        gap = astra ? 11 : 5;
         label = config.theme == Theme.JADE ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
-        if (!body.isEmpty()) content += GAP;
+        if (!body.isEmpty()) content += gap;
         for (var line : body) content += line.getHeight(font);
 
         boolean model = config.preview && Preview.has(stack);
         modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
         modelWidth = Preview.WIDTH * modelHeight / Preview.HEIGHT;
-        side = model ? modelWidth + 4 : 0;
+        side = model ? modelWidth + (astra ? 7 : 4) : 0;
         height = model ? Math.max(content, modelHeight) : content;
         inset = (height - content) / 2;
     }
@@ -55,11 +58,11 @@ public final class Card implements ClientTooltipComponent {
     }
 
     public int focusX() {
-        return side > 0 ? modelWidth / 2 : 10;
+        return side > 0 ? modelWidth / 2 : badge / 2;
     }
 
     public int focusY() {
-        return side > 0 ? lift() + modelHeight / 2 : 10;
+        return side > 0 ? lift() + modelHeight / 2 : badge / 2;
     }
 
     @Override
@@ -72,7 +75,7 @@ public final class Card implements ClientTooltipComponent {
         int width = title.getWidth(font);
         if (icon) {
             if (label != null) width = Math.max(width, font.width(label));
-            width += ICON;
+            width += badge + space();
         }
         for (var line : body) width = Math.max(width, line.getWidth(font));
         return Config.get().theme == Theme.DUNGEONS || Config.get().theme == Theme.BEDROCK ? width + side | 1 : width + side;
@@ -86,15 +89,17 @@ public final class Card implements ClientTooltipComponent {
         int width = getWidth(font) - side;
         if (icon) {
             Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
-            title.extractText(graphics, font, x + ICON, label == null ? y + 6 : y + 1);
-            if (label != null) graphics.text(font, label, x + ICON, y + 11, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, 0.45f));
+            int text = x + badge + space();
+            int middle = y + badge / 2;
+            title.extractText(graphics, font, text, label == null ? middle - 4 : middle - 9);
+            if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, 0.45f));
         } else {
             title.extractText(graphics, font, x, y);
         }
         if (body.isEmpty()) return;
         y += header(font);
-        Painter.divider(graphics, x, y + 2, width, Tooltips.color(), Tooltips.alpha());
-        y += GAP;
+        Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
+        y += gap;
         for (var line : body) {
             line.extractText(graphics, font, x, y);
             y += line.getHeight(font);
@@ -110,16 +115,20 @@ public final class Card implements ClientTooltipComponent {
             float pop = Tooltips.pop(0, 300);
             var pose = graphics.pose();
             pose.pushMatrix();
-            pose.translate(x + 10, y + 10);
+            pose.translate(x + badge / 2f, y + badge / 2f);
             pose.scale(pop, pop);
             if (pop > 0.02f) graphics.fakeItem(stack, -8, -8);
             pose.popMatrix();
         }
-        y += header(font) + GAP;
+        y += header(font) + gap;
         for (var line : body) {
             if (!Tooltips.closing()) line.extractImage(font, x, y, width - side, height, graphics);
             y += line.getHeight(font);
         }
+    }
+
+    private int space() {
+        return badge == BADGE ? 7 : 5;
     }
 
     private int lift() {
@@ -127,6 +136,6 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private int header(Font font) {
-        return icon ? HEADER : title.getHeight(font) - 1;
+        return icon ? badge : title.getHeight(font) - 1;
     }
 }

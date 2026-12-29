@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayDeque;
 import java.util.List;
 
 public final class Tooltips {
@@ -20,6 +21,11 @@ public final class Tooltips {
     private static final float FADE_IN = 130;
     private static final float FADE_OUT = 170;
     private static final float GLIDE = 45;
+
+    static final float RIPPLE = 850;
+    private static final int RIPPLES = 5;
+
+    public record Ripple(long start, float x, float y, int color) {}
 
     public record Content(Font font, List<ClientTooltipComponent> lines, int x, int y, ClientTooltipPositioner positioner) {}
 
@@ -34,6 +40,9 @@ public final class Tooltips {
     private static int color;
     private static int oldColor;
     private static float recolor = 1;
+    private static float level;
+    private static float swing;
+    private static final ArrayDeque<Ripple> ripples = new ArrayDeque<>();
 
     private static float alpha;
     private static int x;
@@ -99,6 +108,22 @@ public final class Tooltips {
         return Painter.mix(oldColor, color, recolor);
     }
 
+    static Iterable<Ripple> ripples() {
+        return ripples;
+    }
+
+    static float level() {
+        return level;
+    }
+
+    static float swing() {
+        return swing;
+    }
+
+    static float pixel() {
+        return 1f / Minecraft.getInstance().getWindow().getGuiScale();
+    }
+
     public static float pop(int delay, int length) {
         if (!Config.get().animation) return 1;
         float t = Mth.clamp((time - changed - delay) / (float) length, 0, 1) - 1;
@@ -150,11 +175,13 @@ public final class Tooltips {
         offsetHeight = settle(offsetHeight * keep);
         recolor = Math.min(1, recolor + delta / 160);
 
-        float scale = 0.92f + 0.08f * (1 - (1 - alpha) * (1 - alpha));
+        boolean astra = Config.get().theme == Theme.ASTRA;
+        float shrink = astra ? 0.04f : 0.08f;
+        float scale = 1 - shrink + shrink * (1 - (1 - alpha) * (1 - alpha));
         float currentWidth = snap(width + offsetWidth);
         float currentHeight = snap(height + offsetHeight);
         boolean create = Config.get().theme == Theme.CREATE;
-        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), create ? 12 : 7) - x;
+        float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), create ? 12 : astra ? 10 : 7) - x;
         float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), create ? 19 : 10) - y;
         scrollLimit = height + (create ? 38 : 20) - graphics.guiHeight();
         scrollTarget = Mth.clamp(scrollTarget, 0, Math.max(0, scrollLimit));
@@ -196,7 +223,16 @@ public final class Tooltips {
             foil = stack.hasFoil();
         }
         color = Config.get().color(kind);
-        if (different || !visible) changed = time;
+        if (different || !visible) {
+            changed = time;
+            ripple();
+        }
+        float share = (stack.getRarity().ordinal() + 1) / 4f;
+        float wiggle = kind == Kind.COMMON ? 0 : 1;
+        float keep = Config.get().animation ? (float) Math.exp(-Math.min(delta, 40) / 110) : 0;
+        if (!visible) level = swing = 0;
+        level = share + (level - share) * keep;
+        swing = wiggle + (swing - wiggle) * keep;
 
         if (!visible) {
             offsetX = offsetY = offsetWidth = offsetHeight = 0;
@@ -217,6 +253,13 @@ public final class Tooltips {
         width = newWidth;
         height = newHeight;
         alpha = Config.get().animation ? Math.min(1, alpha + Mth.clamp(delta, 1, 40) / FADE_IN) : 1;
+    }
+
+    private static void ripple() {
+        if (!Config.get().animation) return;
+        if (ripples.size() == RIPPLES) ripples.removeFirst();
+        var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
+        ripples.add(new Ripple(time, 7 + (card == null ? 10 : card.focusX()), 6 + (card == null ? 10 : card.focusY()), color));
     }
 
     private static float fit(float position, float size, int limit, int margin) {

@@ -40,14 +40,6 @@ def edge(x, y):
 def corner(x, y):
     return min(x, 19 - x) + min(y, 19 - y)
 
-def astra_slot(x, y):
-    corner = min(x, 19 - x) + min(y, 19 - y)
-    if corner < 2:
-        return 0, 0
-    if edge(x, y) == 0 or corner == 2:
-        return 255, 200
-    return 40, 150
-
 def dungeons_slot(x, y):
     c, e = corner(x, y), edge(x, y)
     if c == 0: return 0, 0
@@ -63,7 +55,6 @@ def bedrock_slot(x, y):
     if edge(x, y) == 1: return 0, 120
     return 60, 90
 
-save("astra/slot", 20, 20, astra_slot)
 save("dungeons/slot", 20, 20, dungeons_slot)
 save("bedrock/slot", 20, 20, bedrock_slot)
 
@@ -93,20 +84,6 @@ art("dungeons/gem", [
     "..kmlmk..",
     "...kdk...",
     "....k....",
-])
-
-art("astra/star", [
-    ".....t.....",
-    ".....s.....",
-    ".....h.....",
-    "....tht....",
-    "...tlwlt...",
-    "tshhwwwhhst",
-    "...tlwlt...",
-    "....tht....",
-    ".....h.....",
-    ".....s.....",
-    ".....t.....",
 ])
 
 crest = outlined([row + row[-2::-1] for row in [

@@ -84,8 +84,9 @@ public final class SettingsScreen extends Screen {
     }
 
     private void toggle(int row, String name, boolean value, Consumer<Boolean> change) {
-        addRenderableWidget(CycleButton.onOffBuilder(value)
-                .create(start, 26 + ROW * row, 126, 20, Component.literal(name), (button, v) -> change.accept(v)));
+        var button = addRenderableWidget(CycleButton.onOffBuilder(value)
+                .create(start, 26 + ROW * row, 126, 20, Component.literal(name), (widget, v) -> change.accept(v)));
+        button.active = Config.get().theme != Theme.ASTRA || !name.equals("Sparkles") && !name.equals("Light rays");
     }
 
     private static String name(Kind kind) {

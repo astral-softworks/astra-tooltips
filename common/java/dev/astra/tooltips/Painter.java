@@ -6,12 +6,14 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 
 import java.util.Locale;
 
 public final class Painter {
 
     private static final int MARGIN = 20;
+    private static final float WAVE = Mth.TWO_PI / 15;
     private static final Outline OUTLINE = new Outline();
 
     private final Mesh mesh;
@@ -44,10 +46,12 @@ public final class Painter {
 
     public static void draw(GuiGraphicsExtractor graphics, Kind kind, boolean foil, int color, int x, int y, float width, float height, int focusX, int focusY, float alpha, long now) {
         var config = Config.get();
-        var area = new ScreenRectangle(x - 4 - MARGIN, y - 4 - MARGIN, (int) width + 9 + MARGIN * 2, (int) height + 9 + MARGIN * 2);
+        int padX = config.theme == Theme.ASTRA ? 7 : 4;
+        int padY = config.theme == Theme.ASTRA ? 6 : 4;
+        var area = new ScreenRectangle(x - padX - MARGIN, y - padY - MARGIN, (int) width + padX * 2 + 1 + MARGIN * 2, (int) height + padY * 2 + 1 + MARGIN * 2);
         var mesh = new Mesh(graphics.pose(), area, alpha);
         if (config.theme == Theme.CREATE) cogs(graphics, color, x + width + 4, y - 4, alpha, now);
-        var painter = new Painter(mesh, config, kind, foil, color, x - 4, y - 4, x + width + 4, y + height + 4, x + focusX, y + focusY, now);
+        var painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
         switch (config.theme) {
             case ASTRA -> painter.astra();
             case DUNGEONS -> painter.dungeons();
@@ -61,12 +65,17 @@ public final class Painter {
 
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
         var theme = Config.get().theme;
-        if (theme != Theme.JADE) sprite(graphics, theme, "slot", x, y, 20, 20, color, alpha);
+        if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
+        else if (theme != Theme.JADE) sprite(graphics, theme, "slot", x, y, 20, 20, color, alpha);
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
         var theme = Config.get().theme;
         if (theme == Theme.JADE) return;
+        if (theme == Theme.ASTRA) {
+            wave(graphics, x, y, width, color, alpha);
+            return;
+        }
         if (theme == Theme.BEDROCK) color = mix(color, 0xFFD060, 0.5f);
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
         mesh.horizontal(x, y, x + width, y + 1, argb(color, 170), argb(color, theme == Theme.CREATE ? 170 : 0));
@@ -74,7 +83,8 @@ public final class Painter {
     }
 
     public static void stage(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color, float alpha) {
-        if (Config.get().theme == Theme.JADE || Config.get().theme == Theme.CREATE) return;
+        var theme = Config.get().theme;
+        if (theme != Theme.DUNGEONS && theme != Theme.BEDROCK) return;
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, height), alpha);
         float cx = x + width / 2f;
         float cy = y + height / 2f;
@@ -111,10 +121,6 @@ public final class Painter {
                 sprite(graphics, theme, "crest_bottom", x, bottom - 3, 27, 8, trim, alpha);
             }
         }
-        if (theme == Theme.ASTRA && kind != Kind.COMMON) {
-            sprite(graphics, theme, "star", left - 5, top - 5, 11, 11, color, alpha);
-            sprite(graphics, theme, "star", right - 6, bottom - 6, 11, 11, color, alpha);
-        }
     }
 
     private static void sprite(GuiGraphicsExtractor graphics, Theme theme, String name, float x, float y, int width, int height, int color, float alpha) {
@@ -125,30 +131,206 @@ public final class Painter {
         graphics.pose().popMatrix();
     }
 
+    private static void badge(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 1, Card.BADGE + 2, Card.BADGE + 2), alpha);
+        float radius = Card.BADGE / 2f;
+        float edge = radius + Tooltips.pixel();
+        float cx = x + radius;
+        float cy = y + radius;
+        int fill = argb(mix(color, 0xFFFFFF, 0.55f), 30);
+        for (int i = 0; i < 48; i++) {
+            float a = i * Mth.TWO_PI / 48;
+            float b = (i + 1) * Mth.TWO_PI / 48;
+            float ax = Mth.cos(a), ay = Mth.sin(a), bx = Mth.cos(b), by = Mth.sin(b);
+            mesh.triangle(cx, cy, fill, cx + ax * radius, cy + ay * radius, fill, cx + bx * radius, cy + by * radius, fill);
+            mesh.quad(cx + ax * radius, cy + ay * radius, fill, cx + ax * edge, cy + ay * edge, argb(fill, 0),
+                    cx + bx * edge, cy + by * edge, argb(fill, 0), cx + bx * radius, cy + by * radius, fill);
+        }
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    private static void wave(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 4, width + 2, 9), alpha);
+        float level = Tooltips.level();
+        float end = x + 1 + (width - 2) * level;
+        float phase = Config.get().animation ? Util.getMillis() % 2400 / 2400f * Mth.TWO_PI : 0;
+        line(mesh, x + 1, end, y + 0.5f, 0.85f, Tooltips.swing() * 1.6f, phase, argb(color, 255));
+        if (end + 4 < x + width - 1) line(mesh, end + 4, x + width - 1, y + 0.5f, 0.6f, 0, 0, argb(mix(color, 0xFFFFFF, 0.5f), 50));
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    private static void line(Mesh mesh, float from, float to, float y, float radius, float swing, float phase, int color) {
+        float feather = Tooltips.pixel();
+        int none = color & 0xFFFFFF;
+        int steps = swing < 0.01f ? 1 : Math.max(1, (int) (to - from));
+        float step = (to - from) / steps;
+        float lastX = from, lastY = 0, lastNx = 0, lastNy = 0;
+        for (int i = 0; i <= steps; i++) {
+            float x = from + step * i;
+            float angle = (x - from) * WAVE - phase;
+            float cy = y + Mth.sin(angle) * swing;
+            float slope = Mth.cos(angle) * swing * WAVE;
+            float ny = 1 / Mth.sqrt(1 + slope * slope);
+            float nx = -slope * ny;
+            if (i > 0) {
+                float r = radius + feather;
+                mesh.quad(lastX - lastNx * radius, lastY - lastNy * radius, color, lastX + lastNx * radius, lastY + lastNy * radius, color,
+                        x + nx * radius, cy + ny * radius, color, x - nx * radius, cy - ny * radius, color);
+                for (int side = -1; side <= 1; side += 2) {
+                    mesh.quad(lastX + lastNx * radius * side, lastY + lastNy * radius * side, color, lastX + lastNx * r * side, lastY + lastNy * r * side, none,
+                            x + nx * r * side, cy + ny * r * side, none, x + nx * radius * side, cy + ny * radius * side, color);
+                }
+            }
+            if (i == 0) cap(mesh, x, cy, -ny, nx, radius, feather, color);
+            if (i == steps) cap(mesh, x, cy, ny, -nx, radius, feather, color);
+            lastX = x;
+            lastY = cy;
+            lastNx = nx;
+            lastNy = ny;
+        }
+    }
+
+    private static void cap(Mesh mesh, float x, float y, float dx, float dy, float radius, float feather, int color) {
+        float r = radius + feather;
+        int none = color & 0xFFFFFF;
+        for (int i = 0; i < 8; i++) {
+            float a = Mth.PI * (i / 8f - 0.5f);
+            float b = Mth.PI * ((i + 1) / 8f - 0.5f);
+            float ax = dx * Mth.cos(a) - dy * Mth.sin(a), ay = dy * Mth.cos(a) + dx * Mth.sin(a);
+            float bx = dx * Mth.cos(b) - dy * Mth.sin(b), by = dy * Mth.cos(b) + dx * Mth.sin(b);
+            mesh.triangle(x, y, color, x + ax * radius, y + ay * radius, color, x + bx * radius, y + by * radius, color);
+            mesh.quad(x + ax * radius, y + ay * radius, color, x + ax * r, y + ay * r, none, x + bx * r, y + by * r, none, x + bx * radius, y + by * radius, color);
+        }
+    }
+
     private void astra() {
-        OUTLINE.set(left - 1, top - 1, right + 1, bottom + 1, 5);
-        if (config.glow) glow(kind == Kind.COMMON ? 0.35f : 1f, 10);
+        float radius = Math.min(10, (bottom - top) / 2);
+        OUTLINE.set(left, top, right, bottom, radius);
+        shadow();
 
-        float cx = (left + right) / 2f;
-        float cy = (top + bottom) / 2f;
-        int upper = mix(0x12142A, color, 0.16f);
-        int lower = mix(0x080914, color, 0.05f);
-        int middle = argb(mix(upper, lower, 0.5f), panel(240));
-        for (int i = 0; i < Outline.COUNT; i++) {
-            mesh.triangle(cx, cy, middle, OUTLINE.x[i], OUTLINE.y[i], shade(upper, lower, i), OUTLINE.x[i + 1], OUTLINE.y[i + 1], shade(upper, lower, i + 1));
+        int middle = Math.max(1, Mth.ceil((bottom - top - radius * 2) / 6));
+        int rows = Outline.CORNER * 2 + middle;
+        int columns = Math.max(4, Mth.ceil((right - left) / 8));
+        int[] above = new int[columns + 1];
+        int[] below = new int[columns + 1];
+        float lastY = top;
+        float lastInset = radius;
+        for (int row = 0; row <= rows; row++) {
+            int corner = Math.min(row, rows - row);
+            float inset = 0;
+            float y = top + radius + (bottom - top - radius * 2) * (row - Outline.CORNER) / middle;
+            if (corner < Outline.CORNER) {
+                float angle = Mth.HALF_PI * corner / Outline.CORNER;
+                inset = radius * (1 - Mth.sin(angle));
+                float drop = radius * (1 - Mth.cos(angle));
+                y = row == corner ? top + drop : bottom - drop;
+            }
+            float width = right - left - inset * 2;
+            for (int i = 0; i <= columns; i++) below[i] = atmosphere(left + inset + width * i / columns, y);
+            float lastWidth = right - left - lastInset * 2;
+            for (int i = 0; row > 0 && i < columns; i++) {
+                mesh.quad(left + lastInset + lastWidth * i / columns, lastY, above[i], left + inset + width * i / columns, y, below[i],
+                        left + inset + width * (i + 1) / columns, y, below[i + 1], left + lastInset + lastWidth * (i + 1) / columns, lastY, above[i + 1]);
+            }
+            var swap = above;
+            above = below;
+            below = swap;
+            lastY = y;
+            lastInset = inset;
         }
 
-        stars();
-        rays(focusX, focusY);
-        shimmer();
-
+        float pixel = Tooltips.pixel();
+        float line = Math.max(pixel, 0.5f);
+        int border = argb(mix(color, 0xFFFFFF, 0.7f), panel(30));
         for (int i = 0; i < Outline.COUNT; i++) {
-            int a = flow(OUTLINE.along[i]);
-            int b = flow(OUTLINE.along[i + 1]);
-            mesh.quad(OUTLINE.x(i, 0), OUTLINE.y(i, 0), a, OUTLINE.x(i + 1, 0), OUTLINE.y(i + 1, 0), b,
-                    OUTLINE.x(i + 1, -1), OUTLINE.y(i + 1, -1), b, OUTLINE.x(i, -1), OUTLINE.y(i, -1), a);
+            int a = atmosphere(OUTLINE.x[i], OUTLINE.y[i]);
+            int b = atmosphere(OUTLINE.x[i + 1], OUTLINE.y[i + 1]);
+            mesh.quad(OUTLINE.x[i], OUTLINE.y[i], a, OUTLINE.x(i, pixel), OUTLINE.y(i, pixel), argb(a, 0),
+                    OUTLINE.x(i + 1, pixel), OUTLINE.y(i + 1, pixel), argb(b, 0), OUTLINE.x[i + 1], OUTLINE.y[i + 1], b);
+            ring(i, -line, 0, border, border);
+            ring(i, -line - pixel, -line, border & 0xFFFFFF, border);
         }
-        sparkles(false);
+    }
+
+    private void shadow() {
+        for (int step = 0; step < 4; step++) {
+            int near = argb(0x05070C, panel(6 * (4 - step) * (4 - step)));
+            int far = argb(0x05070C, panel(6 * (3 - step) * (3 - step)));
+            float from = step * 2.5f, to = from + 2.5f;
+            float lower = step * 0.75f;
+            for (int i = 0; i < Outline.COUNT; i++) {
+                mesh.quad(OUTLINE.x(i, from), OUTLINE.y(i, from) + lower, near, OUTLINE.x(i, to), OUTLINE.y(i, to) + lower + 0.75f, far,
+                        OUTLINE.x(i + 1, to), OUTLINE.y(i + 1, to) + lower + 0.75f, far, OUTLINE.x(i + 1, from), OUTLINE.y(i + 1, from) + lower, near);
+            }
+        }
+    }
+
+    private int atmosphere(float x, float y) {
+        int tint = mix(0x121316, color, 0.035f);
+        if (config.glow) {
+            boolean lively = foil && config.shimmer;
+            float u = (x - left) / (right - left);
+            float reach = Math.min(bottom - top, 110) * 0.75f;
+            float rise = Mth.clamp(1 - (bottom - y) / reach, 0, 1);
+            rise *= rise * (1.6f - 0.6f * rise);
+            float strength = switch (kind) {
+                case COMMON -> 0.24f;
+                case UNCOMMON -> 0.32f;
+                case EPIC -> 0.46f;
+                default -> 0.4f;
+            } * config.amount * rise;
+            int deep = deepen(color);
+            int turn = lively ? 28 : 16;
+            float sway = lively ? 0.32f : 0.14f;
+            tint = mix(tint, deep, strength * 0.75f * field(u, 0.6f + sway * cycle(lively ? 7000 : 19000, 0), 0.6f));
+            tint = mix(tint, rotate(deep, turn), strength * 0.8f * field(u, 0.05f + sway * cycle(lively ? 9000 : 23000, 2), 0.5f));
+            tint = mix(tint, rotate(deep, -turn), strength * 0.7f * field(u, 1 + sway * cycle(lively ? 5500 : 16000, 4), 0.45f));
+        }
+        for (var ripple : Tooltips.ripples()) {
+            float age = (now - ripple.start()) / Tooltips.RIPPLE;
+            if (age < 0 || age >= 1) continue;
+            float dx = x - left - ripple.x();
+            float dy = y - top - ripple.y();
+            float front = (1 - Mth.square(1 - age)) * (right - left + 24);
+            float distance = Mth.sqrt(dx * dx + dy * dy) - front;
+            float wide = 14 + 22 * age;
+            float light = distance > 0 ? falloff(distance / wide) : 0.35f + 0.65f * falloff(distance / wide);
+            tint = mix(tint, ripple.color(), light * Mth.square(1 - age) * 0.3f * config.amount);
+        }
+        return argb(tint, panel(246));
+    }
+
+    private float cycle(int period, float offset) {
+        return config.animation ? Mth.sin(now % period / (float) period * Mth.TWO_PI + offset) : 0;
+    }
+
+    private static float field(float u, float center, float width) {
+        return falloff((u - center) / width);
+    }
+
+    private static float falloff(float v) {
+        return (float) Math.exp(-v * v);
+    }
+
+    private static int deepen(int color) {
+        int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
+        float low = Math.min(r, Math.min(g, b)) * 0.75f;
+        float scale = 215 / Math.max(1, Math.max(r, Math.max(g, b)) - low);
+        return channel((r - low) * scale) << 16 | channel((g - low) * scale) << 8 | channel((b - low) * scale);
+    }
+
+    private static int rotate(int color, int degrees) {
+        float cos = Mth.cos(degrees * Mth.DEG_TO_RAD);
+        float same = cos + (1 - cos) / 3;
+        float sin = Mth.sin(degrees * Mth.DEG_TO_RAD) * 0.57735f;
+        float next = (1 - cos) / 3 - sin;
+        float last = (1 - cos) / 3 + sin;
+        int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
+        return channel(r * same + g * next + b * last) << 16 | channel(r * last + g * same + b * next) << 8 | channel(r * next + g * last + b * same);
+    }
+
+    private static int channel(float value) {
+        return Mth.clamp((int) value, 0, 255);
     }
 
     private void dungeons() {
@@ -176,7 +358,7 @@ public final class Painter {
         mesh.vertical(left, top + 1, left + 1, bottom - 1, bright, dark);
         mesh.vertical(right - 1, top + 1, right, bottom - 1, bright, dark);
 
-        sparkles(true);
+        sparkles();
     }
 
     private void bedrock() {
@@ -208,7 +390,7 @@ public final class Painter {
             glints(trim);
             twinkles();
         }
-        sparkles(true);
+        sparkles();
     }
 
     private void aura(float strength) {
@@ -432,34 +614,6 @@ public final class Painter {
                 OUTLINE.x(i + 1, to), OUTLINE.y(i + 1, to), far, OUTLINE.x(i + 1, from), OUTLINE.y(i + 1, from), near);
     }
 
-    private int flow(float along) {
-        float light = 0;
-        if (kind != Kind.COMMON) {
-            float head = now % 4200 / 4200f;
-            float first = Mth.frac(head - along);
-            float second = Mth.frac(head + 0.5f - along);
-            light = Mth.square(Math.max(0, 1 - Math.min(first, second) * 4));
-        }
-        float height = 1 - Math.abs(along - 0.35f);
-        return argb(mix(mix(mix(0x15172C, color, 0.35f), color, height), 0xFFFFFF, light * 0.85f), 255);
-    }
-
-    private int shade(int upper, int lower, int i) {
-        return argb(mix(upper, lower, (OUTLINE.y[i] - top) / (bottom - top)), panel(240));
-    }
-
-    private void stars() {
-        if (!config.sparkles) return;
-        int count = (int) (Math.min((int) ((right - left) * (bottom - top) / 420), 28) * config.amount);
-        for (int i = 0; i < count; i++) {
-            float x = left + 3 + noise(i, 11) * (right - left - 6);
-            float y = top + 3 + noise(i, 12) * (bottom - top - 6);
-            float twinkle = 0.5f + 0.5f * Mth.sin(now % 600000 / (500f + noise(i, 13) * 900f) + i);
-            int tint = argb(mix(0xFFFFFF, color, 0.45f), (int) (20 + 75 * twinkle));
-            mesh.rect(x, y, x + 0.5f, y + 0.5f, tint);
-        }
-    }
-
     private void rays(float x, float y) {
         if (!config.rays || kind.rays == 0) return;
         for (int i = 0; i < kind.rays; i++) {
@@ -510,7 +664,7 @@ public final class Painter {
         mesh.horizontal(a, y0, b, y1, start, end);
     }
 
-    private void sparkles(boolean pixels) {
+    private void sparkles() {
         if (!config.sparkles) return;
         int count = (int) ((foil ? Math.max(kind.sparkles, 8) : kind.sparkles) * config.amount);
         float width = right - left;
@@ -543,25 +697,9 @@ public final class Painter {
             }
 
             y -= phase * 10;
-            if (pixels) {
-                int px = (int) x;
-                int py = (int) y;
-                mesh.rect(px, py, px + 1, py + 1, i % 3 == 0 ? core : tint);
-                continue;
-            }
-
-            x += Mth.sin(phase * 5 + i) * 2;
-            float size = (1.4f + noise(i, 6) * 2.2f) * fade;
-            star(x, y, size, core, argb(color, 0));
-        }
-    }
-
-    private void star(float x, float y, float size, int core, int tip) {
-        float waist = size * 0.24f;
-        for (int i = 0; i < 4; i++) {
-            float dx = i == 0 ? 1 : i == 2 ? -1 : 0;
-            float dy = i == 1 ? 1 : i == 3 ? -1 : 0;
-            mesh.triangle(x - dy * waist, y + dx * waist, core, x + dy * waist, y - dx * waist, core, x + dx * size, y + dy * size, tip);
+            int px = (int) x;
+            int py = (int) y;
+            mesh.rect(px, py, px + 1, py + 1, i % 3 == 0 ? core : tint);
         }
     }
 

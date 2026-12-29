@@ -4,7 +4,7 @@ import net.minecraft.util.Mth;
 
 public final class Outline {
 
-    private static final int CORNER = 5;
+    static final int CORNER = 9;
     private static final int EDGE = 10;
     public static final int COUNT = 4 * (CORNER + EDGE);
 
@@ -12,7 +12,6 @@ public final class Outline {
     public final float[] y = new float[COUNT + 1];
     private final float[] nx = new float[COUNT + 1];
     private final float[] ny = new float[COUNT + 1];
-    public final float[] along = new float[COUNT + 1];
 
     public void set(float left, float top, float right, float bottom, float radius) {
         int n = 0;
@@ -38,12 +37,6 @@ public final class Outline {
         y[n] = y[0];
         nx[n] = nx[0];
         ny[n] = ny[0];
-
-        for (int i = 1; i <= COUNT; i++) {
-            along[i] = along[i - 1] + Mth.sqrt(Mth.square(x[i] - x[i - 1]) + Mth.square(y[i] - y[i - 1]));
-        }
-        float length = along[COUNT];
-        for (int i = 1; i <= COUNT; i++) along[i] /= length;
     }
 
     public float x(int i, float offset) {
