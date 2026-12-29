@@ -40,7 +40,7 @@ final class Tags {
         return 9;
     }
 
-    static List<ClientTooltipComponent> enchantments(ItemStack stack, List<ClientTooltipComponent> lines, boolean levels, boolean effects) {
+    static List<ClientTooltipComponent> enchantments(ItemStack stack, List<ClientTooltipComponent> lines) {
         var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
         var result = new ArrayList<>(lines);
         for (int i = 0; i < result.size(); i++) {
@@ -49,14 +49,11 @@ final class Tags {
             for (var entry : enchantments.entrySet()) {
                 var holder = entry.getKey();
                 int level = entry.getIntValue();
+                if (level == 1 && holder.value().getMaxLevel() == 1) continue;
                 var full = Enchantment.getFullname(holder, level);
                 if (!full.getString().equals(text)) continue;
-                ClientTooltipComponent shown = line;
-                if (levels && (level != 1 || holder.value().getMaxLevel() != 1)) {
-                    shown = new Level(holder.value().description().copy().withStyle(full.getStyle()), level);
-                }
-                if (effects) shown = new Effects.Line(shown, holder.unwrapKey().map(key -> key.identifier().getPath()).orElse(text));
-                result.set(i, shown);
+                var name = holder.value().description().copy().withStyle(full.getStyle());
+                result.set(i, new Level(name, level));
                 break;
             }
         }

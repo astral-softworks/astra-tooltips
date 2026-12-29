@@ -19,6 +19,7 @@ public final class Card implements ClientTooltipComponent {
     private static final int SMALLEST = 40;
 
     private final ItemStack stack;
+    private final List<String> effects;
     private final ClientTooltipComponent title;
     private final List<ClientTooltipComponent> body;
     private final Component label;
@@ -42,10 +43,11 @@ public final class Card implements ClientTooltipComponent {
 
     private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config, boolean models) {
         this.stack = stack;
+        effects = config.enchantEffects ? Effects.of(stack) : List.of();
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
         vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
-        body = Tags.enchantments(stack, !vanilla || Minecraft.getInstance().hasShiftDown() ? rest : Tags.withoutStats(rest), vanilla, config.enchantEffects);
+        body = vanilla ? Tags.enchantments(stack, Minecraft.getInstance().hasShiftDown() ? rest : Tags.withoutStats(rest)) : rest;
         boolean hidden = config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla ? Tags.type(stack) : null;
@@ -112,6 +114,10 @@ public final class Card implements ClientTooltipComponent {
     private static int limit(Config config) {
         int screen = Minecraft.getInstance().getWindow().getGuiScaledHeight();
         return Math.min(Math.round(screen * config.maxHeight), screen - 28);
+    }
+
+    List<String> effects() {
+        return effects;
     }
 
     int overflow() {
@@ -197,7 +203,6 @@ public final class Card implements ClientTooltipComponent {
             graphics.enableScissor(x - 1, y, x + width + 1, y + window);
             graphics.pose().pushMatrix();
             graphics.pose().translate(0, -scroll);
-            Effects.clip(y + scroll, y + window + scroll);
         }
         int line = y;
         for (var part : body) {
@@ -205,7 +210,6 @@ public final class Card implements ClientTooltipComponent {
             line += part.getHeight(font);
         }
         if (overflow <= 0) return;
-        Effects.unclip();
         graphics.pose().popMatrix();
         graphics.disableScissor();
         int thumb = Math.max(6, window * window / (window + overflow));
