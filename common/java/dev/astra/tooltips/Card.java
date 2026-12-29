@@ -66,7 +66,7 @@ public final class Card implements ClientTooltipComponent {
             width += ICON;
         }
         for (var line : body) width = Math.max(width, line.getWidth(font));
-        return width + side;
+        return Config.get().theme == Theme.DUNGEONS ? width + side | 1 : width + side;
     }
 
     @Override

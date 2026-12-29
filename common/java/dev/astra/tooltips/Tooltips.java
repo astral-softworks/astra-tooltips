@@ -211,7 +211,7 @@ public final class Tooltips {
         return Math.abs(offset) < 0.2f ? 0 : offset;
     }
 
-    private static float snap(float value) {
+    static float snap(float value) {
         float scale = Minecraft.getInstance().getWindow().getGuiScale();
         return Math.round(value * scale) / scale;
     }

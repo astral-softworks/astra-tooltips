@@ -76,19 +76,15 @@ art("dungeons/corner_bottom_left", bracket, flip_y=True)
 art("dungeons/corner_bottom_right", bracket, flip_x=True, flip_y=True)
 
 art("dungeons/gem", [
-    "......k......",
-    ".....kwk.....",
-    "....kwhlk....",
-    "...kwhhllk...",
-    "..kwhhhlllk..",
-    ".kwhhwwlllmk.",
-    "kwhhhwhlllmmk",
-    ".klllhllmmdk.",
-    "..klllmmmdk..",
-    "...kllmmdk...",
-    "....klmdk....",
-    ".....kdk.....",
-    "......k......",
+    "....k....",
+    "...kwk...",
+    "..kwhwk..",
+    ".khhwhhk.",
+    "khhwwwhhk",
+    ".kllwllk.",
+    "..kmlmk..",
+    "...kdk...",
+    "....k....",
 ])
 
 art("astra/star", [

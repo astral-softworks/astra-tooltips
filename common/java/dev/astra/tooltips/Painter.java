@@ -93,7 +93,7 @@ public final class Painter {
             sprite(graphics, theme, "corner_top_right", right - 7, top - 2, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 7, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_bottom_right", right - 7, bottom - 7, 9, 9, color, alpha);
-            sprite(graphics, theme, "gem", (left + right) / 2 - 6.5f, top - 6, 13, 13, color, alpha);
+            sprite(graphics, theme, "gem", Tooltips.snap((left + right) / 2 - 4.5f), top - 6, 9, 9, color, alpha);
         }
         if (theme == Theme.ASTRA && kind != Kind.COMMON) {
             sprite(graphics, theme, "star", left - 5, top - 5, 11, 11, color, alpha);
