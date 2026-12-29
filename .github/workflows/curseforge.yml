@@ -1,0 +1,50 @@
+name: Upload to CurseForge
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main' && vars.CURSEFORGE_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Build Fabric
+        working-directory: fabric
+        run: ./gradlew build
+      - name: Build NeoForge
+        working-directory: neoforge
+        run: ./gradlew build
+      - name: Upload jars
+        env:
+          PROJECT: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n "s/^version = '\(.*\)'/\1/p" fabric/build.gradle)
+          for jar in {fabric,neoforge}/build/libs/astra-tooltips-*-"$version".jar; do
+            name=$(basename "$jar")
+            minecraft=$(cut -d- -f4 <<< "$name")
+            case "$name" in
+              *-neoforge-*) loader=NeoForge ;;
+              *) loader=Fabric ;;
+            esac
+            metadata=$(jq -nc --rawfile changelog release-notes.md --arg name "Astra Tooltips v$version ($loader $minecraft)" --arg loader "$loader" --arg minecraft "$minecraft" '{
+              changelog: $changelog,
+              changelogType: "markdown",
+              displayName: $name,
+              gameVersionNames: [$minecraft, $loader, "Client"],
+              releaseType: "release"
+            }')
+            curl --fail-with-body -sS -H "X-Api-Token: $TOKEN" \
+              --form-string "metadata=$metadata" -F "file=@$jar" \
+              "https://minecraft.curseforge.com/api/projects/$PROJECT/upload-file"
+            echo " uploaded $name"
+          done
