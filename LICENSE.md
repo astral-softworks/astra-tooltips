@@ -1,5 +1,13 @@
 Required Notice: Copyright 2026 astral-softworks (https://github.com/astral-softworks)
 
+# Modpack Permission
+
+In addition to the license below, the licensor allows anyone to include
+unmodified copies of the official Astra Tooltips files in a modpack and to
+distribute that modpack, even if the modpack earns money, for example through
+CurseForge or Modrinth author rewards. This does not allow selling the mod by
+itself or making money from a fork or modified version of it.
+
 # PolyForm Noncommercial License 1.0.0
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>

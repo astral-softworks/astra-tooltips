@@ -10,4 +10,4 @@ Build with `./gradlew build` inside `fabric/` or `neoforge/` (Java 25). Shared c
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). You can fork, change and share it for free, but you can't make money from it. Keep the copyright notice when you share it.
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You can fork, change and share it for free, but you can't make money from it. Modpacks can include the official files, even if the pack earns rewards. Keep the copyright notice when you share it.
