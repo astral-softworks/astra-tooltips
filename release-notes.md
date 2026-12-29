@@ -2,3 +2,8 @@
 - Redesigned Astra theme, with a durability line that can be wavy or straight
 - New preview settings: 3D, 3D in its own box, 2D or off, plus a preview pop toggle
 - A Custom tooltips switch to go back to the default Minecraft tooltips
+- Long tooltips now scroll inside a box, with a Max height slider
+- The item name above the hotbar matches your theme
+- A Hide rarity setting for items, blocks or both
+- 3D preview for the end crystal
+- Better ripple and light effects on big tooltips

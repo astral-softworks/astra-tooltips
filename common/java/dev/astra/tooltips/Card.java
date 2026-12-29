@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -35,6 +36,8 @@ public final class Card implements ClientTooltipComponent {
     private final int head;
     private final int content;
     private final int height;
+    private final int window;
+    private final int overflow;
 
     private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config) {
         this.stack = stack;
@@ -42,7 +45,8 @@ public final class Card implements ClientTooltipComponent {
         vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
         body = vanilla ? Tags.enchantments(stack, Minecraft.getInstance().hasShiftDown() ? rest : Tags.withoutStats(rest)) : rest;
-        rarity = vanilla ? Tags.rarity(stack, Kind.of(stack)) : null;
+        boolean hidden = config.hideRarity.hides(stack.getItem() instanceof BlockItem);
+        rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla ? Tags.type(stack) : null;
         title = vanilla
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(0xFFFFFF)).getVisualOrderText())
@@ -52,7 +56,7 @@ public final class Card implements ClientTooltipComponent {
         boolean astra = config.theme == Theme.ASTRA;
         badge = astra ? BADGE : 20;
         gap = astra ? 11 : 5;
-        label = config.theme == Theme.JADE || vanilla ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
+        label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += gap / 2 + 2;
@@ -62,6 +66,11 @@ public final class Card implements ClientTooltipComponent {
             content = (head > 0 ? head : -2) + 20 + Tags.height();
             for (var line : body) content += line.getHeight(font);
         }
+
+        int full = total(body, font);
+        window = Math.min(full, Math.max(33, limit(config) - (content - full)));
+        overflow = full - window;
+        content -= overflow;
 
         boolean model = solid;
         boolean separate = model && config.separate;
@@ -82,9 +91,25 @@ public final class Card implements ClientTooltipComponent {
 
     public static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font) {
         var config = Config.get();
-        if (stack.isEmpty() || !config.icon && !config.preview && config.theme != Theme.VANILLA) return lines;
-        if (lines.getFirst() instanceof Card) return lines;
+        if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
+        boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.hideRarity == Config.HideRarity.NOTHING;
+        if (plain && total(lines, font) <= limit(config)) return lines;
         return List.of(new Card(stack, List.copyOf(lines), font, config));
+    }
+
+    private static int total(List<ClientTooltipComponent> lines, Font font) {
+        int height = 0;
+        for (var line : lines) height += line.getHeight(font);
+        return height;
+    }
+
+    private static int limit(Config config) {
+        int screen = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        return Math.min(Math.round(screen * config.maxHeight), screen - 28);
+    }
+
+    int overflow() {
+        return overflow;
     }
 
     int split() {
@@ -129,7 +154,7 @@ public final class Card implements ClientTooltipComponent {
         }
         if (vanilla) width = Math.max(width + 8, Math.max(head + 4, 48));
         for (var line : body) width = Math.max(width, line.getWidth(font));
-        if (rarity != null) width = Math.max(width, Tags.width(font, rarity) + 2 + Tags.width(font, type));
+        if (vanilla) width = Math.max(width, tags(font));
         if (Config.get().theme != Theme.DUNGEONS && Config.get().theme != Theme.BEDROCK) return width + side;
         return split > 0 ? (width | 1) + side : width + side | 1;
     }
@@ -157,24 +182,64 @@ public final class Card implements ClientTooltipComponent {
         y += header(font);
         Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
         y += gap;
-        for (var line : body) {
-            line.extractText(graphics, font, x, y);
-            y += line.getHeight(font);
+        lines(graphics, font, x, y, width, false);
+    }
+
+    private void lines(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, boolean centered) {
+        float scroll = overflow > 0 ? Tooltips.scrolled() : 0;
+        if (overflow > 0) {
+            graphics.enableScissor(x - 1, y, x + width + 1, y + window);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(0, -scroll);
         }
+        int line = y;
+        for (var part : body) {
+            part.extractText(graphics, font, centered ? x + (width - part.getWidth(font)) / 2 : x, line);
+            line += part.getHeight(font);
+        }
+        if (overflow <= 0) return;
+        graphics.pose().popMatrix();
+        graphics.disableScissor();
+        int thumb = Math.max(6, window * window / (window + overflow));
+        int top = y + Math.round((window - thumb) * Math.clamp(scroll / overflow, 0, 1));
+        graphics.fill(x + width + 1, y, x + width + 2, y + window, Tooltips.fade(0x30FFFFFF));
+        graphics.fill(x + width + 1, top, x + width + 2, top + thumb, Tooltips.fade(0xFF000000 | Painter.mix(Tooltips.color(), 0xFFFFFF, 0.3f)));
+    }
+
+    private void images(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height, boolean centered) {
+        if (Tooltips.closing()) return;
+        float scroll = overflow > 0 ? Tooltips.scrolled() : 0;
+        if (overflow > 0) {
+            graphics.enableScissor(x - 1, y, x + width + 1, y + window);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(0, -scroll);
+        }
+        int line = y;
+        for (var part : body) {
+            part.extractImage(font, centered ? x + (width - part.getWidth(font)) / 2 : x, line, width, height, graphics);
+            line += part.getHeight(font);
+        }
+        if (overflow <= 0) return;
+        graphics.pose().popMatrix();
+        graphics.disableScissor();
+    }
+
+    private int tags(Font font) {
+        return Tags.width(font, type) + (rarity == null ? 0 : Tags.width(font, rarity) + 2);
     }
 
     private void banner(GuiGraphicsExtractor graphics, Font font, int x, int y, int width) {
         y += head > 0 ? head : -2;
         title.extractText(graphics, font, x + (width - title.getWidth(font)) / 2, y + 4);
         y += 19;
-        for (var line : body) {
-            line.extractText(graphics, font, x + (width - line.getWidth(font)) / 2, y);
-            y += line.getHeight(font);
+        lines(graphics, font, x, y, width, true);
+        y += window;
+        int left = x + (width - tags(font)) / 2;
+        if (rarity != null) {
+            Tags.draw(graphics, font, rarity, left, y + 1, kind(Tooltips.color()));
+            left += Tags.width(font, rarity) + 2;
         }
-        int first = Tags.width(font, rarity);
-        int left = x + (width - first - 2 - Tags.width(font, type)) / 2;
-        Tags.draw(graphics, font, rarity, left, y + 1, kind(Tooltips.color()));
-        Tags.draw(graphics, font, type, left + first + 2, y + 1, 0x3A3450);
+        Tags.draw(graphics, font, type, left, y + 1, 0x3A3450);
     }
 
     @Override
@@ -188,10 +253,7 @@ public final class Card implements ClientTooltipComponent {
         }
         if (icon) item(graphics, x + badge / 2f, y + badge / 2f, Tooltips.pop(0, 300));
         y += header(font) + gap;
-        for (var line : body) {
-            if (!Tooltips.closing()) line.extractImage(font, x, y, width - side, height, graphics);
-            y += line.getHeight(font);
-        }
+        images(graphics, font, x, y, width - side, height, false);
     }
 
     private void pictures(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height) {
@@ -201,10 +263,7 @@ public final class Card implements ClientTooltipComponent {
             else item(graphics, x + width / 2, y + head / 2, Config.get().popup ? Tooltips.pop(0, 300) : Tooltips.still());
         }
         y += (head > 0 ? head : -2) + 19;
-        for (var line : body) {
-            if (!Tooltips.closing()) line.extractImage(font, x + (width - line.getWidth(font)) / 2, y, width, height, graphics);
-            y += line.getHeight(font);
-        }
+        images(graphics, font, x, y, width, height, true);
     }
 
     private float previewPop() {

@@ -2,6 +2,7 @@ package dev.astra.tooltips;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.state.EndCrystalRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.component.DataComponents;
@@ -11,6 +12,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -30,7 +32,7 @@ public final class Preview {
 
     private static ItemStack last = ItemStack.EMPTY;
     private static Level level;
-    private static LivingEntity entity;
+    private static Entity entity;
 
     public static boolean has(ItemStack stack) {
         var current = Minecraft.getInstance().level;
@@ -52,10 +54,12 @@ public final class Preview {
         if (last.is(Items.DRAGON_HEAD)) fit *= 0.68f;
         if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;
         if (boxWidth == boxHeight && entity.getType() == EntityType.HORSE) fit *= 0.8f;
+        if (entity instanceof EndCrystal) fit = Math.min(boxWidth, boxHeight) * 0.48f;
 
         var state = state(entity);
         state.shadowPieces.clear();
         state.outlineColor = 0;
+        if (state instanceof EndCrystalRenderState crystal) crystal.ageInTicks = now % 6283000 / 50f;
         if (state instanceof LivingEntityRenderState living) {
             living.bodyRot = 180 + 35 * Mth.sin(now % 6283000 / 1000f) + (1 - Math.min(pop, 1)) * 200;
             living.yRot = 0;
@@ -70,7 +74,12 @@ public final class Preview {
         return Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity).createRenderState(entity, 1);
     }
 
-    private static LivingEntity create(ItemStack stack, Level level) {
+    private static Entity create(ItemStack stack, Level level) {
+        if (stack.is(Items.END_CRYSTAL)) {
+            var crystal = new EndCrystal(EntityType.END_CRYSTAL, level);
+            crystal.setShowBottom(false);
+            return crystal;
+        }
         var equippable = stack.get(DataComponents.EQUIPPABLE);
         if (equippable == null) return null;
         var slot = equippable.slot();

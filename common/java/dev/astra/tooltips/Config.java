@@ -28,6 +28,9 @@ public final class Config {
     public boolean flat = false;
     public boolean separate = false;
     public boolean enabled = true;
+    public boolean hotbar = true;
+    public HideRarity hideRarity = HideRarity.NOTHING;
+    public float maxHeight = 0.5f;
     public boolean glow = true;
     public boolean sparkles = true;
     public boolean rays = true;
@@ -37,6 +40,23 @@ public final class Config {
     public float amount = 1f;
     public int settingsKey = 297;
     public Map<String, String> colors = new LinkedHashMap<>();
+
+    public enum HideRarity {
+        NOTHING("Nothing"),
+        ITEMS("Items"),
+        BLOCKS("Blocks"),
+        BOTH("Both");
+
+        public final String title;
+
+        HideRarity(String title) {
+            this.title = title;
+        }
+
+        boolean hides(boolean block) {
+            return this == BOTH || this == (block ? BLOCKS : ITEMS);
+        }
+    }
 
     public static Config get() {
         if (instance == null) instance = load();
@@ -82,6 +102,8 @@ public final class Config {
         if (colors == null) colors = new LinkedHashMap<>();
         opacity = Math.clamp(opacity, 0.2f, 1f);
         amount = Math.clamp(amount, 0f, 2f);
+        maxHeight = Math.clamp(maxHeight, 0.3f, 1f);
+        if (hideRarity == null) hideRarity = HideRarity.NOTHING;
         return this;
     }
 

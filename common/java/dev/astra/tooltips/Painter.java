@@ -298,15 +298,18 @@ public final class Painter {
             tint = mix(tint, rotate(deep, -turn), strength * 0.7f * field(u, 1 + sway * cycle(lively ? 5500 : 16000, 4), 0.45f));
         }
         for (var ripple : Tooltips.ripples()) {
-            float age = (now - ripple.start()) / Tooltips.RIPPLE;
+            float reach = Mth.length(Math.max(ripple.x(), right - left - ripple.x()), Math.max(ripple.y(), bottom - top - ripple.y())) + 24;
+            float size = Mth.clamp(reach / 150, 1, 2.5f);
+            float age = (now - ripple.start()) / (Tooltips.RIPPLE * size);
             if (age < 0 || age >= 1) continue;
             float dx = x - left - ripple.x();
             float dy = y - top - ripple.y();
-            float front = (1 - Mth.square(1 - age)) * (right - left + 24);
+            float front = (1 - Mth.square(1 - age)) * reach;
             float distance = Mth.sqrt(dx * dx + dy * dy) - front;
-            float wide = 14 + 22 * age;
+            float wide = (14 + 22 * age) * size;
             float light = distance > 0 ? falloff(distance / wide) : 0.35f + 0.65f * falloff(distance / wide);
-            tint = mix(tint, ripple.color(), light * Mth.square(1 - age) * 0.3f * config.amount);
+            float strength = size > 1 ? 1 - age * age : Mth.square(1 - age);
+            tint = mix(tint, ripple.color(), light * strength * 0.3f * config.amount);
         }
         return argb(tint, panel(246));
     }
@@ -443,7 +446,9 @@ public final class Painter {
         float head = now % period / (float) period * 2.2f - 0.1f;
         float width = right - left - 2;
         float height = bottom - top - 4;
-        int points = 30;
+        int points = Math.max(30, (int) Math.max(width, height) / 4);
+        float thick = Mth.clamp(height / 55, 1, 2.8f);
+        float sweep = Math.min(height, 80);
         float lastX = 0, lastY = 0, lastSize = 0;
         int lastColor = 0;
         for (int i = 0; i <= points; i++) {
@@ -454,8 +459,8 @@ public final class Painter {
             light *= Math.min(1, Math.min(along, 1 - along) * 8);
             float x = left + 1 + along * width;
             float wave = Mth.sin(along * 4.2f + time + index * 2.4f) * 0.3f + Mth.sin(along * 7.5f - time * 2 + index) * 0.1f;
-            float y = top + 2 + height * (index == 0 ? 0.66f : 0.36f) + wave * height;
-            float size = 3 + 7 * Mth.square(Mth.sin(along * 5 + time + index));
+            float y = top + 2 + height * (index == 0 ? 0.66f : 0.36f) + wave * sweep;
+            float size = (3 + 7 * Mth.square(Mth.sin(along * 5 + time + index))) * thick;
             int shade = argb(tint, (int) (105 * light * Math.min(config.amount, 2)));
             if (i > 0 && (shade | lastColor) >>> 24 != 0) {
                 strip(lastX, lastY, lastSize, lastColor, x, y, size, shade);
@@ -485,9 +490,10 @@ public final class Painter {
             float x = left + 8 + noise(cycle * 17 + i, 23) * (right - left - 34) + phase * 12;
             float y = top + 6 + noise(cycle * 17 + i, 24) * (bottom - top - 14) + phase * 4;
             float fade = Mth.sin(phase * Mth.PI);
-            float length = 13 * fade;
+            float grow = Mth.clamp((bottom - top) / 70, 1, 2);
+            float length = 13 * fade * grow;
             int core = argb(mix(tint, 0xFFFFFF, 0.6f), (int) (170 * fade));
-            mesh.triangle(x + length, y + length * 0.32f + 0.4f, core, x + length, y + length * 0.32f - 0.4f, core, x, y, argb(tint, 0));
+            mesh.triangle(x + length, y + length * 0.32f + 0.4f * grow, core, x + length, y + length * 0.32f - 0.4f * grow, core, x, y, argb(tint, 0));
         }
     }
 
@@ -562,7 +568,7 @@ public final class Painter {
         mesh.vertical(left + 1, top + 2, left + 2, bottom - 2, upper, lower);
         mesh.vertical(right - 2, top + 2, right - 1, bottom - 2, upper, lower);
         mesh.rect(left + 1, bottom - 2, right - 1, bottom - 1, lower);
-        if (head < 0) mesh.rect(left + 1, top + 1, right - 1, top + 2, upper);
+        mesh.rect(left + 1, top + 1, right - 1, top + 2, upper);
         if (tier >= 3) gem((int) ((left + right) / 2), (int) bottom - 2, edge(dark));
         if (head > 0) medallion((int) ((left + right) / 2), (int) origin, edge(dark));
         if (head >= 0) banner((int) left - 5, (int) banner, (int) (right - left) + 10, tier);

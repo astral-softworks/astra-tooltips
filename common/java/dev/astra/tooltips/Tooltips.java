@@ -120,6 +120,10 @@ public final class Tooltips {
         return swing;
     }
 
+    static float scrolled() {
+        return snap(scroll);
+    }
+
     static float pixel() {
         return 1f / Minecraft.getInstance().getWindow().getGuiScale();
     }
@@ -186,10 +190,11 @@ public final class Tooltips {
         float currentHeight = snap(height + offsetHeight);
         float moveX = fit(x + snap(offsetX), currentWidth, graphics.guiWidth(), Config.get().theme == Theme.VANILLA ? 13 : astra ? 10 : 7) - x;
         float moveY = fit(y + snap(offsetY), currentHeight, graphics.guiHeight(), 10) - y;
-        scrollLimit = height + 20 - graphics.guiHeight();
+        var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
+        scrollLimit = card != null ? card.overflow() : height + 20 - graphics.guiHeight();
         scrollTarget = Mth.clamp(scrollTarget, 0, Math.max(0, scrollLimit));
         scroll = Config.get().animation ? scrollTarget + settle((scroll - scrollTarget) * keep) : scrollTarget;
-        moveY -= snap(scroll);
+        if (card == null) moveY -= snap(scroll);
         float centerX = x + currentWidth / 2;
         float centerY = y + currentHeight / 2;
         graphics.pose().pushMatrix();
@@ -198,7 +203,6 @@ public final class Tooltips {
         graphics.pose().translate(-centerX, -centerY);
         pushed = true;
 
-        var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
         int focusX = card == null ? 10 : card.focusX();
         int focusY = card == null ? 10 : card.focusY();
         if (card != null && card.split() > 0) {

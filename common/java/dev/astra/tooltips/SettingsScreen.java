@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 
 public final class SettingsScreen extends Screen {
 
-    private static final int ROW = 22;
+    private static final int ROW = 21;
     private final Screen parent;
     private int start;
 
@@ -56,6 +56,13 @@ public final class SettingsScreen extends Screen {
                 }));
         addRenderableWidget(CycleButton.onOffBuilder(config.popup)
                 .create(start + 136, y + ROW * 7, 110, 20, Component.literal("Preview pop"), (button, v) -> config.popup = v));
+
+        addRenderableWidget(new Slider(start, y + ROW * 9, "Max height", config.maxHeight, 0.3f, 1f, v -> config.maxHeight = v));
+        addRenderableWidget(CycleButton.<Config.HideRarity>builder(v -> Component.literal(v.title), config.hideRarity)
+                .withValues(Config.HideRarity.values())
+                .create(start + 136, y + ROW * 9, 126, 20, Component.literal("Hide rarity"), (button, v) -> config.hideRarity = v));
+        addRenderableWidget(CycleButton.onOffBuilder(config.hotbar)
+                .create(start + 272, y + ROW * 9, 126, 20, Component.literal("Hotbar name"), (button, v) -> config.hotbar = v));
 
         for (var kind : Kind.values()) {
             var box = new EditBox(font, start + 192, y + ROW * kind.ordinal(), 54, 20, Component.literal(kind.id()));
