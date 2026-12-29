@@ -73,7 +73,8 @@ public final class Painter {
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
         var theme = Config.get().theme;
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
-        else if (theme != Theme.JADE && theme != Theme.VANILLA) sprite(graphics, theme, "slot", x, y, 20, 20, color, alpha);
+        else if (theme == Theme.VANILLA) well(graphics, x, y, color, alpha);
+        else if (theme != Theme.JADE) sprite(graphics, theme, "slot", x, y, 20, 20, color, alpha);
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
@@ -143,6 +144,20 @@ public final class Painter {
         graphics.pose().translate(x, y);
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, id, 0, 0, width, height, argb(color, (int) (255 * alpha)));
         graphics.pose().popMatrix();
+    }
+
+    private static void well(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, Card.BADGE, Card.BADGE), alpha);
+        int end = x + Card.BADGE;
+        int bottom = y + Card.BADGE;
+        int fill = argb(mix(0x060507, color, 0.24f), 255);
+        int line = argb(color, 110);
+        mesh.rect(x + 1, y + 1, end - 1, bottom - 1, fill);
+        mesh.rect(x + 1, y, end - 1, y + 1, line);
+        mesh.rect(x + 1, bottom - 1, end - 1, bottom, line);
+        mesh.rect(x, y + 1, x + 1, bottom - 1, line);
+        mesh.rect(end - 1, y + 1, end, bottom - 1, line);
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     private static void badge(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {

@@ -45,9 +45,10 @@ public final class Card implements ClientTooltipComponent {
         title = vanilla
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(config.color(Kind.of(stack)))).getVisualOrderText())
                 : lines.getFirst();
-        icon = config.icon && !vanilla;
+        solid = config.preview && !config.flat && Preview.has(stack);
+        icon = vanilla ? config.preview && !solid : config.icon;
         boolean astra = config.theme == Theme.ASTRA;
-        badge = astra ? BADGE : 20;
+        badge = astra || vanilla ? BADGE : 20;
         gap = astra ? 11 : 5;
         label = config.theme == Theme.JADE || vanilla ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
@@ -56,10 +57,9 @@ public final class Card implements ClientTooltipComponent {
         for (var line : body) content += line.getHeight(font);
         if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.height() + 2;
 
-        solid = config.preview && !config.flat && Preview.has(stack);
-        boolean model = solid || config.preview && vanilla;
+        boolean model = solid;
         modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
-        modelWidth = solid ? Preview.WIDTH * modelHeight / Preview.HEIGHT : SMALLEST;
+        modelWidth = Preview.WIDTH * modelHeight / Preview.HEIGHT;
         side = model ? modelWidth + (vanilla ? 21 : astra ? 7 : 4) : 0;
         split = vanilla ? side : 0;
         this.content = content;
@@ -149,16 +149,17 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
-        if (side > 0) {
-            float pop = Config.get().popup ? Tooltips.pop(60, 380) : Tooltips.still();
-            if (solid) Preview.draw(graphics, x, y + lift(), modelWidth, modelHeight, pop, Util.getMillis());
-            else item(graphics, x + modelWidth / 2f, y + lift() + modelHeight / 2f, 2 * pop);
-        }
+        if (side > 0) Preview.draw(graphics, x, y + lift(), modelWidth, modelHeight, Config.get().popup ? Tooltips.pop(60, 380) : Tooltips.still(), Util.getMillis());
         x += side;
         y += inset;
         if (icon) {
-            float pop = Tooltips.pop(0, 300);
-            item(graphics, x + badge / 2f, y + badge / 2f, pop);
+            if (Config.get().theme == Theme.VANILLA) {
+                int scale = (int) Minecraft.getInstance().getWindow().getGuiScale();
+                float size = Math.max(1, scale * 3 / 2) / (float) Math.max(1, scale);
+                item(graphics, x + badge / 2f, y + badge / 2f, size * (Config.get().popup ? Tooltips.pop(0, 300) : Tooltips.still()));
+            } else {
+                item(graphics, x + badge / 2f, y + badge / 2f, Tooltips.pop(0, 300));
+            }
         }
         y += header(font) + gap;
         for (var line : body) {
@@ -178,7 +179,7 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private boolean durability() {
-        return badge == BADGE && icon && stack.isDamageableItem();
+        return Config.get().theme == Theme.ASTRA && icon && stack.isDamageableItem();
     }
 
     private int space() {
