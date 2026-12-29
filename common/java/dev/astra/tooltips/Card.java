@@ -39,7 +39,7 @@ public final class Card implements ClientTooltipComponent {
     private final int window;
     private final int overflow;
 
-    private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config) {
+    private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config, boolean models) {
         this.stack = stack;
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
         vanilla = config.theme == Theme.VANILLA;
@@ -51,7 +51,7 @@ public final class Card implements ClientTooltipComponent {
         title = vanilla
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(0xFFFFFF)).getVisualOrderText())
                 : lines.getFirst();
-        solid = config.preview && !config.flat && Preview.has(stack);
+        solid = models && config.preview && !config.flat && Preview.has(stack);
         icon = !vanilla && config.icon;
         boolean astra = config.theme == Theme.ASTRA;
         badge = astra ? BADGE : 20;
@@ -90,11 +90,15 @@ public final class Card implements ClientTooltipComponent {
     }
 
     public static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font) {
+        return wrap(stack, lines, font, true);
+    }
+
+    static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font, boolean models) {
         var config = Config.get();
         if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
         boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.hideRarity == Config.HideRarity.NOTHING;
         if (plain && total(lines, font) <= limit(config)) return lines;
-        return List.of(new Card(stack, List.copyOf(lines), font, config));
+        return List.of(new Card(stack, List.copyOf(lines), font, config, models));
     }
 
     private static int total(List<ClientTooltipComponent> lines, Font font) {

@@ -49,7 +49,7 @@ public final class Hotbar {
         drawn = true;
         Hotbar.font = font;
         bottom = y + 3;
-        lines = Card.wrap(stack, lines(stack, name), font);
+        lines = Card.wrap(stack, lines(stack, name), font, false);
         targetWidth = 0;
         targetHeight = lines.size() == 1 ? -2 : 0;
         for (var line : lines) {
