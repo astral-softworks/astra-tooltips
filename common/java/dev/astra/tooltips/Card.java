@@ -51,10 +51,10 @@ public final class Card implements ClientTooltipComponent {
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += gap / 2 + 2;
         for (var line : body) content += line.getHeight(font);
-        if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.height() + 3;
+        if (vanilla) content += (body.isEmpty() ? gap : 0) + Tags.height() + 2;
 
         boolean model = config.preview && Preview.has(stack);
-        modelHeight = Math.clamp(content, SMALLEST, Preview.HEIGHT);
+        modelHeight = Math.clamp(content, vanilla ? 28 : SMALLEST, Preview.HEIGHT);
         modelWidth = Preview.WIDTH * modelHeight / Preview.HEIGHT;
         side = model ? modelWidth + (astra ? 7 : 4) : 0;
         height = model ? Math.max(content, modelHeight) : content;
@@ -127,7 +127,7 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
-        if (side > 0) Preview.draw(graphics, x, y + lift(), modelWidth, modelHeight, Tooltips.pop(60, 380), Util.getMillis());
+        if (side > 0) Preview.draw(graphics, x, y + lift(), modelWidth, modelHeight, Config.get().popup ? Tooltips.pop(60, 380) : 1, Util.getMillis());
         x += side;
         y += inset;
         if (icon) {

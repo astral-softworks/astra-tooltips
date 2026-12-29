@@ -47,6 +47,8 @@ public final class SettingsScreen extends Screen {
         toggle(8, "Item icon", config.icon, v -> config.icon = v).active = config.theme != Theme.VANILLA;
         addRenderableWidget(CycleButton.onOffBuilder(config.preview)
                 .create(start + 136, y + ROW * 6, 110, 20, Component.literal("3D preview"), (button, v) -> config.preview = v));
+        addRenderableWidget(CycleButton.onOffBuilder(config.popup)
+                .create(start + 136, y + ROW * 7, 110, 20, Component.literal("Preview pop"), (button, v) -> config.popup = v));
 
         for (var kind : Kind.values()) {
             var box = new EditBox(font, start + 192, y + ROW * kind.ordinal(), 54, 20, Component.literal(kind.id()));
@@ -59,11 +61,11 @@ public final class SettingsScreen extends Screen {
             });
             addRenderableWidget(box);
         }
-        addRenderableWidget(Button.builder(Component.literal("Reset colors"), v -> {
+        addRenderableWidget(Button.builder(Component.literal("Reset"), v -> {
             config.colors.clear();
             rebuildWidgets();
-        }).bounds(start + 136, y + ROW * 7, 110, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start + 136, y + ROW * 8, 110, 20).build());
+        }).bounds(start + 136, y + ROW * 8, 54, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start + 192, y + ROW * 8, 54, 20).build());
     }
 
     @Override
