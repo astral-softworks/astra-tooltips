@@ -21,6 +21,6 @@ final class Spring {
         float keep = (float) Math.exp(-RATE * delta);
         speed = (speed - RATE * pull) * keep;
         value = (value + pull) * keep;
-        if (Math.abs(value) < 0.12f && Math.abs(speed) < 0.004f) stop();
+        if (Math.abs(value) < 0.5f && Math.abs(speed) < 0.012f) stop();
     }
 }

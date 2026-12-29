@@ -20,18 +20,23 @@ public final class Hotbar {
 
     private static final int ENCHANTMENTS = 3;
     private static final float EXIT = 200;
+    private static final float RESIZE = 170;
     private static final Tooltips.Look LOOK = new Tooltips.Look();
 
     private static ItemStack last = ItemStack.EMPTY;
     private static long time;
     private static float shown;
-    private static final Spring bump = new Spring();
+    private static float fromWidth;
+    private static float fromHeight;
+    private static float shownWidth;
+    private static float shownHeight;
+    private static long resized;
+    private static GuiGraphicsExtractor handled;
     private static List<ClientTooltipComponent> lines;
     private static Font font;
     private static int targetWidth;
     private static int targetHeight;
     private static int bottom;
-    private static boolean drawn;
 
     public static void draw(GuiGraphicsExtractor graphics, Font font, ItemStack stack, Component name, int x, int y, int textWidth, int color) {
         var config = Config.get();
@@ -44,10 +49,8 @@ public final class Hotbar {
         long now = Util.getMillis();
         float delta = Math.min(now - time, 1000);
         boolean gap = delta > 300 || shown <= 0;
-        int previousWidth = targetWidth;
         boolean fresh = gap || !config.animation;
         time = now;
-        drawn = true;
         Hotbar.font = font;
         bottom = y + 3;
         lines = Card.wrap(stack, lines(stack, name), font, false);
@@ -82,12 +85,13 @@ public final class Hotbar {
         else if (LOOK.leaving) shown = Math.max(0, shown - Math.min(delta, 40) / EXIT);
         else shown = Math.min(1, shown + Math.min(delta, 40) / 130);
 
-        if (fresh) bump.stop();
-        else bump.step(delta);
-        if (different && !fresh) {
-            float change = Math.clamp(previousWidth / (float) targetWidth - 1, -0.12f, 0.12f);
-            bump.stop();
-            bump.push(Math.abs(change) < 0.07f ? -0.07f : change);
+        handled = graphics;
+        if (fresh) {
+            resized = 0;
+        } else if (different) {
+            fromWidth = shownWidth;
+            fromHeight = shownHeight;
+            resized = now;
         }
         float share = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
         float wiggle = stack.isDamageableItem() ? 1 : 0;
@@ -99,9 +103,10 @@ public final class Hotbar {
     }
 
     public static void finish(GuiGraphicsExtractor graphics) {
-        boolean skip = drawn;
-        drawn = false;
-        if (skip || shown <= 0) return;
+        // NeoForge passes through two methods per frame, so only the first one counts.
+        if (handled == graphics) return;
+        handled = graphics;
+        if (shown <= 0) return;
         var config = Config.get();
         long now = Util.getMillis();
         float delta = now - time;
@@ -117,7 +122,13 @@ public final class Hotbar {
         float gone = Mth.square(1 - shown);
         LOOK.alpha = LOOK.leaving ? 1 - gone : shown;
         if (LOOK.alpha <= 0.03f) return;
-        float scale = (LOOK.leaving ? 1 - 0.25f * gone : 1) * (1 + bump.value);
+        float scale = LOOK.leaving ? 1 - 0.25f * gone : 1;
+        float p = resized == 0 ? 1 : Mth.clamp((now - resized) / RESIZE, 0, 1);
+        float eased = 1 - (1 - p) * (1 - p);
+        shownWidth = p < 1 ? Mth.lerp(eased, fromWidth, targetWidth) : targetWidth;
+        shownHeight = p < 1 ? Mth.lerp(eased, fromHeight, targetHeight) : targetHeight;
+        // Cards of the same size still give a small nudge, so the switch is visible.
+        if (p < 1 && Math.abs(fromWidth - targetWidth) < 8 && Math.abs(fromHeight - targetHeight) < 8) scale *= 1 - 0.05f * Mth.sin(p * Mth.PI);
         float drop = !Config.get().animation ? 0 : gone * (LOOK.leaving ? 14 : 6);
         int left = (graphics.guiWidth() - targetWidth) / 2;
         int top = bottom - targetHeight;
@@ -127,7 +138,7 @@ public final class Hotbar {
         graphics.pose().translate(center, bottom + Tooltips.snap(drop));
         graphics.pose().scale(scale, scale);
         graphics.pose().translate(-center, -bottom);
-        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, now);
+        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, shownWidth, shownHeight, now);
         graphics.pose().popMatrix();
     }
 

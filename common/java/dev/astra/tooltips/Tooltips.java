@@ -271,7 +271,7 @@ public final class Tooltips {
         final ArrayDeque<Ripple> ripples = new ArrayDeque<>();
     }
 
-    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, long now) {
+    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float shownWidth, float shownHeight, long now) {
         var saved = ripples;
         int savedColor = color, savedOld = oldColor;
         float savedRecolor = recolor, savedAlpha = alpha, savedLevel = level, savedSwing = swing, savedScroll = scroll;
@@ -293,7 +293,17 @@ public final class Tooltips {
         closing = look.leaving;
 
         var card = lines.getFirst() instanceof Card v ? v : null;
-        panels(graphics, card, look.kind, look.foil, x, y, width, height, height, alpha, now);
+        float center = x + width / 2f;
+        float base = y + height;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(center - shownWidth / 2 - x, base - shownHeight - y);
+        panels(graphics, card, look.kind, look.foil, x, y, shownWidth, shownHeight, height, alpha, now);
+        graphics.pose().popMatrix();
+        float fitted = Math.min(1, Math.min(shownWidth / width, shownHeight / Math.max(1f, height)));
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(center, base);
+        graphics.pose().scale(fitted, fitted);
+        graphics.pose().translate(-center, -base);
         int line = y;
         for (var part : lines) {
             part.extractText(graphics, font, x, line);
@@ -304,6 +314,7 @@ public final class Tooltips {
             part.extractImage(font, x, line, width, height, graphics);
             line += part.getHeight(font);
         }
+        graphics.pose().popMatrix();
 
         ripples = saved;
         color = savedColor;
