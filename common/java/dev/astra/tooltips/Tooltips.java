@@ -220,6 +220,7 @@ public final class Tooltips {
         if (shown || !active) {
             var stack = pending;
             var kind = Kind.of(stack);
+            Painter.bare();
             Painter.draw(graphics, kind, stack.hasFoil(), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, 1, now);
             return;
         }
@@ -242,7 +243,7 @@ public final class Tooltips {
         headShift = Math.round(glideHead.value);
         recolor = Math.min(1, recolor + delta / 140);
 
-        boolean astra = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.VANILLA;
+        boolean astra = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.VANILLA || Config.get().theme == Theme.COZY;
         float shrink = astra ? 0.04f : 0.08f;
         float scale = 1 - shrink + shrink * (1 - (1 - alpha) * (1 - alpha));
         float currentWidth = snap(width + glideWidth.value);
@@ -318,6 +319,7 @@ public final class Tooltips {
             float box = height - (full - card.modelHeight());
             float body = height - (full - card.content());
             int lift = Config.get().theme == Theme.VANILLA ? 3 : 0;
+            Painter.bare();
             Painter.draw(graphics, kind, foil, color(), x, y - lift, card.modelWidth(), box + lift, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
             if (lift > 0) Painter.shape(0);
             Painter.draw(graphics, kind, foil, color(), x + split, y, width - split, body, 10, 10, alpha, now);
@@ -381,7 +383,7 @@ public final class Tooltips {
         boolean centered = Config.get().theme == Theme.VANILLA;
         boolean resizing = swap < 1 || shownWidth != width || shownHeight != height;
         float left = center - shownWidth / 2, top = base - shownHeight;
-        int side = Config.get().theme == Theme.ASTRA || centered ? 6 : 2;
+        int side = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.COZY || centered ? 6 : 2;
         if (resizing) Mesh.clip(graphics, (int) Math.floor(left) - side, (int) Math.floor(top) - 3, (int) Math.ceil(left + shownWidth) + side, (int) Math.ceil(base) + 3);
         if (swap < 1 && look.past != null) {
             layer(graphics, look.past, font, x, y, look.pastWidth, look.pastHeight, (centered ? center - look.pastWidth / 2f : left) - x, top - y, true);
@@ -452,8 +454,10 @@ public final class Tooltips {
         var theme = Config.get().theme;
         boolean centered = theme == Theme.VANILLA;
         var window = Minecraft.getInstance().getWindow();
-        float nextX = fit(newX, newWidth, window.getGuiScaledWidth(), centered ? 13 : theme == Theme.ASTRA ? 10 : 7);
-        float nextY = fit(newY, newHeight, window.getGuiScaledHeight(), 10);
+        boolean cozy = theme == Theme.COZY;
+        float nextX = fit(newX, newWidth, window.getGuiScaledWidth(), centered ? 13 : theme == Theme.ASTRA || cozy ? 10 : 7);
+        // The buddy sits on top of the card, so it needs some room there.
+        float nextY = fit(newY, newHeight, window.getGuiScaledHeight(), cozy && Config.get().cozyBuddy != Cozy.Buddy.NONE ? 18 : 10);
         float nextAnchor = centered ? nextX + newWidth / 2f : nextX;
         var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
         int nextHead = card == null ? 0 : card.head();

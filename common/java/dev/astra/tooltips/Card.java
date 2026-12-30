@@ -49,12 +49,14 @@ public final class Card implements ClientTooltipComponent {
         boolean hidden = config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla ? Tags.type(stack) : null;
-        title = vanilla
-                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(0xFFFFFF)).getVisualOrderText())
+        boolean cozy = config.theme == Theme.COZY;
+        int ink = cozy ? config.color(Cozy.Part.TITLE) : 0xFFFFFF;
+        title = vanilla || cozy
+                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(ink)).getVisualOrderText())
                 : lines.getFirst();
         solid = models && config.preview && !config.flat && Preview.has(stack);
         icon = !vanilla && config.icon;
-        boolean astra = config.theme == Theme.ASTRA;
+        boolean astra = config.theme == Theme.ASTRA || cozy;
         badge = config.theme == Theme.JADE ? 20 : BADGE;
         gap = astra ? 11 : 5;
         label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
@@ -97,7 +99,7 @@ public final class Card implements ClientTooltipComponent {
     static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font, boolean models) {
         var config = Config.get();
         if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
-        boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.hideRarity == Config.HideRarity.NOTHING
+        boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.theme != Theme.COZY && config.hideRarity == Config.HideRarity.NOTHING
                 && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());
         if (plain && total(lines, font) <= limit(config)) return lines;
         return List.of(new Card(stack, List.copyOf(lines), font, config, models));
@@ -202,7 +204,7 @@ public final class Card implements ClientTooltipComponent {
             graphics.pose().pushMatrix();
             graphics.pose().translate(0, -scroll);
         }
-        int room = Config.get().theme == Theme.ASTRA || vanilla ? 6 : 2;
+        int room = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.COZY || vanilla ? 6 : 2;
         Letters.bounds(x - room, x + width + room);
         int line = y;
         for (var part : body) {
@@ -306,11 +308,12 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private boolean durability() {
-        return Config.get().theme == Theme.ASTRA && icon && stack.isDamageableItem();
+        var theme = Config.get().theme;
+        return (theme == Theme.ASTRA || theme == Theme.COZY) && icon && stack.isDamageableItem();
     }
 
     private int space() {
-        return Config.get().theme == Theme.ASTRA ? 7 : 5;
+        return Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.COZY ? 7 : 5;
     }
 
     private int lift() {

@@ -46,15 +46,21 @@ public final class Painter {
 
     private static final int BANNER = 15;
     private static int head = -1;
+    private static boolean bare;
 
     static void shape(int value) {
         head = value;
     }
 
+    /** Leaves the buddy off the next panel, for panels that are not an item's main card. */
+    static void bare() {
+        bare = true;
+    }
+
     public static void draw(GuiGraphicsExtractor graphics, Kind kind, boolean foil, int color, int x, int y, float width, float height, int focusX, int focusY, float alpha, long now) {
         var config = Config.get();
-        int padX = config.theme == Theme.ASTRA || config.theme == Theme.VANILLA ? 7 : 4;
-        int padY = config.theme == Theme.ASTRA ? 6 : 4;
+        int padX = config.theme == Theme.ASTRA || config.theme == Theme.VANILLA || config.theme == Theme.COZY ? 7 : 4;
+        int padY = config.theme == Theme.ASTRA || config.theme == Theme.COZY ? 6 : 4;
         var area = new ScreenRectangle(x - padX - MARGIN, y - padY - MARGIN, (int) width + padX * 2 + 1 + MARGIN * 2, (int) height + padY * 2 + 1 + MARGIN * 2);
         var mesh = new Mesh(graphics.pose(), area, alpha);
         var painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
@@ -64,9 +70,11 @@ public final class Painter {
             case BEDROCK -> painter.bedrock();
             case JADE -> painter.jade();
             case VANILLA -> painter.vanilla();
+            case COZY -> CozyArt.panel(mesh, config, kind, foil, color, x - padX, y - padY, Math.round(width) + padX * 2, Math.round(height) + padY * 2, bare, now);
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         head = -1;
+        bare = false;
         ornaments(graphics, config, kind, color, x - 4, y - 4, x + width + 4, y + height + 4, alpha);
     }
 
@@ -78,6 +86,7 @@ public final class Painter {
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
         var theme = Config.get().theme;
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
+        else if (theme == Theme.COZY) CozyArt.slot(graphics, x, y, color, alpha);
         else if (theme != Theme.JADE && theme != Theme.VANILLA) sprite(graphics, theme, "slot", x, y, Card.BADGE, Card.BADGE, color, alpha);
     }
 
@@ -86,6 +95,10 @@ public final class Painter {
         if (theme == Theme.JADE) return;
         if (theme == Theme.ASTRA) {
             wave(graphics, x, y, width, color, alpha);
+            return;
+        }
+        if (theme == Theme.COZY) {
+            CozyArt.divider(graphics, x, y, width, alpha);
             return;
         }
         if (theme == Theme.BEDROCK) color = mix(color, 0xFFD060, 0.5f);
