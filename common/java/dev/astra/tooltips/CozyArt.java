@@ -13,7 +13,7 @@ final class CozyArt {
     private static final int[] SQUARE = {1};
     private static final int[] SLOT = {2, 1};
 
-    // K outline, B fur, L light fur, D shade, P blush, E eye
+    // K outline, B fur, L light fur, D shade, P blush and gills, E eye, W the glint in an eye
     private static final String[] CAT = {
             ".KK.........KK.",
             "KBBK.......KBBK",
@@ -54,17 +54,18 @@ final class CozyArt {
             ".KKK.......KKK.",
     };
     private static final String[] AXOLOTL = {
-            "..K.........K..",
-            ".KPK.......KPK.",
-            ".KPKKKKKKKKKPK.",
-            "KPKKBBBBBBBKKPK",
-            ".KPBBBBBBBBBPK.",
-            "KPKBEBBBBBEBKPK",
-            ".KKPPKBBBKPPKK.",
-            "..KBBBKKKBBBK..",
-            ".KKBBBBBBBBBKK.",
-            "KLLLKKKKKKKLLLK",
-            ".KKK.......KKK.",
+            ".KK...........KK.",
+            "KPPK..KKKKK..KPPK",
+            ".KPPKKBBBBBKKPPK.",
+            "..KPKBBBBBBBKPK..",
+            "KKKKBBBBBBBBBKKKK",
+            "KPPPBEWBBBEWBPPPK",
+            "KKKKBEEBBBEEBKKKK",
+            "..KPBPPKBKPPBPK..",
+            ".KPPKBBBKBBBKPPK.",
+            ".KKKKKBBBBBKKKKK.",
+            "...KLLKKKKKLLK...",
+            "....KK.....KK....",
     };
     private static final String[] BEAR = {
             ".KKK.......KKK.",
@@ -130,7 +131,7 @@ final class CozyArt {
             picture(mesh, HEART, left + 4, top - 1, outline);
             picture(mesh, HEART, left + 4, top - 2, argb(color, alpha));
         }
-        if (!bare && width >= 40) buddy(mesh, config, left + width - 22, top - 9, now);
+        if (!bare && width >= 40) buddy(mesh, config, left + width - 22, top, now);
     }
 
     static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
@@ -296,7 +297,7 @@ final class CozyArt {
         }
     }
 
-    private static void buddy(Mesh mesh, Config config, int x, int y, long now) {
+    private static void buddy(Mesh mesh, Config config, int x, int top, long now) {
         var rows = switch (config.cozyBuddy) {
             case CAT -> CAT;
             case BUNNY -> BUNNY;
@@ -307,6 +308,9 @@ final class CozyArt {
             case NONE -> null;
         };
         if (rows == null) return;
+        // The last two rows are the paws, which hang over the rim. Wider buddies stay centred on the same spot.
+        int y = top - (rows.length - 2);
+        x -= (rows[0].length() - 15) / 2;
         int fur = config.color(Cozy.Part.BUDDY);
         int outline = config.color(Cozy.Part.OUTLINE);
         // Blinks every few seconds.
@@ -315,13 +319,17 @@ final class CozyArt {
             for (int column = 0; column < rows[row].length(); column++) {
                 char pixel = rows[row].charAt(column);
                 // Tall eyes shut to their lower line, one pixel eyes turn into a soft crease.
-                if (blink && pixel == 'E') pixel = rows[row + 1].charAt(column) == 'E' ? 'B' : rows[row - 1].charAt(column) == 'E' ? 'K' : 'D';
+                if (blink && (pixel == 'E' || pixel == 'W')) {
+                    boolean above = "EW".indexOf(rows[row - 1].charAt(column)) >= 0;
+                    pixel = rows[row + 1].charAt(column) == 'E' ? 'B' : above ? 'K' : 'D';
+                }
                 int color = switch (pixel) {
                     case 'K', 'E' -> outline;
                     case 'B' -> fur;
                     case 'L' -> Painter.mix(fur, 0xFFFFFF, 0.55f);
                     case 'D' -> Painter.mix(fur, outline, 0.3f);
                     case 'P' -> config.color(Cozy.Part.BLUSH);
+                    case 'W' -> 0xFFFFFF;
                     default -> -1;
                 };
                 if (color >= 0) mesh.rect(x + column, y + row, x + column + 1, y + row + 1, argb(color, 255));

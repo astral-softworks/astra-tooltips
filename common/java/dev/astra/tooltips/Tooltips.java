@@ -457,7 +457,7 @@ public final class Tooltips {
         boolean cozy = theme == Theme.COZY;
         float nextX = fit(newX, newWidth, window.getGuiScaledWidth(), centered ? 13 : theme == Theme.ASTRA || cozy ? 10 : 7);
         // The buddy sits on top of the card, so it needs some room there.
-        float nextY = fit(newY, newHeight, window.getGuiScaledHeight(), cozy && Config.get().cozyBuddy != Cozy.Buddy.NONE ? 18 : 10);
+        float nextY = fit(newY, newHeight, window.getGuiScaledHeight(), cozy && Config.get().cozyBuddy != Cozy.Buddy.NONE ? 19 : 10);
         float nextAnchor = centered ? nextX + newWidth / 2f : nextX;
         var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
         int nextHead = card == null ? 0 : card.head();
