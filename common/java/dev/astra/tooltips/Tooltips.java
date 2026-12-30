@@ -269,7 +269,7 @@ public final class Tooltips {
         panels(graphics, card, kind, foil, x, y, currentWidth, currentHeight, height, alpha, now);
         graphics.pose().popMatrix();
         if (swap < 1 || glideWidth.value != 0 || glideHeight.value != 0) {
-            int side = morphing || swap < 1 ? 6 : 30;
+            int side = morphing || swap < 1 ? astra ? 6 : 2 : 30;
             Mesh.clip(graphics, (int) Math.floor(x + lead) - side, y - 3, (int) Math.ceil(x + lead + currentWidth) + side, (int) Math.ceil(y + currentHeight) + 3);
             clipped = true;
         }
@@ -381,7 +381,8 @@ public final class Tooltips {
         boolean centered = Config.get().theme == Theme.VANILLA;
         boolean resizing = swap < 1 || shownWidth != width || shownHeight != height;
         float left = center - shownWidth / 2, top = base - shownHeight;
-        if (resizing) Mesh.clip(graphics, (int) Math.floor(left) - 6, (int) Math.floor(top) - 3, (int) Math.ceil(left + shownWidth) + 6, (int) Math.ceil(base) + 3);
+        int side = Config.get().theme == Theme.ASTRA || centered ? 6 : 2;
+        if (resizing) Mesh.clip(graphics, (int) Math.floor(left) - side, (int) Math.floor(top) - 3, (int) Math.ceil(left + shownWidth) + side, (int) Math.ceil(base) + 3);
         if (swap < 1 && look.past != null) {
             layer(graphics, look.past, font, x, y, look.pastWidth, look.pastHeight, (centered ? center - look.pastWidth / 2f : left) - x, top - y, true);
         }
