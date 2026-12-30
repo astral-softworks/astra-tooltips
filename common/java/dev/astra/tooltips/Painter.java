@@ -20,14 +20,16 @@ public final class Painter {
     private final Config config;
     private final Kind kind;
     private final boolean foil;
-    private final int color;
-    private final float left;
+    private int color;
+    private float left;
     private float top;
-    private final float right;
-    private final float bottom;
+    private float right;
+    private float bottom;
     private final float focusX;
     private final float focusY;
     private final long now;
+    // How round the corners are, so that effects stay inside them.
+    private float round;
 
     private Painter(Mesh mesh, Config config, Kind kind, boolean foil, int color, float left, float top, float right, float bottom, float focusX, float focusY, long now) {
         this.mesh = mesh;
@@ -78,8 +80,12 @@ public final class Painter {
                 graphics.pose().translate(padX - x, padY - y);
                 mesh = new Mesh(graphics.pose(), area, alpha);
                 graphics.pose().popMatrix();
-                CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, across, down, bare, now);
-                painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
+                var cozy = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
+                cozy.round = config.cozyRound ? 4 : 1;
+                cozy.halo();
+                CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, across, down, bare, now, () -> cozy.lights(2, true));
+                cozy.sparkles();
+                painter = cozy;
             }
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
@@ -311,6 +317,7 @@ public final class Painter {
 
     private void astra() {
         float radius = Math.min(10, (bottom - top) / 2);
+        round = radius;
         OUTLINE.set(left, top, right, bottom, radius);
         shadow();
 
@@ -345,6 +352,9 @@ public final class Painter {
             lastInset = inset;
         }
 
+        // With the glow on, shimmer shows as the glow coming alive. Without it, as a band of light.
+        lights(2, !config.has(Effect.GLOW));
+
         float pixel = Tooltips.pixel();
         float line = Math.max(pixel, 0.5f);
         int border = argb(mix(color, 0xFFFFFF, 0.45f), panel(55));
@@ -359,6 +369,7 @@ public final class Painter {
             ring(i, -line, 0, border, border);
             ring(i, -line - pixel, -line, border & 0xFFFFFF, border);
         }
+        sparkles();
     }
 
     private void shadow() {
@@ -376,8 +387,8 @@ public final class Painter {
 
     private int atmosphere(float x, float y) {
         int tint = mix(0x121316, color, 0.035f);
-        if (config.glow) {
-            boolean lively = foil && config.shimmer;
+        if (config.has(Effect.GLOW)) {
+            boolean lively = foil && config.has(Effect.SHIMMER);
             float u = (x - left) / (right - left);
             float reach = Math.min(bottom - top, 110) * 0.75f;
             float rise = Mth.clamp(1 - (bottom - y) / reach, 0, 1);
@@ -447,7 +458,7 @@ public final class Painter {
 
     private void dungeons() {
         OUTLINE.set(left - 1, top - 1, right + 1, bottom + 1, 1);
-        if (config.glow && kind != Kind.COMMON) glow(0.7f, 7);
+        if (config.has(Effect.GLOW) && kind != Kind.COMMON) glow(0.7f, 7);
 
         int frame = argb(0x050405, panel(255));
         mesh.rect(left, top - 1, right, top + 1, frame);
@@ -476,16 +487,16 @@ public final class Painter {
     private void bedrock() {
         boolean plain = kind == Kind.COMMON;
         OUTLINE.set(left, top, right, bottom, 1);
-        if (config.glow && !plain) glow(0.9f, 10);
+        if (config.has(Effect.GLOW) && !plain) glow(0.9f, 10);
 
         int back = argb(mix(0x100110, color, 0.06f), panel(244));
         mesh.rect(left + 1, top, right - 1, top + 1, back);
         mesh.rect(left + 1, bottom - 1, right - 1, bottom, back);
         mesh.rect(left, top + 1, right, bottom - 1, back);
 
-        if (config.glow) aura(plain ? 0.5f : 1);
+        if (config.has(Effect.GLOW)) aura(plain ? 0.5f : 1);
         int trim = trim(kind, color);
-        if (config.rays && !plain) {
+        if (config.has(Effect.RAYS) && !plain) {
             ribbon(trim, 0, 6200);
             ribbon(mix(color, 0xFFFFFF, 0.2f), 1, 7900);
         }
@@ -498,7 +509,7 @@ public final class Painter {
         } else {
             gild(argb(trim, panel(255)), argb(color, panel(255)));
         }
-        if (config.sparkles && !plain) {
+        if (config.has(Effect.SPARKLES) && !plain) {
             glints(trim);
             twinkles();
         }
@@ -645,13 +656,21 @@ public final class Painter {
     }
 
     private void jade() {
+        // Jade's own color is a dark grey that effects would vanish into.
+        int edge = color;
+        // While it is that grey, they borrow Astra's color for the rarity, which also tells the rarities apart.
+        color = edge == Theme.JADE.color(kind) ? Theme.ASTRA.color(kind) : edge;
+        round = 1;
+        halo();
         int back = argb(0x131313, panel(255));
         mesh.rect(left + 1, top, right - 1, top + 1, back);
         mesh.rect(left + 1, bottom - 1, right - 1, bottom, back);
         mesh.rect(left, top + 1, left + 1, bottom - 1, back);
         mesh.rect(right - 1, top + 1, right, bottom - 1, back);
         mesh.rect(left + 2, top + 2, right - 2, bottom - 2, back);
-        frame(argb(color, panel(255)), argb(mix(0, color, 0.643f), panel(255)));
+        lights(1, true);
+        frame(argb(edge, panel(255)), argb(mix(0, edge, 0.643f), panel(255)));
+        sparkles();
     }
 
     // Corner of the Enhanced Vanilla frame, a small square knot the lines run into. Mirrored for the other three.
@@ -680,6 +699,8 @@ public final class Painter {
         int tier = kind.ordinal();
         float origin = top + 4;
         if (head >= 0) top = head > 0 ? origin + head - 4 : origin - 6;
+        round = 1;
+        halo();
 
         int dark = mix(0x1B1C24, color, tier == 0 ? 0.03f : 0.09f);
         int upper = argb(dark, panel(240));
@@ -690,6 +711,7 @@ public final class Painter {
         mesh.rect(left - 1, top, left, bottom, rim);
         mesh.rect(right, top, right + 1, bottom, rim);
         mesh.vertical(left, top, right, bottom, upper, lower);
+        lights(1, true);
 
         int line = argb(mix(color, 0xFFFFFF, 0.12f), panel(255));
         int shade = argb(mix(color, 0x000000, 0.22f), panel(255));
@@ -707,6 +729,7 @@ public final class Painter {
             }
         }
 
+        sparkles();
         float center = (left + right) / 2;
         if (head > 0) medallion(center, (int) origin, edge(dark));
         if (bare || right - left < 40) return;
@@ -756,6 +779,28 @@ public final class Painter {
         mesh.vertical(right - 2, top + 2, right - 1, bottom - 2, upper, lower);
     }
 
+    /** The outer glow of the themes that were drawn without one. Plain items stay plain. */
+    private void halo() {
+        if (!config.has(Effect.GLOW) || kind == Kind.COMMON) return;
+        OUTLINE.set(left, top, right, bottom, round);
+        glow(0.85f, 7);
+    }
+
+    /** Rays and shimmer, kept inside a frame of the given thickness. */
+    private void lights(float frame, boolean band) {
+        float fromLeft = left, fromTop = top, fromRight = right, fromBottom = bottom;
+        left += frame;
+        top += frame;
+        right -= frame;
+        bottom -= frame;
+        rays(focusX, focusY);
+        if (band) shimmer();
+        left = fromLeft;
+        top = fromTop;
+        right = fromRight;
+        bottom = fromBottom;
+    }
+
     private void glow(float strength, float reach) {
         float pulse = 0.8f + 0.2f * Mth.sin(now % 60000 / 480f);
         if (kind == Kind.CURSED && noise(now / 90, 1) < 0.18f) pulse = 0.35f;
@@ -775,7 +820,7 @@ public final class Painter {
     }
 
     private void rays(float x, float y) {
-        if (!config.rays || kind.rays == 0) return;
+        if (!config.has(Effect.RAYS) || kind.rays == 0) return;
         for (int i = 0; i < kind.rays; i++) {
             float direction = (i & 1) == 0 ? 1 : -0.6f;
             float angle = now % 1000000 / 3200f * direction + i * Mth.TWO_PI / kind.rays;
@@ -799,13 +844,14 @@ public final class Painter {
     }
 
     private void shimmer() {
-        if (!config.shimmer || !foil) return;
+        if (!config.has(Effect.SHIMMER) || !foil) return;
         int tint = mix(color, 0xFFFFFF, 0.55f);
         int light = argb(tint, (int) Math.min(60 * config.amount, 255));
         int none = argb(tint, 0);
         float height = bottom - top - 2;
         float sweep = left - 30 + now % 3600 / 1700f * (right - left + height * 0.5f + 60);
-        int rows = Math.max(1, (int) height / 2);
+        // Thinner slices where a round corner would otherwise cut the light into steps.
+        int rows = Math.max(1, (int) height / (round > 1 ? 1 : 2));
         float step = height / rows;
         for (int i = 0; i < rows; i++) {
             float x = sweep - i * step * 0.5f;
@@ -816,8 +862,12 @@ public final class Painter {
     }
 
     private void band(float x0, float x1, float y0, float y1, int from, int to) {
-        float a = Mth.clamp(x0, left + 1, right - 1);
-        float b = Mth.clamp(x1, left + 1, right - 1);
+        // Near a rounded corner the row is shorter than the card.
+        float middle = (y0 + y1) / 2;
+        float near = Math.max(0, round - Math.min(middle - top, bottom - middle));
+        float in = 1 + round - Mth.sqrt(Math.max(0, round * round - near * near));
+        float a = Mth.clamp(x0, left + in, right - in);
+        float b = Mth.clamp(x1, left + in, right - in);
         if (b <= a) return;
         int start = blend(from, to, (a - x0) / (x1 - x0));
         int end = blend(from, to, (b - x0) / (x1 - x0));
@@ -825,7 +875,7 @@ public final class Painter {
     }
 
     private void sparkles() {
-        if (!config.sparkles) return;
+        if (!config.has(Effect.SPARKLES)) return;
         int count = (int) ((foil ? Math.max(kind.sparkles, 8) : kind.sparkles) * config.amount);
         float width = right - left;
         float height = bottom - top;
@@ -846,6 +896,10 @@ public final class Painter {
                 x = left;
                 y = top + along - width * 2;
             }
+
+            // Rounded corners have nothing to sit on at their very tip.
+            if (y == top || y == bottom) x = Mth.clamp(x, left + round, right - round);
+            else y = Mth.clamp(y, top + round, bottom - round);
 
             float fade = Mth.sin(phase * Mth.PI);
             int tint = argb(color, (int) (255 * fade));

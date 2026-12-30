@@ -101,7 +101,7 @@ final class CozyArt {
 
     private CozyArt() {}
 
-    static void panel(Mesh mesh, Config config, Kind kind, int color, int left, int top, int width, int height, boolean bare, long now) {
+    static void panel(Mesh mesh, Config config, Kind kind, int color, int left, int top, int width, int height, boolean bare, long now, Runnable lights) {
         int alpha = Mth.clamp((int) (255 * config.opacity), 0, 255);
         int border = config.color(Cozy.Part.BORDER);
         int light = argb(Painter.mix(border, 0xFFFFFF, 0.3f), alpha);
@@ -119,6 +119,7 @@ final class CozyArt {
         rim.edge(mesh, light, argb(border, alpha), shade);
         bevel.edge(mesh, argb(border, alpha));
         back.fill(mesh, argb(config.color(Cozy.Part.BACKGROUND), alpha));
+        lights.run();
 
         floaties(mesh, config, left, top, width, height, now);
         if (config.cozyShine) back.shine(mesh, argb(0xFFFFFF, (int) (28 * config.opacity)), config.animation ? now : 1100);

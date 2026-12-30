@@ -52,6 +52,8 @@ public final class Config {
     public boolean cozyHeart = false;
     public Map<String, String> cozyColors = Cozy.Palette.COCOA.colors();
     public Map<String, String> colors = new LinkedHashMap<>();
+    // Switches flipped by hand, keyed by theme and effect.
+    public Map<String, Boolean> effects = new LinkedHashMap<>();
 
     public enum HideRarity {
         NOTHING("Nothing"),
@@ -91,6 +93,27 @@ public final class Config {
         return theme.name().toLowerCase(Locale.ROOT) + "." + kind.id();
     }
 
+    public boolean has(Effect effect) {
+        var chosen = effects.get(key(effect));
+        if (chosen != null) return chosen;
+        // The single switches from before each theme had its own still turn things off.
+        boolean before = switch (effect) {
+            case GLOW -> glow;
+            case SPARKLES -> sparkles;
+            case RAYS -> rays;
+            case SHIMMER -> shimmer;
+        };
+        return before && effect.builtInto(theme);
+    }
+
+    public void set(Effect effect, boolean on) {
+        effects.put(key(effect), on);
+    }
+
+    private String key(Effect effect) {
+        return theme.name().toLowerCase(Locale.ROOT) + "." + effect.id();
+    }
+
     public void save() {
         try {
             Files.createDirectories(path().getParent());
@@ -118,6 +141,7 @@ public final class Config {
     private Config repaired() {
         if (theme == null) theme = Theme.ASTRA;
         if (colors == null) colors = new LinkedHashMap<>();
+        if (effects == null) effects = new LinkedHashMap<>();
         opacity = Math.clamp(opacity, 0.2f, 1f);
         amount = Math.clamp(amount, 0f, 2f);
         maxHeight = Math.clamp(maxHeight, 0.3f, 1f);

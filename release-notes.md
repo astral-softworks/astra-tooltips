@@ -3,6 +3,7 @@
 - Dungeons, Bedrock, Jade and Enhanced Vanilla now show a durability bar on tools and armor
 - Plain items that only glint, like end crystals, no longer get enchanted effects
 - Enhanced Vanilla has a new framed look: ornaments for each rarity, the rarity tag beside the name, a type tag and coloured enchantment levels (the item above the card can be turned back on)
+- Glow, sparkles, light rays and shimmer can be switched on in every theme, and each theme remembers its own choice
 - Small icons in front of item stats, with a switch to turn them off
 - Redesigned Astra theme, with a durability line that can be wavy or straight
 - New preview settings: 3D, 3D in its own box, 2D or off, plus a preview pop toggle
