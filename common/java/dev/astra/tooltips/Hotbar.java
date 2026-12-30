@@ -10,14 +10,11 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public final class Hotbar {
 
-    private static final int ENCHANTMENTS = 3;
     private static final float EXIT = 200;
     private static final float RESIZE = 220;
     private static final Tooltips.Look LOOK = new Tooltips.Look();
@@ -54,7 +51,7 @@ public final class Hotbar {
         bottom = y + 3;
         var before = lines;
         int beforeWidth = targetWidth, beforeHeight = targetHeight;
-        lines = Card.wrap(stack, lines(stack, name), font, false);
+        lines = Card.wrap(stack, List.of(ClientTooltipComponent.create(name.getVisualOrderText())), font, false);
         targetWidth = 0;
         targetHeight = lines.size() == 1 ? -2 : 0;
         for (var line : lines) {
@@ -153,19 +150,5 @@ public final class Hotbar {
         graphics.pose().translate(-center, -bottom);
         Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, shownWidth, shownHeight, now);
         graphics.pose().popMatrix();
-    }
-
-    private static List<ClientTooltipComponent> lines(ItemStack stack, Component name) {
-        var lines = new ArrayList<ClientTooltipComponent>();
-        lines.add(ClientTooltipComponent.create(name.getVisualOrderText()));
-        var enchantments = EnchantText.ranked(stack);
-        int count = 0;
-        for (var entry : enchantments) {
-            if (count++ == ENCHANTMENTS) break;
-            lines.add(ClientTooltipComponent.create(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getVisualOrderText()));
-        }
-        int more = enchantments.size() - ENCHANTMENTS;
-        if (more > 0) lines.add(ClientTooltipComponent.create(Component.literal("+" + more + " more").getVisualOrderText()));
-        return lines;
     }
 }

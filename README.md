@@ -5,7 +5,7 @@ Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
 - Themes: Astra (default), Dungeons, Bedrock, Jade, Enhanced Vanilla (rarity banner with the item or 3D model on top, coloured enchantment levels, rarity and type tags; hold Shift for stats)
 - The Cozy theme is a warm pixel card with a little cat, bunny, capybara, axolotl, bear or frog on top, and optional effects: stitches, floating hearts, stars or leaves, a shine sweep, a rarity ring, a shadow and a corner heart. Pick a palette or change every color of the card in the settings (F8, then Customize cozy) or under `cozyColors` in the config file
 - The Astra theme is a calm dark panel with a slow color glow, a wavy (or straight) line that shows the durability, and a soft ripple when you hover a new item
-- Effects by rarity in the other themes: glow, sparkles, light rays, shimmer on enchanted items, drips on cursed items
+- Effects by rarity, each switchable in every theme: glow, sparkles, light rays, shimmer on enchanted items, drips on cursed items
 - Enchantment names act out what they do, letter by letter in real pixels: Fire Aspect burns, Sharpness gets sliced, Protection shrugs off a hit. All 43 vanilla enchantments have their own animation, and enchantments from other mods get a color of their own
 - Item icon, rarity line and a 3D preview for armor, elytra and animal gear
 - Tooltips glide and resize between items and fade out when you stop hovering

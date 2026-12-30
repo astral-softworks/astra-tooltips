@@ -39,6 +39,7 @@ public final class Card implements ClientTooltipComponent {
     private final boolean solid;
     private final boolean vanilla;
     private final int head;
+    private final int heading;
     private final int content;
     private final int height;
     private final int window;
@@ -51,9 +52,11 @@ public final class Card implements ClientTooltipComponent {
         var rest = lines.subList(start, lines.size());
         var named = Tags.enchantments(stack, rest, config.enchantEffects, vanilla);
         body = config.statIcons ? Stats.icons(named) : named;
-        boolean hidden = config.hideRarity.hides(stack.getItem() instanceof BlockItem);
+        // The hotbar card, the one without models, keeps to the item, its name and its durability.
+        boolean brief = !models;
+        boolean hidden = brief || config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
-        type = vanilla ? Tags.type(stack) : null;
+        type = vanilla && !brief ? Tags.type(stack) : null;
         boolean cozy = config.theme == Theme.COZY;
         int ink = cozy ? config.color(Cozy.Part.TITLE) : 0xFFFFFF;
         if (vanilla && Kind.of(stack) != Kind.COMMON) ink = Painter.mix(config.color(Kind.of(stack)), 0xFFFFFF, 0.2f);
@@ -78,9 +81,10 @@ public final class Card implements ClientTooltipComponent {
         else if (bar && config.theme == Theme.BEDROCK) content += 1;
         // Tooltips keep to the frame alone unless the item is asked for. The hotbar card always shows it.
         head = !vanilla || !config.preview || models && !config.vanillaItem || solid && config.separate ? 0 : solid ? 40 : 22;
+        heading = type != null ? HEADING : durability() ? 14 : 9;
         if (vanilla) {
             // The card ends right under the last thing on it: the type tag, the bar or the text.
-            content = head + drop(head) + HEADING + (durability() ? BAR : 0);
+            content = head + drop(head) + heading + (durability() ? BAR : 0);
             if (body.isEmpty()) content += durability() ? 0 : 1;
             else content += 2;
             for (var line : body) content += line.getHeight(font);
@@ -185,7 +189,7 @@ public final class Card implements ClientTooltipComponent {
         }
         if (vanilla) width = Math.max(width + badge(font), Math.max(head + 4, 72));
         for (var line : body) width = Math.max(width, line.getWidth(font));
-        if (vanilla) width = Math.max(width, Tags.width(font, type, Tags.typeIcon(type)));
+        if (type != null) width = Math.max(width, Tags.width(font, type, Tags.typeIcon(type)));
         if (Config.get().theme != Theme.DUNGEONS && Config.get().theme != Theme.BEDROCK) return width + side;
         return split > 0 ? (width | 1) + side : width + side | 1;
     }
@@ -272,9 +276,9 @@ public final class Card implements ClientTooltipComponent {
         int left = x + (width - badge(font) - title.getWidth(font)) / 2;
         if (rarity != null) Tags.draw(graphics, font, rarity, left, y, kind(Tooltips.color()), Tags.rarityIcon(Kind.of(stack)));
         title.extractText(graphics, font, left + badge(font), y);
-        Painter.divider(graphics, x - 3, y + 11, width + 6, Tooltips.color(), Tooltips.alpha());
-        Tags.draw(graphics, font, type, x, y + 14, Tags.typeColor(type), Tags.typeIcon(type));
-        y += HEADING;
+        if (heading > 9) Painter.divider(graphics, x - 3, y + 11, width + 6, Tooltips.color(), Tooltips.alpha());
+        if (type != null) Tags.draw(graphics, font, type, x, y + 14, Tags.typeColor(type), Tags.typeIcon(type));
+        y += heading;
         if (durability()) {
             Painter.durability(graphics, x, y, width, Kind.of(stack), Tooltips.color(), Tooltips.alpha());
             y += BAR;
@@ -303,7 +307,7 @@ public final class Card implements ClientTooltipComponent {
             if (solid) Preview.draw(graphics, x + (width - shown) / 2, y, shown, shown, previewPop(), Util.getMillis());
             else item(graphics, x + width / 2f, y + shown / 2f, itemPop());
         }
-        y += shown + drop(shown) + HEADING + (durability() ? BAR : 0) + 1;
+        y += shown + drop(shown) + heading + (durability() ? BAR : 0) + 1;
         images(graphics, font, x, y, width, height, false);
     }
 
