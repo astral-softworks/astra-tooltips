@@ -966,10 +966,23 @@ public final class Painter {
     /** Light in the card's color that lies along the inside of its frame, deeper in some places than in others. */
     private void rim() {
         boolean plain = kind == Kind.COMMON;
-        // Astra glows from within its panel already.
-        if (!config.has(Effect.GLOW) || config.theme == Theme.ASTRA || plain && config.theme != Theme.BEDROCK) return;
+        if (!config.has(Effect.GLOW) || plain && config.theme != Theme.BEDROCK) return;
         float strength = (plain ? 85 : 175) * Math.min(config.amount, 1.4f);
         float depth = Math.min(13, Math.min(right - left, bottom - top) * 0.2f);
+        if (round >= 8) {
+            // Rounded corners bend the light with them, and leave it only as much room as they are round.
+            depth = Math.min(depth, round);
+            OUTLINE.set(left, top, right, bottom, round);
+            for (int i = 0; i < Outline.COUNT; i++) {
+                float a = i / (float) Outline.COUNT, b = (i + 1) / (float) Outline.COUNT;
+                for (int band = 0; band < RIM.length - 1; band++) {
+                    float from = -depth * band / (RIM.length - 1), to = -depth * (band + 1) / (RIM.length - 1);
+                    mesh.quad(OUTLINE.x(i, from), OUTLINE.y(i, from), rim(a, band, strength), OUTLINE.x(i, to), OUTLINE.y(i, to), rim(a, band + 1, strength),
+                            OUTLINE.x(i + 1, to), OUTLINE.y(i + 1, to), rim(b, band + 1, strength), OUTLINE.x(i + 1, from), OUTLINE.y(i + 1, from), rim(b, band, strength));
+                }
+            }
+            return;
+        }
         for (int side = 0; side < 4; side++) {
             int steps = Math.max(4, (int) ((side % 2 == 0 ? right - left : bottom - top) / 7));
             for (int i = 0; i < steps; i++) {
@@ -1027,10 +1040,8 @@ public final class Painter {
         float height = bottom - top;
         float tall = Math.min(height, 130);
         float depth = Math.min(height * 0.55f, 46);
-        // Astra's own glow is quiet, so its waves are faint and keep to the card's color.
-        boolean quiet = config.theme == Theme.ASTRA;
-        float strength = Math.min(config.amount, 1.6f) * (quiet ? 0.4f : 1);
-        int own = rich(), other = quiet ? own : accent();
+        float strength = Math.min(config.amount, 1.6f);
+        int own = rich(), other = accent();
         int columns = Math.max(8, (int) (width / 3));
         float[] last = null;
         for (int i = 0; i <= columns; i++) {

@@ -65,9 +65,7 @@ public final class SettingsScreen extends TabbedScreen {
         page.add(enabled(onOff("Animation", config.animation, "Fading, sliding and moving letters; the effects below keep moving without it.", v -> config.animation = v)));
         page.add(when(onOff("Pop", config.popup, "The item flips and bounces into place when its card appears. Needs Animation.", v -> config.popup = v),
                 () -> config.enabled && config.animation));
-        page.add(effect("Glow", Effect.GLOW, config.theme == Theme.ASTRA
-                ? "Colored light that rises from the bottom of the card."
-                : "Colored light along the inside of the card's frame."));
+        page.add(effect("Glow", Effect.GLOW, "Colored light along the inside of the card's frame."));
         page.add(effect("Waves", Effect.WAVES, "Slow veils of light that drift over items above common."));
         page.add(effect("Sparkles", Effect.SPARKLES, "Thin streaks and small stars on items above common, more the rarer they are."));
         page.add(effect("Light rays", Effect.RAYS, "Soft beams behind rare, epic and enchanted items, with a flash as the card opens."));
