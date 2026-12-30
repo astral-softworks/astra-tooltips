@@ -271,7 +271,7 @@ public final class Tooltips {
         final ArrayDeque<Ripple> ripples = new ArrayDeque<>();
     }
 
-    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float shownWidth, float shownHeight, long now) {
+    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float shownWidth, float shownHeight, float enter, long now) {
         var saved = ripples;
         int savedColor = color, savedOld = oldColor;
         float savedRecolor = recolor, savedAlpha = alpha, savedLevel = level, savedSwing = swing, savedScroll = scroll;
@@ -304,6 +304,9 @@ public final class Tooltips {
         graphics.pose().translate(center, base);
         graphics.pose().scale(fitted, fitted);
         graphics.pose().translate(-center, -base);
+        float eased = 1 - (1 - enter) * (1 - enter);
+        graphics.pose().translate(0, (1 - eased) * 7);
+        alpha = look.alpha * (0.35f + 0.65f * eased);
         int line = y;
         for (var part : lines) {
             part.extractText(graphics, font, x, line);

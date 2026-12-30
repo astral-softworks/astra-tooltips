@@ -20,7 +20,8 @@ public final class Hotbar {
 
     private static final int ENCHANTMENTS = 3;
     private static final float EXIT = 200;
-    private static final float RESIZE = 170;
+    private static final float RESIZE = 220;
+    private static final float ENTER = 260;
     private static final Tooltips.Look LOOK = new Tooltips.Look();
 
     private static ItemStack last = ItemStack.EMPTY;
@@ -78,7 +79,7 @@ public final class Hotbar {
         LOOK.kind = kind;
         LOOK.foil = stack.hasFoil();
         LOOK.color = config.color(kind);
-        LOOK.recolor = Math.min(1, LOOK.recolor + delta / 70);
+        LOOK.recolor = Math.min(1, LOOK.recolor + delta / 180);
 
         LOOK.leaving = ARGB.alpha(color) < 255;
         if (!config.animation) shown = LOOK.leaving ? 0 : 1;
@@ -127,8 +128,8 @@ public final class Hotbar {
         float eased = 1 - (1 - p) * (1 - p);
         shownWidth = p < 1 ? Mth.lerp(eased, fromWidth, targetWidth) : targetWidth;
         shownHeight = p < 1 ? Mth.lerp(eased, fromHeight, targetHeight) : targetHeight;
-        // Cards of the same size still give a small nudge, so the switch is visible.
-        if (p < 1 && Math.abs(fromWidth - targetWidth) < 8 && Math.abs(fromHeight - targetHeight) < 8) scale *= 1 - 0.05f * Mth.sin(p * Mth.PI);
+        // A short squeeze and release marks every switch, also between cards of the same size.
+        if (p < 1) scale *= 1 - 0.06f * Mth.sin(p * Mth.PI);
         float drop = !Config.get().animation ? 0 : gone * (LOOK.leaving ? 14 : 6);
         int left = (graphics.guiWidth() - targetWidth) / 2;
         int top = bottom - targetHeight;
@@ -138,7 +139,7 @@ public final class Hotbar {
         graphics.pose().translate(center, bottom + Tooltips.snap(drop));
         graphics.pose().scale(scale, scale);
         graphics.pose().translate(-center, -bottom);
-        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, shownWidth, shownHeight, now);
+        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, shownWidth, shownHeight, resized == 0 ? 1 : Mth.clamp((now - resized) / ENTER, 0, 1), now);
         graphics.pose().popMatrix();
     }
 
