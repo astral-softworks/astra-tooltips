@@ -48,8 +48,8 @@ public final class Hotbar {
         if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>) return;
 
         long now = Util.getMillis();
-        float delta = Math.min(now - time, 1000);
-        boolean gap = delta > 300 || shown <= 0;
+        float delta = now - time;
+        boolean gap = shown <= 0;
         boolean fresh = gap || !config.animation;
         time = now;
         Hotbar.font = font;
@@ -112,7 +112,7 @@ public final class Hotbar {
         long now = Util.getMillis();
         float delta = now - time;
         time = now;
-        boolean gone = !config.enabled || !config.hotbar || !config.animation || delta > 300
+        boolean gone = !config.enabled || !config.hotbar || !config.animation || delta > 2000
                 || Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>;
         shown = gone ? 0 : Math.max(0, shown - Math.min(delta, 40) / EXIT);
         LOOK.leaving = true;

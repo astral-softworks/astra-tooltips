@@ -184,7 +184,7 @@ public final class Tooltips {
         float delta = now - time;
         time = now;
         if (closing) {
-            alpha = Math.max(0, alpha - delta / FADE_OUT);
+            alpha = Math.max(0, alpha - Math.min(delta, 40) / FADE_OUT);
         } else {
             open(newX, newY, newWidth, newHeight, delta);
         }
@@ -338,7 +338,7 @@ public final class Tooltips {
         shown = true;
         content = queued;
         var current = Minecraft.getInstance().screen;
-        if (screen != current || delta > 300) alpha = 0;
+        if (screen != current) alpha = 0;
         screen = current;
 
         var stack = hovered();
