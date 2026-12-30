@@ -147,7 +147,8 @@ public final class Painter {
         int outline = argb(0x0A0610, 255);
         float level = Tooltips.level();
         int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
-        int end = x + 3 + Math.round((width - 6) * level);
+        // From tip to tip of the longest row, so that a new item fills the bar right into its point.
+        int end = x + 2 + Math.round((width - 4) * level);
         // How far in from the tips each row of the inside starts.
         int[] in = {3, 2, 3};
         for (int row = 0; row < 3; row++) {
