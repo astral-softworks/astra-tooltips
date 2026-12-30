@@ -1,23 +1,15 @@
-- New Cozy theme: a warm pixel card with a buddy (cat, bunny, capybara, axolotl, bear or frog) on top, four palettes, and every card color changeable in game or in the config file
-- Smoother switching between items: card frames no longer wobble, and old and new names no longer overlap
-- Dungeons, Bedrock, Jade and Enhanced Vanilla now show a durability bar on tools and armor
-- Plain items that only glint, like end crystals, no longer get enchanted effects
-- Enhanced Vanilla has a new framed look: ornaments for each rarity, rarity and type tags centered under the name and coloured enchantment levels (turn on Preview to show the item above the card)
-- New effects: light along the inside of the frame, slow waves of color, soft beams and stars around the item, thin streaks and a band of light on enchanted items. Each can be switched on in every theme, and each theme remembers its own choice
-- Items flip as they pop in
-- Small icons in front of item stats, with a switch to turn them off
-- Redesigned settings: tabs for Look, Effects, Colors and General, a live sample card that shows every change, and a short explanation on each option
-- Bundles match the theme: their slots, selection and fullness bar are drawn in its style
-- Dungeons is livelier: flickering torchlight, rising embers, a pulsing gem and light that runs along the frame of rare items
-- Jade starts at 70% opacity, and each theme remembers its own opacity
-- Tidier spacing on every theme's cards
-- Redesigned Astra theme, with a durability line that can be wavy or straight
-- New preview settings: 3D, 3D in its own box or off, plus a pop toggle. Enhanced Vanilla can show the item above the card in 3D or 2D
-- A Custom tooltips switch to go back to the default Minecraft tooltips
-- Long tooltips now scroll inside a box, also when hovering an item in chat, with a Max height slider
-- A themed card above the hotbar for the item you switch to, with its icon, name and durability (hold Shift for the rarity and enchantments, and it stays 3 more seconds after you let go)
-- A Rarity label setting to hide it on items, blocks or both
-- 3D preview for the end crystal
-- Better ripple and light effects on big tooltips
-- Smoother gliding between items, and Pop animation now turns off the item icon pop too
-- Enchantment names act out what they do, letter by letter in real pixels: Fire Aspect burns, Sharpness gets sliced, Protection shrugs off a hit. All 43 vanilla enchantments have their own animation, and enchantments from other mods get a color of their own, with an Enchantment effects switch to turn them off
+0.3
+
+- new Cozy theme! pick a buddy to sit on your tooltip (cat, bunny, capybara, axolotl, bear or frog) and change every color
+- redid the Astra and Enhanced Vanilla themes
+- Dungeons has more going on now, with embers and torchlight
+- all 43 vanilla enchantments have their own animation, like Fire Aspect burning
+- new glow, wave, light ray and sparkle effects, you can turn each one on or off per theme
+- a card above your hotbar when you switch items, hold shift to see more
+- durability bars on tools and armor
+- bundles match your theme now
+- long tooltips scroll
+- new settings menu with a live preview
+- switching between items is a lot smoother
+- end crystals don't act like they're enchanted anymore
+- fixed a bunch of spacing
