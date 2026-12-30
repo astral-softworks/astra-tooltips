@@ -107,12 +107,12 @@ final class CozyArt {
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
-    /** A sewn line, or a durability bar on items that have taken damage. */
+    /** A sewn line, or a durability bar on items that wear out. */
     static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, float alpha) {
         var config = Config.get();
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 2, width, 5), alpha);
         float level = Tooltips.level();
-        if (Tooltips.swing() > 0.5f && level < 0.995f) {
+        if (Tooltips.swing() > 0.5f) {
             var frame = Shape.of(x, y - 2, width, 5, SQUARE);
             frame.edge(mesh, argb(config.color(Cozy.Part.OUTLINE), 255));
             mesh.rect(x + 1, y - 1, x + width - 1, y + 2, argb(Painter.mix(config.color(Cozy.Part.BACKGROUND), 0x000000, 0.35f), 255));

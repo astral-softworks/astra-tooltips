@@ -309,7 +309,7 @@ public final class Card implements ClientTooltipComponent {
 
     private boolean durability() {
         var theme = Config.get().theme;
-        return icon && (theme == Theme.ASTRA && stack.isDamageableItem() || theme == Theme.COZY && stack.isDamaged());
+        return (theme == Theme.ASTRA || theme == Theme.COZY) && icon && stack.isDamageableItem();
     }
 
     private int space() {
