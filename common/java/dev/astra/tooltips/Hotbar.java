@@ -18,6 +18,8 @@ import java.util.List;
 public final class Hotbar {
 
     private static final int ENCHANTMENTS = 6;
+    // How long a press of Shift keeps the card up.
+    private static final long LINGER = 3000;
     private static final float EXIT = 200;
     private static final float RESIZE = 220;
     private static final Tooltips.Look LOOK = new Tooltips.Look();
@@ -38,6 +40,8 @@ public final class Hotbar {
     private static int bottom;
     private static Component name;
     private static boolean expanded;
+    private static long until;
+    private static boolean shift;
 
     public static void draw(GuiGraphicsExtractor graphics, Font font, ItemStack stack, Component name, int x, int y, int textWidth, int color) {
         var config = Config.get();
@@ -57,10 +61,14 @@ public final class Hotbar {
         bottom = y + 3;
         var before = lines;
         int beforeWidth = targetWidth, beforeHeight = targetHeight;
-        boolean more = asked(), toggled = more != expanded;
+        boolean different = gap || !stack.is(last.getItem()) || !stack.getHoverName().equals(last.getHoverName());
+        boolean pressed = pressed();
+        // Every new card starts out brief. Once it is on its way out, Shift no longer reaches it.
+        if (different) until = 0;
+        else if (pressed && !LOOK.leaving) until = now + LINGER;
+        boolean more = until != 0, toggled = more != expanded;
         layout(stack, more);
 
-        boolean different = gap || !stack.is(last.getItem()) || !stack.getHoverName().equals(last.getHoverName());
         var kind = Kind.of(stack);
         if (different) {
             LOOK.oldColor = fresh ? config.color(kind) : Painter.mix(LOOK.oldColor, LOOK.color, LOOK.recolor);
@@ -93,7 +101,7 @@ public final class Hotbar {
 
         if (!different) LOOK.swap = Math.min(1, LOOK.swap + Math.min(delta, 100) / Tooltips.SWAP);
 
-        LOOK.leaving = !more && ARGB.alpha(color) < 255;
+        LOOK.leaving = now >= until && ARGB.alpha(color) < 255;
         if (!config.animation) shown = LOOK.leaving ? 0 : 1;
         else if (LOOK.leaving) shown = Math.max(0, shown - Math.min(delta, 40) / EXIT);
         else shown = Math.min(1, shown + Math.min(delta, 40) / 130);
@@ -126,24 +134,31 @@ public final class Hotbar {
         time = now;
         var minecraft = Minecraft.getInstance();
         boolean gone = !config.enabled || !config.hotbar || delta > 2000 || minecraft.screen instanceof AbstractContainerScreen<?>;
-        // Holding Shift keeps the card up for as long as its item stays in hand.
         var held = minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
-        boolean more = asked(), kept = more && !gone && held.is(last.getItem()) && held.getHoverName().equals(last.getHoverName());
-        if (more != expanded) {
-            layout(last, more);
-            fromWidth = shownWidth;
-            fromHeight = shownHeight;
-            resized = config.animation ? now : 0;
+        boolean same = !gone && held.is(last.getItem()) && held.getHoverName().equals(last.getHoverName());
+        if (pressed() && same && !LOOK.leaving) {
+            until = now + LINGER;
+            if (!expanded) {
+                layout(last, true);
+                fromWidth = shownWidth;
+                fromHeight = shownHeight;
+                resized = config.animation ? now : 0;
+            }
         }
+        boolean kept = same && now < until;
         if (kept) shown = config.animation ? Math.min(1, shown + Math.min(delta, 40) / 130) : 1;
         else shown = gone || !config.animation ? 0 : Math.max(0, shown - Math.min(delta, 40) / EXIT);
         LOOK.leaving = !kept;
         if (shown > 0) render(graphics, now);
     }
 
-    private static boolean asked() {
+    /** A fresh press of Shift. One that was already held doesn't count. */
+    private static boolean pressed() {
         var minecraft = Minecraft.getInstance();
-        return minecraft.screen == null && minecraft.hasShiftDown();
+        boolean down = minecraft.screen == null && minecraft.hasShiftDown();
+        boolean pressed = down && !shift;
+        shift = down;
+        return pressed;
     }
 
     /** Brief is the item and its name. Asked for more, it adds the rarity, the type and the enchantments. */
