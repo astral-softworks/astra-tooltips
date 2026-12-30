@@ -86,7 +86,7 @@ final class EnchantText {
             int at = row;
             rows(row, row + 1, 0, 0, i -> {
                 float heat = (at - top(i)) / (6f - top(i)) + 0.18f * Mth.sin(frame * 0.7f + i * 1.9f);
-                return heat < 0.5f ? Painter.mix(0xFFA62A, 0xFFD050, heat * 2) : Painter.mix(0xFFD050, 0xFFF49A, heat * 2 - 1);
+                return heat < 0.5f ? Painter.mix(0xEE3A12, 0xFF8A1C, heat * 2) : Painter.mix(0xFF8A1C, 0xFFF07A, heat * 2 - 1);
             });
         }
     }
@@ -99,7 +99,7 @@ final class EnchantText {
             while (column < end && flame(column, frame) == tall) column++;
             if (tall == 0) continue;
             clip(from, top(i) - tall, column, top(i));
-            for (int up = tall; up > 0; up--) letter(i, 0, -up, up == 1 ? 0xF05A18 : up == 2 ? 0xD6380F : 0xA8260C, 1, false);
+            for (int up = tall; up > 0; up--) letter(i, 0, -up, up == 1 ? 0xC42A0E : up == 2 ? 0xA01E0C : 0x78140A, 1, false);
             graphics.disableScissor();
         }
     }
