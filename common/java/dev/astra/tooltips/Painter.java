@@ -108,11 +108,14 @@ public final class Painter {
     }
 
     /** A small pixel bar for the themes without a line of their own, green when new and red when nearly broken. */
-    public static void durability(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
+    public static void durability(GuiGraphicsExtractor graphics, int x, int y, int width, Kind kind, int color, float alpha) {
         var theme = Config.get().theme;
+        if (theme == Theme.BEDROCK) {
+            gilded(graphics, x, y, width, kind, color, alpha);
+            return;
+        }
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
         int frame = switch (theme) {
-            case BEDROCK -> mix(color, 0x100110, 0.45f);
             case JADE -> 0x383838;
             default -> 0x050405;
         };
@@ -132,6 +135,37 @@ public final class Painter {
         if (theme == Theme.DUNGEONS) {
             for (int notch = x + 8; notch < x + width - 3; notch += 7) mesh.rect(notch, y + 1, notch + 1, y + 4, argb(frame, 255));
         }
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    /** Bedrock's bar has pointed ends and wears the same trim and dark outline as the card's ornaments. */
+    private static void gilded(GuiGraphicsExtractor graphics, int x, int y, int width, Kind kind, int color, float alpha) {
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 1, width, 7), alpha);
+        int trim = kind == Kind.COMMON ? mix(color, 0xFFFFFF, 0.45f) : trim(kind, color);
+        int light = argb(trim, 255);
+        int shade = argb(mix(trim, 0x000000, 0.35f), 255);
+        int outline = argb(0x0A0610, 255);
+        float level = Tooltips.level();
+        int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
+        int end = x + 3 + Math.round((width - 6) * level);
+        // How far in from the tips each row of the inside starts.
+        int[] in = {3, 2, 3};
+        for (int row = 0; row < 3; row++) {
+            int left = x + in[row];
+            int right = x + width - in[row];
+            int line = y + 1 + row;
+            mesh.rect(left - 2, line, left - 1, line + 1, outline);
+            mesh.rect(right + 1, line, right + 2, line + 1, outline);
+            mesh.rect(left - 1, line, left, line + 1, light);
+            mesh.rect(right, line, right + 1, line + 1, light);
+            mesh.rect(left, line, right, line + 1, argb(mix(color, 0x100110, 0.8f), 255));
+            int shown = Math.min(Math.max(end, x + 4), right);
+            mesh.rect(left, line, shown, line + 1, argb(row == 0 ? mix(fill, 0xFFFFFF, 0.45f) : row == 2 ? mix(fill, 0x000000, 0.3f) : fill, 255));
+        }
+        mesh.rect(x + 3, y - 1, x + width - 3, y, outline);
+        mesh.rect(x + 3, y, x + width - 3, y + 1, light);
+        mesh.rect(x + 3, y + 4, x + width - 3, y + 5, shade);
+        mesh.rect(x + 3, y + 5, x + width - 3, y + 6, outline);
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 

@@ -197,7 +197,7 @@ public final class Card implements ClientTooltipComponent {
         y += header(font);
         var theme = Config.get().theme;
         if (durability() && theme != Theme.ASTRA && theme != Theme.COZY) {
-            Painter.durability(graphics, x, y + gap / 2 - 2, width, Tooltips.color(), Tooltips.alpha());
+            Painter.durability(graphics, x, y + gap / 2 - 2, width, Kind.of(stack), Tooltips.color(), Tooltips.alpha());
         } else {
             Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
         }
@@ -256,7 +256,7 @@ public final class Card implements ClientTooltipComponent {
         title.extractText(graphics, font, x + (width - title.getWidth(font)) / 2, y + 4);
         y += 19;
         if (durability()) {
-            Painter.durability(graphics, x + 4, y, width - 8, Tooltips.color(), Tooltips.alpha());
+            Painter.durability(graphics, x + 4, y, width - 8, Kind.of(stack), Tooltips.color(), Tooltips.alpha());
             y += BAR;
         }
         lines(graphics, font, x, y, width, true);
