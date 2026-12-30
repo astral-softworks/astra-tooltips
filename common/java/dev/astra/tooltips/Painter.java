@@ -551,6 +551,9 @@ public final class Painter {
 
         lights(1);
 
+        // The light on the inside follows the same outline as the border, which smooths its edge.
+        boolean lit = config.has(Effect.GLOW) && kind != Kind.COMMON;
+        if (lit) glowRing();
         float pixel = Tooltips.pixel();
         float line = Math.max(pixel, 0.5f);
         int border = argb(mix(color, 0xFFFFFF, 0.45f), panel(55));
@@ -558,6 +561,10 @@ public final class Painter {
             int a = atmosphere(OUTLINE.x[i], OUTLINE.y[i]);
             int b = atmosphere(OUTLINE.x[i + 1], OUTLINE.y[i + 1]);
             float light = (border >>> 24) / 255f;
+            if (lit) {
+                a = over(a, ringLight(i));
+                b = over(b, ringLight(i + 1));
+            }
             int outerA = mix(a, border, light) | a & 0xFF000000;
             int outerB = mix(b, border, light) | b & 0xFF000000;
             mesh.quad(OUTLINE.x[i], OUTLINE.y[i], outerA, OUTLINE.x(i, pixel), OUTLINE.y(i, pixel), outerA & 0xFFFFFF,
@@ -966,23 +973,10 @@ public final class Painter {
     /** Light in the card's color that lies along the inside of its frame, deeper in some places than in others. */
     private void rim() {
         boolean plain = kind == Kind.COMMON;
-        if (!config.has(Effect.GLOW) || plain && config.theme != Theme.BEDROCK) return;
+        // Astra bends it around its corners by itself.
+        if (!config.has(Effect.GLOW) || config.theme == Theme.ASTRA || plain && config.theme != Theme.BEDROCK) return;
         float strength = (plain ? 85 : 175) * Math.min(config.amount, 1.4f);
         float depth = Math.min(13, Math.min(right - left, bottom - top) * 0.2f);
-        if (round >= 8) {
-            // Rounded corners bend the light with them, and leave it only as much room as they are round.
-            depth = Math.min(depth, round);
-            OUTLINE.set(left, top, right, bottom, round);
-            for (int i = 0; i < Outline.COUNT; i++) {
-                float a = i / (float) Outline.COUNT, b = (i + 1) / (float) Outline.COUNT;
-                for (int band = 0; band < RIM.length - 1; band++) {
-                    float from = -depth * band / (RIM.length - 1), to = -depth * (band + 1) / (RIM.length - 1);
-                    mesh.quad(OUTLINE.x(i, from), OUTLINE.y(i, from), rim(a, band, strength), OUTLINE.x(i, to), OUTLINE.y(i, to), rim(a, band + 1, strength),
-                            OUTLINE.x(i + 1, to), OUTLINE.y(i + 1, to), rim(b, band + 1, strength), OUTLINE.x(i + 1, from), OUTLINE.y(i + 1, from), rim(b, band, strength));
-                }
-            }
-            return;
-        }
         for (int side = 0; side < 4; side++) {
             int steps = Math.max(4, (int) ((side % 2 == 0 ? right - left : bottom - top) / 7));
             for (int i = 0; i < steps; i++) {
@@ -997,6 +991,32 @@ public final class Painter {
                 }
             }
         }
+    }
+
+    /** The same light for a card with round corners, which leave it only as much room as they are round. */
+    private void glowRing() {
+        float depth = Math.min(round, Math.min(13, Math.min(right - left, bottom - top) * 0.2f));
+        for (int i = 0; i < Outline.COUNT; i++) {
+            int a = ringLight(i), b = ringLight(i + 1);
+            for (int band = 0; band < RIM.length - 1; band++) {
+                float from = -depth * band / (RIM.length - 1), to = -depth * (band + 1) / (RIM.length - 1);
+                mesh.quad(OUTLINE.x(i, from), OUTLINE.y(i, from), dim(a, RIM[band]), OUTLINE.x(i, to), OUTLINE.y(i, to), dim(a, RIM[band + 1]),
+                        OUTLINE.x(i + 1, to), OUTLINE.y(i + 1, to), dim(b, RIM[band + 1]), OUTLINE.x(i + 1, from), OUTLINE.y(i + 1, from), dim(b, RIM[band]));
+            }
+        }
+    }
+
+    private int ringLight(int i) {
+        return rim(i / (float) Outline.COUNT, 0, 175 * Math.min(config.amount, 1.4f));
+    }
+
+    private static int dim(int color, float share) {
+        return argb(color, (int) ((color >>> 24) * share));
+    }
+
+    /** One color laid over another, which keeps its own alpha. */
+    private static int over(int under, int light) {
+        return mix(under, light, (light >>> 24) / 255f) | under & 0xFF000000;
     }
 
     // How the light along the frame dies away towards the middle.
