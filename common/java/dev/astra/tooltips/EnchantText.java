@@ -76,29 +76,47 @@ final class EnchantText {
         for (int i = 0; i < letters.size(); i++) letter(i, 0, 0, colors.letter(i, t), 1, true);
     }
 
-    // Burning letters: red tips, a yellow heart, flames licking off the top and embers floating away.
+    // Burning letters: a yellow heart that turns orange, then red, in flames that grow out of the letters themselves.
     private void fire() {
         // The game's fire is an animated texture, so this moves in frames too.
         int frame = (int) (t * 12);
         letters(1, 1, i -> 0x160502);
+        for (int i = 0; i < letters.size(); i++) flames(i, frame);
         for (int row = 0; row < ROWS; row++) {
             int at = row;
             rows(row, row + 1, 0, 0, i -> {
-                float heat = at / 6f + 0.22f * Mth.sin(frame * 0.7f + i * 1.9f) + 0.12f * (rnd(frame / 2 + i * 7, at) - 0.5f);
-                return heat < 0.35f ? Painter.mix(0xD42A10, 0xFF7A18, heat / 0.35f) : Painter.mix(0xFF7A18, 0xFFEE7A, (heat - 0.35f) / 0.6f);
+                float heat = (at - top(i)) / (6f - top(i)) + 0.18f * Mth.sin(frame * 0.7f + i * 1.9f);
+                return heat < 0.5f ? Painter.mix(0xFFA62A, 0xFFD050, heat * 2) : Painter.mix(0xFFD050, 0xFFF49A, heat * 2 - 1);
             });
         }
-        for (int column = 0; column < width - 1; column++) {
-            float lick = Mth.sin(column * 0.55f - frame * 0.5f) + Mth.sin(column * 0.23f + frame * 0.31f) + rnd(column, frame / 2) - 0.6f;
-            int tall = Math.min(3, (int) (lick * 1.6f));
-            for (int i = 0; i < tall; i++) pixel(column, -1 - i, i == tall - 1 ? 0xD42A10 : i == 0 ? 0xFFB030 : 0xFF7A18, i == tall - 1 ? 0.6f : 0.85f);
+    }
+
+    // A flame is the letter drawn again, moved up by as much as each column burns, so it always starts at an edge of the letter.
+    private void flames(int i, int frame) {
+        int start = starts.get(i), end = i + 1 < starts.size() ? starts.get(i + 1) : width;
+        for (int column = start; column < end; ) {
+            int tall = flame(column, frame), from = column;
+            while (column < end && flame(column, frame) == tall) column++;
+            if (tall == 0) continue;
+            clip(from, top(i) - tall, column, top(i));
+            for (int up = tall; up > 0; up--) letter(i, 0, -up, up == 1 ? 0xF05A18 : up == 2 ? 0xD6380F : 0xA8260C, 1, false);
+            graphics.disableScissor();
         }
-        for (int i = 0; i < Math.max(2, width / 16); i++) {
-            float life = t * (0.7f + 0.4f * rnd(i, 3)) + rnd(i, 4);
-            int turn = Mth.floor(life);
-            float p = life - turn;
-            pixel((int) (rnd(turn, i + 5) * width + 2 * Mth.sin(p * 7 + i)), (int) (1 - p * 9), p < 0.4f ? 0xFFE070 : 0xFF7A18, 1 - p);
-        }
+    }
+
+    private static int flame(int column, int frame) {
+        float lick = 1.5f + 1.1f * Mth.sin(column * 0.9f - frame * 0.45f) + 0.8f * Mth.sin(column * 0.37f + frame * 0.33f) + 1.4f * (rnd(column, frame / 2) - 0.5f);
+        return Mth.clamp((int) lick, 0, 3);
+    }
+
+    // The row where a letter starts, so that flames stay above it and don't fill the holes in it.
+    private int top(int i) {
+        int[] top = {0};
+        letters.get(i).accept((index, style, point) -> {
+            if ("acegmnopqrsuvwxyz".indexOf(point) >= 0) top[0] = 2;
+            return true;
+        });
+        return top[0];
     }
 
     // Polished steel. Every few seconds a cut goes through the word, and the halves slide apart and back.
@@ -185,16 +203,20 @@ final class EnchantText {
     // Only some rows of pixels of the word, which is how letters get more than one color.
     // An offset of one down and to the right makes the shadow.
     private void rows(int from, int to, int dx, int offset, IntUnaryOperator color) {
+        clip(-4, from, width + 5, to);
+        letters(dx + offset, offset, color);
+        graphics.disableScissor();
+    }
+
+    private void clip(int left, int top, int right, int bottom) {
         // While a card changes size the game would round a row of one pixel down to nothing, so round its edges here.
         var pose = graphics.pose();
-        var start = pose.transformPosition(x - 4, y + from, new Vector2f());
-        var end = pose.transformPosition(x + width + 5, y + to, new Vector2f());
+        var start = pose.transformPosition(x + left, y + top, new Vector2f());
+        var end = pose.transformPosition(x + right, y + bottom, new Vector2f());
         pose.pushMatrix();
         pose.identity();
         graphics.enableScissor(Math.round(start.x), Math.round(start.y), Math.round(end.x), Math.round(end.y));
         pose.popMatrix();
-        letters(dx + offset, offset, color);
-        graphics.disableScissor();
     }
 
     private void pixel(int column, int row, int color, float alpha) {
