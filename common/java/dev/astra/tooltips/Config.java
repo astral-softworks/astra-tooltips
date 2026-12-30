@@ -123,6 +123,7 @@ public final class Config {
         if (cozyBuddy == null) cozyBuddy = Cozy.Buddy.CAT;
         if (cozyFloaties == null) cozyFloaties = Cozy.Bits.NONE;
         if (cozyColors == null) cozyColors = new LinkedHashMap<>();
+        cozyColors.remove("capybara");
         // A color added since the file was written comes from the palette the other colors belong to.
         var palette = Cozy.Palette.COCOA;
         for (var option : Cozy.Palette.values()) {

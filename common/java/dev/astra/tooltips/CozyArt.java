@@ -53,6 +53,19 @@ final class CozyArt {
             "KBBBKKKKKKKBBBK",
             ".KKK.......KKK.",
     };
+    private static final String[] AXOLOTL = {
+            "..K.........K..",
+            ".KPK.......KPK.",
+            ".KPKKKKKKKKKPK.",
+            "KPKKBBBBBBBKKPK",
+            ".KPBBBBBBBBBPK.",
+            "KPKBEBBBBBEBKPK",
+            ".KKPPKBBBKPPKK.",
+            "..KBBBKKKBBBK..",
+            ".KKBBBBBBBBBKK.",
+            "KLLLKKKKKKKLLLK",
+            ".KKK.......KKK.",
+    };
     private static final String[] BEAR = {
             ".KKK.......KKK.",
             "KBBBK.....KBBBK",
@@ -288,12 +301,13 @@ final class CozyArt {
             case CAT -> CAT;
             case BUNNY -> BUNNY;
             case CAPYBARA -> CAPYBARA;
+            case AXOLOTL -> AXOLOTL;
             case BEAR -> BEAR;
             case FROG -> FROG;
             case NONE -> null;
         };
         if (rows == null) return;
-        int fur = config.color(config.cozyBuddy == Cozy.Buddy.CAPYBARA ? Cozy.Part.CAPYBARA : Cozy.Part.BUDDY);
+        int fur = config.color(Cozy.Part.BUDDY);
         int outline = config.color(Cozy.Part.OUTLINE);
         // Blinks every few seconds.
         boolean blink = config.animation && now % 3800 < 150;
