@@ -19,7 +19,7 @@ public final class Card implements ClientTooltipComponent {
     private static final int SMALLEST = 40;
 
     private final ItemStack stack;
-    private final List<String> effects;
+    private final List<Strand> effects;
     private final ClientTooltipComponent title;
     private final List<ClientTooltipComponent> body;
     private final Component label;
@@ -40,8 +40,6 @@ public final class Card implements ClientTooltipComponent {
     private final int height;
     private final int window;
     private final int overflow;
-    private final Spot spot;
-    private int extra;
 
     private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config, boolean models) {
         this.stack = stack;
@@ -88,44 +86,6 @@ public final class Card implements ClientTooltipComponent {
         this.content = content;
         height = side > 0 ? Math.max(content, modelHeight) : content;
         inset = separate || vanilla ? 0 : (height - content) / 2;
-        var spot = effects.isEmpty() ? null : findSpot(font);
-        // Small cards grow a little to make room for the emblem.
-        while (!effects.isEmpty() && spot == null && extra < 28) {
-            extra += 2;
-            spot = findSpot(font);
-        }
-        if (spot == null) extra = 0;
-        this.spot = spot;
-    }
-
-    /** A free square on the card, by its center. */
-    record Spot(float x, float y, int size) {
-    }
-
-    // The biggest square on the right that no line of text runs into, as low as possible.
-    private Spot findSpot(Font font) {
-        int width = getWidth(font) - side;
-        int top = inset + (vanilla ? (head > 0 ? head : -2) + 19 : header(font) + gap);
-        for (int size : new int[]{22, 18, 14, 11}) {
-            for (int from = window - size + 2; from >= -2; from--) {
-                int free = width;
-                int line = 0;
-                for (var part : body) {
-                    int next = line + part.getHeight(font);
-                    // Scrolling moves every line past the square.
-                    boolean meets = overflow > 0 || line < from + size && next > from;
-                    int text = part.getWidth(font);
-                    if (meets && text > 0) free = Math.min(free, vanilla ? (width - text) / 2 : width - text);
-                    line = next;
-                }
-                if (free >= size + 3) return new Spot(side + width + 1 - size / 2f, top + from + size / 2f, size);
-            }
-        }
-        return null;
-    }
-
-    Spot spot() {
-        return spot;
     }
 
     private static int kind(int color) {
@@ -156,7 +116,7 @@ public final class Card implements ClientTooltipComponent {
         return Math.min(Math.round(screen * config.maxHeight), screen - 28);
     }
 
-    List<String> effects() {
+    List<Strand> effects() {
         return effects;
     }
 
@@ -207,7 +167,6 @@ public final class Card implements ClientTooltipComponent {
         if (vanilla) width = Math.max(width + 8, Math.max(head + 4, 48));
         for (var line : body) width = Math.max(width, line.getWidth(font));
         if (vanilla) width = Math.max(width, tags(font));
-        width += extra;
         if (Config.get().theme != Theme.DUNGEONS && Config.get().theme != Theme.BEDROCK) return width + side;
         return split > 0 ? (width | 1) + side : width + side | 1;
     }
