@@ -11,7 +11,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -146,9 +145,9 @@ public final class Hotbar {
     private static List<ClientTooltipComponent> lines(ItemStack stack, Component name) {
         var lines = new ArrayList<ClientTooltipComponent>();
         lines.add(ClientTooltipComponent.create(name.getVisualOrderText()));
-        var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
+        var enchantments = Effects.ranked(stack);
         int count = 0;
-        for (var entry : enchantments.entrySet()) {
+        for (var entry : enchantments) {
             if (count++ == ENCHANTMENTS) break;
             lines.add(ClientTooltipComponent.create(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getVisualOrderText()));
         }

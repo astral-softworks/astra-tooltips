@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.BlockItem;
@@ -40,7 +41,8 @@ final class Tags {
         return 9;
     }
 
-    static List<ClientTooltipComponent> enchantments(ItemStack stack, List<ClientTooltipComponent> lines) {
+    /** Gives every enchantment that has a strand of light the color of that strand, and big levels in the vanilla theme. */
+    static List<ClientTooltipComponent> enchantments(ItemStack stack, List<ClientTooltipComponent> lines, List<Strand> strands, boolean vanilla) {
         var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
         var result = new ArrayList<>(lines);
         for (int i = 0; i < result.size(); i++) {
@@ -49,15 +51,29 @@ final class Tags {
             for (var entry : enchantments.entrySet()) {
                 var holder = entry.getKey();
                 int level = entry.getIntValue();
-                if (level == 1 && holder.value().getMaxLevel() == 1) continue;
                 var full = Enchantment.getFullname(holder, level);
                 if (!full.getString().equals(text)) continue;
-                var name = holder.value().description().copy().withStyle(full.getStyle());
-                result.set(i, new Level(name, level));
+                int strand = 0;
+                while (strand < strands.size() && !strands.get(strand).id().equals(Effects.id(holder))) strand++;
+                boolean flows = strand < strands.size();
+                if (vanilla && (level != 1 || holder.value().getMaxLevel() != 1)) {
+                    var name = holder.value().description().copy().withStyle(full.getStyle()).getVisualOrderText();
+                    result.set(i, new Level(flows ? flowing(name, strands.get(strand), strand) : name, level));
+                } else if (flows) {
+                    result.set(i, new Flowing(flowing(((TextTooltipAccessor) line).astra$text(), strands.get(strand), strand)));
+                }
                 break;
             }
         }
         return result;
+    }
+
+    // The colors are looked up while the text is drawn, so they move.
+    private static FormattedCharSequence flowing(FormattedCharSequence text, Strand strand, int k) {
+        return sink -> {
+            int[] letter = {0};
+            return text.accept((index, style, point) -> sink.accept(index, style.withColor(strand.letter(letter[0]++, k)), point));
+        };
     }
 
     static Component rarity(ItemStack stack, Kind kind) {
@@ -168,7 +184,25 @@ final class Tags {
         return text.chars().allMatch(v -> v == ' ' || v >= 'A' && v <= 'Z');
     }
 
-    private record Level(Component name, int level) implements ClientTooltipComponent {
+    private record Flowing(FormattedCharSequence text) implements ClientTooltipComponent {
+
+        @Override
+        public int getHeight(Font font) {
+            return 10;
+        }
+
+        @Override
+        public int getWidth(Font font) {
+            return font.width(text);
+        }
+
+        @Override
+        public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
+            graphics.text(font, text, x, y, 0xFFFFFFFF);
+        }
+    }
+
+    private record Level(FormattedCharSequence name, int level) implements ClientTooltipComponent {
 
         private Component number() {
             return Component.literal(level > 0 && level < ROMAN.length ? ROMAN[level] : Integer.toString(level));

@@ -8,4 +8,4 @@
 - 3D preview for the end crystal
 - Better ripple and light effects on big tooltips
 - Smoother gliding between items, and Pop animation now turns off the item icon pop too
-- Enchantments flow through the tooltip as strands of light, each with its own color and movement, up to three woven together, with an Enchant effects switch to turn them off
+- Enchantments flow through the tooltip as strands of light, each with its own color and movement, up to three woven together, and each name colored like its strand, with an Enchant effects switch to turn them off

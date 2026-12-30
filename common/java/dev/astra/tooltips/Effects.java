@@ -1,12 +1,16 @@
 package dev.astra.tooltips;
 
 import dev.astra.tooltips.mixin.GraphicsAccessor;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.core.Holder;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -43,16 +47,23 @@ final class Effects {
 
     /** The enchantments to show, highest level first. */
     static List<Strand> of(ItemStack stack) {
+        var strands = new ArrayList<Strand>();
+        for (var entry : ranked(stack)) {
+            if (strands.size() == MOST) break;
+            float power = Mth.clamp(entry.getIntValue() / (float) Math.max(1, entry.getKey().value().getMaxLevel()), 0, 1);
+            strands.add(Strand.of(id(entry.getKey()), power).apart(strands));
+        }
+        return List.copyOf(strands);
+    }
+
+    static List<Object2IntMap.Entry<Holder<Enchantment>>> ranked(ItemStack stack) {
         return EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet().stream()
-                .map(entry -> new Found(entry.getKey().unwrapKey().map(key -> key.identifier().getPath()).orElse(""),
-                        entry.getIntValue(), entry.getKey().value().getMaxLevel()))
-                .sorted(Comparator.comparingInt(Found::level).reversed().thenComparing(Found::id))
-                .limit(MOST)
-                .map(found -> Strand.of(found.id, Mth.clamp(found.level / (float) Math.max(1, found.most), 0, 1)))
+                .sorted(Comparator.<Object2IntMap.Entry<Holder<Enchantment>>>comparingInt(entry -> -entry.getIntValue()).thenComparing(entry -> id(entry.getKey())))
                 .toList();
     }
 
-    private record Found(String id, int level, int most) {
+    static String id(Holder<Enchantment> enchantment) {
+        return enchantment.unwrapKey().map(key -> key.identifier().getPath()).orElse("");
     }
 
     static void draw(GuiGraphicsExtractor graphics, List<Strand> strands, float x, float y, float width, float height, int head, float alpha, long age, long now) {
@@ -152,8 +163,7 @@ final class Effects {
             // The half of the winding that lies behind is dimmer.
             float near = 0.72f + 0.28f * Mth.cos(phase(k, count, u, t));
             // Light that runs along the strand.
-            float run = 0.5f + 0.5f * Mth.sin(u * 6.5f - t * nature.speed * 5 + k * 2.1f);
-            run *= run;
+            float run = strand.run(u, t, k);
             float folds = 0.68f + 0.32f * Mth.sin(x * 0.13f - t * nature.speed * 3.1f + k) * Mth.sin(x * 0.047f + t * 0.8f);
             float glow = strength * near * arrived(x, age);
             float spread = switch (nature) {
