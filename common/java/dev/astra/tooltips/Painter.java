@@ -945,7 +945,8 @@ public final class Painter {
         round = Math.max(0, round - frame);
         waves();
         rim();
-        shimmer();
+        // With Astra's glow on, shimmer shows as the glow coming alive instead.
+        if (config.theme != Theme.ASTRA || !config.has(Effect.GLOW)) shimmer();
         if (stage && (bare || config.theme != Theme.VANILLA)) {
             rays();
             twinkles();
@@ -965,23 +966,10 @@ public final class Painter {
     /** Light in the card's color that lies along the inside of its frame, deeper in some places than in others. */
     private void rim() {
         boolean plain = kind == Kind.COMMON;
-        if (!config.has(Effect.GLOW) || plain && config.theme != Theme.BEDROCK) return;
+        // Astra glows from within its panel already.
+        if (!config.has(Effect.GLOW) || config.theme == Theme.ASTRA || plain && config.theme != Theme.BEDROCK) return;
         float strength = (plain ? 85 : 175) * Math.min(config.amount, 1.4f);
         float depth = Math.min(13, Math.min(right - left, bottom - top) * 0.2f);
-        if (round >= 8) {
-            // Rounded corners bend the light with them, and leave it only as much room as they are round.
-            depth = Math.min(depth, round);
-            OUTLINE.set(left, top, right, bottom, round);
-            for (int i = 0; i < Outline.COUNT; i++) {
-                float a = i / (float) Outline.COUNT, b = (i + 1) / (float) Outline.COUNT;
-                for (int band = 0; band < RIM.length - 1; band++) {
-                    float from = -depth * band / (RIM.length - 1), to = -depth * (band + 1) / (RIM.length - 1);
-                    mesh.quad(OUTLINE.x(i, from), OUTLINE.y(i, from), rim(a, band, strength), OUTLINE.x(i, to), OUTLINE.y(i, to), rim(a, band + 1, strength),
-                            OUTLINE.x(i + 1, to), OUTLINE.y(i + 1, to), rim(b, band + 1, strength), OUTLINE.x(i + 1, from), OUTLINE.y(i + 1, from), rim(b, band, strength));
-                }
-            }
-            return;
-        }
         for (int side = 0; side < 4; side++) {
             int steps = Math.max(4, (int) ((side % 2 == 0 ? right - left : bottom - top) / 7));
             for (int i = 0; i < steps; i++) {
@@ -1039,8 +1027,10 @@ public final class Painter {
         float height = bottom - top;
         float tall = Math.min(height, 130);
         float depth = Math.min(height * 0.55f, 46);
-        float strength = Math.min(config.amount, 1.6f);
-        int own = rich(), other = accent();
+        // Astra's own glow is quiet, so its waves are faint and keep to the card's color.
+        boolean quiet = config.theme == Theme.ASTRA;
+        float strength = Math.min(config.amount, 1.6f) * (quiet ? 0.4f : 1);
+        int own = rich(), other = quiet ? own : accent();
         int columns = Math.max(8, (int) (width / 3));
         float[] last = null;
         for (int i = 0; i <= columns; i++) {
@@ -1156,43 +1146,36 @@ public final class Painter {
         }
     }
 
-    /** A wide arc of light that spreads from an enchanted item across the card, slower the further it gets. */
+    /** A soft slanted band of light that passes over enchanted items. */
     private void shimmer() {
         if (!config.has(Effect.SHIMMER) || !foil) return;
-        int tint = mix(color, 0xFFFFFF, 0.35f);
-        float cy = (top + bottom) / 2;
-        float reach = Math.max(right - focusX, focusX - left) + 40;
-        float phase = now % 5200 / 5200f;
-        float radius = reach * (1 - (1 - phase) * (1 - phase));
-        int light = argb(tint, panel((int) Math.min(80 * config.amount * Math.min(1, phase * 6) * Math.min(1, (1 - phase) * 4), 255)));
-        float wide = 34;
-        float height = bottom - top;
-        int rows = Math.max(1, Mth.ceil(height));
+        int tint = mix(color, 0xFFFFFF, 0.55f);
+        int light = argb(tint, (int) Math.min(60 * config.amount, 255));
+        int none = argb(tint, 0);
+        float height = bottom - top - 2;
+        float sweep = left - 30 + now % 3600 / 1700f * (right - left + height * 0.5f + 60);
+        // Thinner slices where a round corner would otherwise cut the light into steps.
+        int rows = Math.max(1, (int) height / (round > 1 ? 1 : 2));
         float step = height / rows;
         for (int i = 0; i < rows; i++) {
-            float y0 = top + i * step, y1 = y0 + step;
-            float a = arc(radius, y0 - cy), b = arc(radius, y1 - cy);
-            sweep(focusX + a, focusX + b, y0, y1, wide, light);
-            sweep(focusX - a, focusX - b, y0, y1, -wide, light);
+            float x = sweep - i * step * 0.5f;
+            float y = top + 1 + i * step;
+            band(x - 13, x, y, y + step, none, light);
+            band(x, x + 13, y, y + step, light, none);
         }
     }
 
-    private static float arc(float radius, float dy) {
-        return Mth.sqrt(Math.max(0, radius * radius - dy * dy));
-    }
-
-    /** One row of the arc, bright at its edge and fading outwards. */
-    private void sweep(float x0, float x1, float y0, float y1, float wide, int light) {
+    private void band(float x0, float x1, float y0, float y1, int from, int to) {
+        // Near a rounded corner the row is shorter than the card.
         float middle = (y0 + y1) / 2;
         float near = Math.max(0, round - Math.min(middle - top, bottom - middle));
-        float in = round - Mth.sqrt(Math.max(0, round * round - near * near));
-        float from = left + in, to = right - in;
-        float a0 = Mth.clamp(x0, from, to), a1 = Mth.clamp(x0 + wide, from, to);
-        float b0 = Mth.clamp(x1, from, to), b1 = Mth.clamp(x1 + wide, from, to);
-        if (a0 == a1 && b0 == b1) return;
-        int none = light & 0xFFFFFF;
-        mesh.quad(a0, y0, blend(light, none, (a0 - x0) / wide), a1, y0, blend(light, none, (a1 - x0) / wide),
-                b1, y1, blend(light, none, (b1 - x1) / wide), b0, y1, blend(light, none, (b0 - x1) / wide));
+        float in = 1 + round - Mth.sqrt(Math.max(0, round * round - near * near));
+        float a = Mth.clamp(x0, left + in, right - in);
+        float b = Mth.clamp(x1, left + in, right - in);
+        if (b <= a) return;
+        int start = blend(from, to, (a - x0) / (x1 - x0));
+        int end = blend(from, to, (b - x0) / (x1 - x0));
+        mesh.horizontal(a, y0, b, y1, start, end);
     }
 
     /** Thin streaks that glide across the card, and small stars around the item. */

@@ -3,7 +3,7 @@
 - Dungeons, Bedrock, Jade and Enhanced Vanilla now show a durability bar on tools and armor
 - Plain items that only glint, like end crystals, no longer get enchanted effects
 - Enhanced Vanilla has a new framed look: ornaments for each rarity, rarity and type tags centered under the name and coloured enchantment levels (turn on Preview to show the item above the card)
-- New effects: light along the inside of the frame, slow waves of color, soft beams and stars around the item, thin streaks and a wide arc of light on enchanted items. Each can be switched on in every theme, and each theme remembers its own choice
+- New effects: light along the inside of the frame, slow waves of color, soft beams and stars around the item, thin streaks and a band of light on enchanted items. Each can be switched on in every theme, and each theme remembers its own choice
 - Items flip as they pop in
 - Small icons in front of item stats, with a switch to turn them off
 - Redesigned settings: tabs for Look, Effects, Colors and General, a live sample card that shows every change, and a short explanation on each option

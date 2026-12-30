@@ -17,8 +17,8 @@ public enum Effect {
     boolean builtInto(Theme theme) {
         boolean ornate = theme == Theme.DUNGEONS || theme == Theme.BEDROCK;
         return switch (this) {
-            case GLOW, WAVES, SHIMMER -> ornate || theme == Theme.ASTRA;
-            case SPARKLES, RAYS -> ornate;
+            case GLOW, SHIMMER -> ornate || theme == Theme.ASTRA;
+            case WAVES, SPARKLES, RAYS -> ornate;
         };
     }
 }
