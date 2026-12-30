@@ -66,16 +66,23 @@ public final class Card implements ClientTooltipComponent {
         boolean astra = config.theme == Theme.ASTRA || cozy;
         badge = config.theme == Theme.JADE ? 20 : BADGE;
         boolean bar = !astra && durability();
-        gap = astra ? 11 : bar ? 9 : 5;
+        // A bar sits with as much room above it as below.
+        gap = astra || bar ? 11 : 5;
         label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += gap / 2 + (bar ? 3 : 2);
         for (var line : body) content += line.getHeight(font);
+        // A line of text carries empty rows under its letters, which would make the bottom look deeper than the top.
+        if (!body.isEmpty()) content -= 1;
+        else if (bar && config.theme == Theme.BEDROCK) content += 1;
         // Tooltips keep to the frame alone unless the item is asked for. The hotbar card always shows it.
         head = !vanilla || !config.preview || models && !config.vanillaItem || solid && config.separate ? 0 : solid ? 40 : 22;
         if (vanilla) {
-            content = head + HEADING + (durability() ? BAR : 0) + 3;
+            // The card ends right under the last thing on it: the type tag, the bar or the text.
+            content = head + drop(head) + HEADING + (durability() ? BAR : 0);
+            if (body.isEmpty()) content += durability() ? 0 : 1;
+            else content += 2;
             for (var line : body) content += line.getHeight(font);
         }
 
@@ -90,7 +97,7 @@ public final class Card implements ClientTooltipComponent {
         modelHeight = vanilla && !separate ? head : Math.clamp(content, SMALLEST, Preview.HEIGHT);
         modelWidth = vanilla && !separate ? head : Preview.WIDTH * modelHeight / Preview.HEIGHT | (separate && centered ? 1 : 0);
         int padding = astra || vanilla ? 7 : 4;
-        side = model && (separate || !vanilla) ? modelWidth + (separate ? padding * 2 + 7 : astra ? 7 : 4) : 0;
+        side = model && (separate || !vanilla) ? modelWidth + (separate ? padding * 2 + 7 : astra ? 4 : 2) : 0;
         split = separate ? side : 0;
         this.content = content;
         height = side > 0 ? Math.max(content, modelHeight) : content;
@@ -173,7 +180,8 @@ public final class Card implements ClientTooltipComponent {
         int width = title.getWidth(font);
         if (icon) {
             if (label != null) width = Math.max(width, font.width(label));
-            width += badge + space();
+            // Jade has no slot, so its item needs no more room on the left than the name gets on the right.
+            width += badge + space() + (Config.get().theme == Theme.JADE ? 2 : 0);
         }
         if (vanilla) width = Math.max(width + badge(font), Math.max(head + 4, 72));
         for (var line : body) width = Math.max(width, line.getWidth(font));
@@ -260,7 +268,7 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private void banner(GuiGraphicsExtractor graphics, Font font, int x, int y, int width) {
-        y += shownHead();
+        y += shownHead() + drop(shownHead());
         int left = x + (width - badge(font) - title.getWidth(font)) / 2;
         if (rarity != null) Tags.draw(graphics, font, rarity, left, y, kind(Tooltips.color()), Tags.rarityIcon(Kind.of(stack)));
         title.extractText(graphics, font, left + badge(font), y);
@@ -295,8 +303,13 @@ public final class Card implements ClientTooltipComponent {
             if (solid) Preview.draw(graphics, x + (width - shown) / 2, y, shown, shown, previewPop(), Util.getMillis());
             else item(graphics, x + width / 2f, y + shown / 2f, itemPop());
         }
-        y += shown + HEADING + (durability() ? BAR : 0) + 1;
+        y += shown + drop(shown) + HEADING + (durability() ? BAR : 0) + 1;
         images(graphics, font, x, y, width, height, false);
+    }
+
+    /** Keeps the name clear of the item above the card. */
+    private static int drop(int head) {
+        return head > 0 ? 2 : 0;
     }
 
     private int shownHead() {

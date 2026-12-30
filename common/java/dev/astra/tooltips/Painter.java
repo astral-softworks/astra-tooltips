@@ -679,7 +679,7 @@ public final class Painter {
     private void vanilla() {
         int tier = kind.ordinal();
         float origin = top + 4;
-        if (head >= 0) top = head > 0 ? origin + head - 6 : origin - 6;
+        if (head >= 0) top = head > 0 ? origin + head - 4 : origin - 6;
 
         int dark = mix(0x1B1C24, color, tier == 0 ? 0.03f : 0.09f);
         int upper = argb(dark, panel(240));
