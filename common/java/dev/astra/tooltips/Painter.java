@@ -70,10 +70,15 @@ public final class Painter {
         ornaments(graphics, config, kind, color, x - 4, y - 4, x + width + 4, y + height + 4, alpha);
     }
 
+    /** Whether a card of this kind has a gem on its lower edge. */
+    static boolean gem(Kind kind) {
+        return kind.ordinal() >= 3;
+    }
+
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
         var theme = Config.get().theme;
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
-        else if (theme != Theme.JADE && theme != Theme.VANILLA) sprite(graphics, theme, "slot", x, y, 20, 20, color, alpha);
+        else if (theme != Theme.JADE && theme != Theme.VANILLA) sprite(graphics, theme, "slot", x, y, Card.BADGE, Card.BADGE, color, alpha);
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
@@ -580,7 +585,7 @@ public final class Painter {
         mesh.vertical(right - 2, top + 2, right - 1, bottom - 2, upper, lower);
         mesh.rect(left + 1, bottom - 2, right - 1, bottom - 1, lower);
         mesh.rect(left + 1, top + 1, right - 1, top + 2, upper);
-        if (tier >= 3) gem((int) ((left + right) / 2), (int) bottom - 2, edge(dark));
+        if (gem(kind)) gem((int) ((left + right) / 2), (int) bottom - 2, edge(dark));
         if (head > 0) medallion((int) ((left + right) / 2), (int) origin, edge(dark));
         if (head >= 0) banner((int) left - 5, (int) banner, (int) (right - left) + 10, tier);
         if (config.sparkles && tier >= 2) flecks(Math.min(tier, 4));

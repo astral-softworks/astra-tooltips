@@ -21,6 +21,10 @@ public final class Tooltips {
     private static final float FADE_IN = 130;
     private static final float FADE_OUT = 170;
     private static final float GLIDE = 45;
+    // Long enough to cross an empty slot without losing the tooltip.
+    private static final float LINGER = 90;
+    static final float SWAP = 190;
+    private static final float HALFWAY = 0.4f;
 
     static final float RIPPLE = 850;
     private static final int RIPPLES = 5;
@@ -45,6 +49,19 @@ public final class Tooltips {
     private static ArrayDeque<Ripple> ripples = new ArrayDeque<>();
 
     private static float alpha;
+    private static float idle;
+    // When the item changes, the old lines fade out while the new ones fade in and the panel resizes.
+    private static Content past;
+    private static int pastWidth;
+    private static int pastHeight;
+    private static int pastHead;
+    private static float pastInk;
+    private static int pastGap = 2;
+    private static float ink = 1;
+    private static float swap = 1;
+    private static boolean old;
+    private static boolean morphing;
+    private static boolean solid;
     private static int x;
     private static int y;
     private static int width;
@@ -91,7 +108,7 @@ public final class Tooltips {
 
     public static void end(GuiGraphicsExtractor graphics) {
         if (pushed) graphics.pose().popMatrix();
-        if (clipped) graphics.disableScissor();
+        if (clipped) Mesh.unclip(graphics);
         if (pushed) graphics.pose().popMatrix();
         clipped = false;
         pushed = false;
@@ -100,8 +117,9 @@ public final class Tooltips {
 
     public static int fade(int color) {
         if (!pushed) return color;
-        if (alpha >= 1) return color;
-        return ARGB.color((int) (ARGB.alpha(color) * alpha), color);
+        float visible = alpha();
+        if (visible >= 1) return color;
+        return ARGB.color((int) (ARGB.alpha(color) * visible), color);
     }
 
     static int headShift() {
@@ -113,7 +131,32 @@ public final class Tooltips {
     }
 
     public static float alpha() {
-        return alpha;
+        return alpha * ink;
+    }
+
+    /** Whether a card is still on its way in, so that whoever asks again keeps the lines that can be seen. */
+    static boolean early(float swap) {
+        return swap < HALFWAY;
+    }
+
+    static float inkOf(float swap) {
+        float q = Mth.clamp((swap - 0.2f) / 0.8f, 0, 1);
+        return q * (2 - q);
+    }
+
+    /** Items can't be see-through, so they turn into each other halfway. */
+    static float turn() {
+        if (swap >= 1) return 1;
+        if (old) return early(swap) ? 1 - 0.3f * swap / HALFWAY : 0;
+        if (early(swap)) return 0;
+        float q = (swap - HALFWAY) / (1 - HALFWAY);
+        return 0.7f + 0.3f * q * (2 - q);
+    }
+
+    /** A 3D preview can't be drawn twice, so the new one takes over at once. */
+    static float take() {
+        if (old || early(swap) && !solid) return 0;
+        return 0.88f + 0.12f * swap * (2 - swap);
     }
 
     public static int color() {
@@ -165,7 +208,7 @@ public final class Tooltips {
                 graphics.tooltip(content.font(), content.lines(), content.x(), content.y(), content.positioner(), null);
                 closing = false;
             }
-            if (alpha == 0) content = null;
+            if (alpha == 0) content = past = null;
         }
         shown = false;
         queued = null;
@@ -183,8 +226,10 @@ public final class Tooltips {
 
         float delta = now - time;
         time = now;
+        swap = Math.min(1, swap + Math.min(delta, 100) / SWAP);
         if (closing) {
-            alpha = Math.max(0, alpha - Math.min(delta, 40) / FADE_OUT);
+            idle += Math.min(delta, 40);
+            if (idle > LINGER) alpha = Math.max(0, alpha - Math.min(delta, 40) / FADE_OUT);
         } else {
             open(newX, newY, newWidth, newHeight, delta);
         }
@@ -195,7 +240,7 @@ public final class Tooltips {
         glideHeight.step(delta);
         glideHead.step(delta);
         headShift = Math.round(glideHead.value);
-        recolor = Math.min(1, recolor + delta / 70);
+        recolor = Math.min(1, recolor + delta / 140);
 
         boolean astra = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.VANILLA;
         float shrink = astra ? 0.04f : 0.08f;
@@ -223,16 +268,46 @@ public final class Tooltips {
         graphics.pose().translate(lead, 0);
         panels(graphics, card, kind, foil, x, y, currentWidth, currentHeight, height, alpha, now);
         graphics.pose().popMatrix();
-        if (glideWidth.value != 0 || glideHeight.value != 0) {
-            graphics.enableScissor((int) Math.floor(x + lead) - 30, y - 3, (int) Math.ceil(x + lead + currentWidth) + 30, (int) Math.ceil(y + currentHeight) + 3);
+        if (swap < 1 || glideWidth.value != 0 || glideHeight.value != 0) {
+            int side = morphing || swap < 1 ? 6 : 30;
+            Mesh.clip(graphics, (int) Math.floor(x + lead) - side, y - 3, (int) Math.ceil(x + lead + currentWidth) + side, (int) Math.ceil(y + currentHeight) + 3);
             clipped = true;
         }
-        float fitted = Math.min(1, currentWidth / width);
+        ink = 1;
+        if (swap < 1 && past != null) {
+            int shift = headShift;
+            headShift += head - pastHead;
+            layer(graphics, past.lines(), past.font(), x, y, pastWidth, pastHeight, centered ? (width - pastWidth) / 2f : 0, 0, true);
+            headShift = shift;
+            ink = inkOf(swap);
+        }
+        float fitted = morphing ? 1 : Math.min(1, currentWidth / width);
         float pivot = centered ? x + width / 2f : x;
         graphics.pose().pushMatrix();
         graphics.pose().translate(pivot, y);
         graphics.pose().scale(fitted, fitted);
         graphics.pose().translate(-pivot, -y);
+    }
+
+    /** Draws lines that are on their way out or, on the hotbar, all lines. */
+    private static void layer(GuiGraphicsExtractor graphics, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float moveX, float moveY, boolean leaving) {
+        ink = leaving ? pastInk * Math.max(0, 1 - swap / 0.55f) : swap < 1 ? inkOf(swap) : 1;
+        if (ink <= 0.03f) return;
+        old = leaving;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(snap(moveX), snap(moveY));
+        int line = y;
+        for (int i = 0; i < lines.size(); i++) {
+            lines.get(i).extractText(graphics, font, x, line);
+            line += lines.get(i).getHeight(font) + (i == 0 && leaving ? pastGap : 0);
+        }
+        line = y;
+        for (int i = 0; i < lines.size(); i++) {
+            lines.get(i).extractImage(font, x, line, width, height, graphics);
+            line += lines.get(i).getHeight(font) + (i == 0 && leaving ? pastGap : 0);
+        }
+        graphics.pose().popMatrix();
+        old = false;
     }
 
     private static void panels(GuiGraphicsExtractor graphics, Card card, Kind kind, boolean foil, int x, int y, float width, float height, int full, float alpha, long now) {
@@ -263,17 +338,26 @@ public final class Tooltips {
         float level;
         float swing;
         long changed;
+        List<ClientTooltipComponent> past;
+        int pastWidth;
+        int pastHeight;
+        float pastInk;
+        float swap = 1;
         final ArrayDeque<Ripple> ripples = new ArrayDeque<>();
     }
 
-    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float shownWidth, float shownHeight, float enter, long now) {
+    static void overlay(GuiGraphicsExtractor graphics, Look look, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float shownWidth, float shownHeight, long now) {
         var saved = ripples;
         int savedColor = color, savedOld = oldColor;
         float savedRecolor = recolor, savedAlpha = alpha, savedLevel = level, savedSwing = swing, savedScroll = scroll;
         long savedTime = time, savedChanged = changed;
         boolean savedPushed = pushed, savedClosing = closing;
-        int savedShift = headShift;
+        int savedShift = headShift, savedGap = pastGap;
+        float savedInk = ink, savedSwap = swap, savedPast = pastInk;
         headShift = 0;
+        pastGap = 0;
+        swap = look.swap;
+        pastInk = look.pastInk;
         ripples = look.ripples;
         color = look.color;
         oldColor = look.oldColor;
@@ -294,25 +378,15 @@ public final class Tooltips {
         graphics.pose().translate(center - shownWidth / 2 - x, base - shownHeight - y);
         panels(graphics, card, look.kind, look.foil, x, y, shownWidth, shownHeight, height, alpha, now);
         graphics.pose().popMatrix();
-        float fitted = Math.min(1, Math.min(shownWidth / width, shownHeight / Math.max(1f, height)));
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(center, base);
-        graphics.pose().scale(fitted, fitted);
-        graphics.pose().translate(-center, -base);
-        float eased = 1 - (1 - enter) * (1 - enter);
-        graphics.pose().translate(0, (1 - eased) * 7);
-        alpha = look.alpha * (0.35f + 0.65f * eased);
-        int line = y;
-        for (var part : lines) {
-            part.extractText(graphics, font, x, line);
-            line += part.getHeight(font);
+        boolean centered = Config.get().theme == Theme.VANILLA;
+        boolean resizing = swap < 1 || shownWidth != width || shownHeight != height;
+        float left = center - shownWidth / 2, top = base - shownHeight;
+        if (resizing) Mesh.clip(graphics, (int) Math.floor(left) - 6, (int) Math.floor(top) - 3, (int) Math.ceil(left + shownWidth) + 6, (int) Math.ceil(base) + 3);
+        if (swap < 1 && look.past != null) {
+            layer(graphics, look.past, font, x, y, look.pastWidth, look.pastHeight, (centered ? center - look.pastWidth / 2f : left) - x, top - y, true);
         }
-        line = y;
-        for (var part : lines) {
-            part.extractImage(font, x, line, width, height, graphics);
-            line += part.getHeight(font);
-        }
-        graphics.pose().popMatrix();
+        layer(graphics, lines, font, x, y, width, height, (centered ? center - width / 2f : left) - x, top - y, false);
+        if (resizing) Mesh.unclip(graphics);
 
         ripples = saved;
         color = savedColor;
@@ -327,10 +401,16 @@ public final class Tooltips {
         pushed = savedPushed;
         closing = savedClosing;
         headShift = savedShift;
+        pastGap = savedGap;
+        ink = savedInk;
+        swap = savedSwap;
+        pastInk = savedPast;
     }
 
     private static void open(int newX, int newY, int newWidth, int newHeight, float delta) {
         shown = true;
+        idle = 0;
+        var before = content;
         content = queued;
         var current = Minecraft.getInstance().screen;
         if (screen != current) alpha = 0;
@@ -347,10 +427,20 @@ public final class Tooltips {
             foil = stack.hasFoil();
         }
         color = Config.get().color(kind);
-        if (different || !visible) {
+        if (!visible) {
             changed = time;
-            ripple();
+            swap = 1;
+            past = null;
+        } else if (different && before != null && (past == null || !early(swap))) {
+            past = before;
+            pastWidth = width;
+            pastHeight = height;
+            pastHead = head;
+            pastInk = swap < 1 ? inkOf(swap) : 1;
+            swap = 0;
+            solid = before.lines().getFirst() instanceof Card v && v.solid();
         }
+        if (different || !visible) ripple();
         float share = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
         float wiggle = stack.isDamageableItem() ? 1 : 0;
         float keep = Config.get().animation ? (float) Math.exp(-Math.min(delta, 120) / 110) : 0;
@@ -373,10 +463,13 @@ public final class Tooltips {
             glideHeight.stop();
             glideHead.stop();
             headShift = 0;
+            morphing = false;
             recolor = 1;
             scroll = scrollTarget = 0;
         } else {
             boolean jumped = Math.abs(nextAnchor - anchor) > 12 || Math.abs(nextY - placeY) > 12;
+            if (different) morphing = true;
+            else if (newWidth != width || newHeight != height) morphing = false;
             if (different || jumped || newWidth != width || newHeight != height) {
                 glideX.push(anchor - nextAnchor);
                 glideY.push(placeY - nextY);

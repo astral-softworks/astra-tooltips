@@ -55,7 +55,7 @@ public final class Card implements ClientTooltipComponent {
         solid = models && config.preview && !config.flat && Preview.has(stack);
         icon = !vanilla && config.icon;
         boolean astra = config.theme == Theme.ASTRA;
-        badge = astra ? BADGE : 20;
+        badge = config.theme == Theme.JADE ? 20 : BADGE;
         gap = astra ? 11 : 5;
         label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
@@ -64,7 +64,7 @@ public final class Card implements ClientTooltipComponent {
         for (var line : body) content += line.getHeight(font);
         head = !vanilla || !config.preview || solid && config.separate ? 0 : solid ? 40 : 22;
         if (vanilla) {
-            content = (head > 0 ? head : -2) + 20 + Tags.height();
+            content = (head > 0 ? head : -2) + 20 + Tags.height() + (Painter.gem(Kind.of(stack)) ? 3 : 0);
             for (var line : body) content += line.getHeight(font);
         }
 
@@ -116,6 +116,10 @@ public final class Card implements ClientTooltipComponent {
 
     int overflow() {
         return overflow;
+    }
+
+    boolean solid() {
+        return solid;
     }
 
     int split() {
@@ -281,16 +285,17 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private float itemPop() {
-        return Config.get().popup ? Tooltips.pop(0, 300) : Tooltips.still();
+        return (Config.get().popup ? Tooltips.pop(0, 300) : Tooltips.still()) * Tooltips.turn();
     }
 
     private float previewPop() {
-        return Config.get().popup ? Tooltips.pop(60, 380) : Tooltips.still();
+        return (Config.get().popup ? Tooltips.pop(60, 380) : Tooltips.still()) * Tooltips.take();
     }
 
     private void item(GuiGraphicsExtractor graphics, float x, float y, float scale) {
         var theme = Config.get().theme;
-        if (theme == Theme.DUNGEONS || theme == Theme.BEDROCK) scale = Math.min(scale, 1.05f) * 0.75f;
+        // The pop may not push the item out of its frame.
+        if (theme == Theme.DUNGEONS || theme == Theme.BEDROCK) scale = Math.min(scale, 1.05f);
         if (scale <= 0.04f) return;
         var pose = graphics.pose();
         pose.pushMatrix();
@@ -305,7 +310,7 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private int space() {
-        return badge == BADGE ? 7 : 5;
+        return Config.get().theme == Theme.ASTRA ? 7 : 5;
     }
 
     private int lift() {

@@ -20,7 +20,6 @@ public final class Hotbar {
     private static final int ENCHANTMENTS = 3;
     private static final float EXIT = 200;
     private static final float RESIZE = 220;
-    private static final float ENTER = 260;
     private static final Tooltips.Look LOOK = new Tooltips.Look();
 
     private static ItemStack last = ItemStack.EMPTY;
@@ -53,6 +52,8 @@ public final class Hotbar {
         time = now;
         Hotbar.font = font;
         bottom = y + 3;
+        var before = lines;
+        int beforeWidth = targetWidth, beforeHeight = targetHeight;
         lines = Card.wrap(stack, lines(stack, name), font, false);
         targetWidth = 0;
         targetHeight = lines.size() == 1 ? -2 : 0;
@@ -66,10 +67,21 @@ public final class Hotbar {
         if (different) {
             LOOK.oldColor = fresh ? config.color(kind) : Painter.mix(LOOK.oldColor, LOOK.color, LOOK.recolor);
             LOOK.recolor = fresh ? 1 : 0;
-            LOOK.changed = now;
-            if (gap) shown = 0;
-            LOOK.ripples.clear();
+            if (fresh) {
+                shown = 0;
+                LOOK.changed = now;
+                LOOK.ripples.clear();
+                LOOK.past = null;
+                LOOK.swap = 1;
+            } else if (LOOK.past == null || !Tooltips.early(LOOK.swap)) {
+                LOOK.past = before;
+                LOOK.pastWidth = beforeWidth;
+                LOOK.pastHeight = beforeHeight;
+                LOOK.pastInk = LOOK.swap < 1 ? Tooltips.inkOf(LOOK.swap) : 1;
+                LOOK.swap = 0;
+            }
             if (config.animation) {
+                if (LOOK.ripples.size() == 5) LOOK.ripples.removeFirst();
                 var card = lines.getFirst() instanceof Card v ? v : null;
                 LOOK.ripples.add(new Tooltips.Ripple(now, 7 + (card == null ? 10 : card.focusX()), 6 + (card == null ? 10 : card.focusY()), config.color(kind)));
             }
@@ -79,6 +91,8 @@ public final class Hotbar {
         LOOK.foil = stack.hasFoil();
         LOOK.color = config.color(kind);
         LOOK.recolor = Math.min(1, LOOK.recolor + delta / 180);
+
+        if (!different) LOOK.swap = Math.min(1, LOOK.swap + Math.min(delta, 100) / Tooltips.SWAP);
 
         LOOK.leaving = ARGB.alpha(color) < 255;
         if (!config.animation) shown = LOOK.leaving ? 0 : 1;
@@ -127,8 +141,6 @@ public final class Hotbar {
         float eased = 1 - (1 - p) * (1 - p);
         shownWidth = p < 1 ? Mth.lerp(eased, fromWidth, targetWidth) : targetWidth;
         shownHeight = p < 1 ? Mth.lerp(eased, fromHeight, targetHeight) : targetHeight;
-        // A short squeeze and release marks every switch, also between cards of the same size.
-        if (p < 1) scale *= 1 - 0.06f * Mth.sin(p * Mth.PI);
         float drop = !Config.get().animation ? 0 : gone * (LOOK.leaving ? 14 : 6);
         int left = (graphics.guiWidth() - targetWidth) / 2;
         int top = bottom - targetHeight;
@@ -138,7 +150,7 @@ public final class Hotbar {
         graphics.pose().translate(center, bottom + Tooltips.snap(drop));
         graphics.pose().scale(scale, scale);
         graphics.pose().translate(-center, -bottom);
-        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, shownWidth, shownHeight, resized == 0 ? 1 : Mth.clamp((now - resized) / ENTER, 0, 1), now);
+        Tooltips.overlay(graphics, LOOK, lines, font, left, top, targetWidth, targetHeight, shownWidth, shownHeight, now);
         graphics.pose().popMatrix();
     }
 

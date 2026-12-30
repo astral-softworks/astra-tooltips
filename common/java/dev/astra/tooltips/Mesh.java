@@ -2,6 +2,7 @@ package dev.astra.tooltips;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -13,7 +14,10 @@ import java.util.Arrays;
 
 public final class Mesh implements GuiElementRenderState {
 
+    private static ScreenRectangle window;
+
     private final Matrix3x2f pose;
+    private final ScreenRectangle clip = window;
     private final ScreenRectangle bounds;
     private final float alpha;
     private int[] data = new int[4096];
@@ -21,8 +25,20 @@ public final class Mesh implements GuiElementRenderState {
 
     public Mesh(Matrix3x2fc pose, ScreenRectangle area, float alpha) {
         this.pose = new Matrix3x2f(pose);
-        this.bounds = area.transformMaxBounds(this.pose);
+        var full = area.transformMaxBounds(this.pose);
+        this.bounds = clip == null ? full : clip.intersection(full);
         this.alpha = alpha;
+    }
+
+    /** Clips everything drawn until {@link #unclip}, meshes included. */
+    static void clip(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1) {
+        graphics.enableScissor(x0, y0, x1, y1);
+        window = new ScreenRectangle(x0, y0, x1 - x0, y1 - y0).transformAxisAligned(graphics.pose());
+    }
+
+    static void unclip(GuiGraphicsExtractor graphics) {
+        graphics.disableScissor();
+        window = null;
     }
 
     public void rect(float x0, float y0, float x1, float y1, int color) {
@@ -89,7 +105,7 @@ public final class Mesh implements GuiElementRenderState {
 
     @Override
     public ScreenRectangle scissorArea() {
-        return null;
+        return clip;
     }
 
     @Override
