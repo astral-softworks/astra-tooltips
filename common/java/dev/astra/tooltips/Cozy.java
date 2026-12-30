@@ -16,7 +16,8 @@ public final class Cozy {
         BUDDY("Buddy"),
         BLUSH("Blush"),
         BITS("Floaties"),
-        DURABILITY("Durability");
+        DURABILITY("Durability"),
+        CAPYBARA("Capybara");
 
         public final String title;
 
@@ -30,10 +31,10 @@ public final class Cozy {
     }
 
     public enum Palette {
-        COCOA("Cocoa", 0x3B2A27, 0xD9A274, 0x1E1311, 0x8F6A55, 0xFFF0DC, 0xF2B66D, 0xF28C9A, 0xF59AAA, 0x9BCB6C),
-        STRAWBERRY("Strawberry milk", 0x4A2635, 0xF7A8BC, 0x24101A, 0xC9738C, 0xFFE9EF, 0xFFF1E6, 0xFF8FA8, 0xFF7F9F, 0xFF9DB5),
-        MATCHA("Matcha", 0x27352A, 0xA9C98A, 0x121A13, 0x6E8C62, 0xF3F7DF, 0xF4EAD2, 0xE9A0A0, 0xC4E39A, 0xB4D67E),
-        BLUEBERRY("Blueberry night", 0x252A46, 0x99A6E8, 0x10121F, 0x5F6AA8, 0xEEF0FF, 0xC9CCE0, 0xF0A0C8, 0xFFE08A, 0x8FB4FF);
+        COCOA("Cocoa", 0x3B2A27, 0xD9A274, 0x1E1311, 0x8F6A55, 0xFFF0DC, 0xF2B66D, 0xF28C9A, 0xF59AAA, 0x9BCB6C, 0xB98556),
+        STRAWBERRY("Strawberry milk", 0x4A2635, 0xF7A8BC, 0x24101A, 0xC9738C, 0xFFE9EF, 0xFFF1E6, 0xFF8FA8, 0xFF7F9F, 0xFF9DB5, 0xC28D62),
+        MATCHA("Matcha", 0x27352A, 0xA9C98A, 0x121A13, 0x6E8C62, 0xF3F7DF, 0xF4EAD2, 0xE9A0A0, 0xC4E39A, 0xB4D67E, 0xB08250),
+        BLUEBERRY("Blueberry night", 0x252A46, 0x99A6E8, 0x10121F, 0x5F6AA8, 0xEEF0FF, 0xC9CCE0, 0xF0A0C8, 0xFFE08A, 0x8FB4FF, 0xA97F5C);
 
         public final String title;
         private final int[] colors;
@@ -66,6 +67,8 @@ public final class Cozy {
 
     public enum Buddy {
         CAT("Cat"),
+        BUNNY("Bunny"),
+        CAPYBARA("Capybara"),
         BEAR("Bear"),
         FROG("Frog"),
         NONE("None");

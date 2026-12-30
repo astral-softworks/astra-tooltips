@@ -84,7 +84,7 @@ public final class CozyScreen extends Screen {
         graphics.text(font, "♥", x + 9, y + 8, 0xFF000000 | config.color(Cozy.Part.BITS));
         graphics.text(font, "Warm Cookie", x + 31, y + 3, 0xFF000000 | config.color(Cozy.Part.TITLE));
         graphics.text(font, "Rare", x + 31, y + 13, 0xFF000000 | color);
-        Painter.divider(graphics, x, y + 30, 112, color, 1f);
+        graphics.fill(x, y + 30, x + 112, y + 31, 0xFF000000 | config.color(Cozy.Part.STITCHES));
         graphics.text(font, "Still warm.", x, y + 37, 0xFFAAAAAA);
     }
 

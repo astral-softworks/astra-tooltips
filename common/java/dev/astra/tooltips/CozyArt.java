@@ -27,6 +27,32 @@ final class CozyArt {
             "KLLLKKKKKKKLLLK",
             ".KKK.......KKK.",
     };
+    private static final String[] BUNNY = {
+            "...KK.....KK...",
+            "..KBBK...KBBK..",
+            "..KBPK...KPBK..",
+            "..KBPK...KPBK..",
+            "..KBBKKKKKBBK..",
+            ".KBBBBBBBBBBBK.",
+            "KBBEBBBBBBBEBBK",
+            "KBPPBLLKLLBPPBK",
+            ".KKBBLLLLLBBKK.",
+            "KLLLKKKKKKKLLLK",
+            ".KKK.......KKK.",
+    };
+    private static final String[] CAPYBARA = {
+            "...............",
+            "..KK.......KK..",
+            ".KDBK.....KBDK.",
+            ".KBBKKKKKKKBBK.",
+            "KBBBBBBBBBBBBBK",
+            "KBEEBBBBBBBEEBK",
+            "KBBBDDDDDDDBBBK",
+            "KBPBDKDDDKDBPBK",
+            ".KKBDDDDDDDBKK.",
+            "KBBBKKKKKKKBBBK",
+            ".KKK.......KKK.",
+    };
     private static final String[] BEAR = {
             ".KKK.......KKK.",
             "KBBBK.....KBBBK",
@@ -260,19 +286,22 @@ final class CozyArt {
     private static void buddy(Mesh mesh, Config config, int x, int y, long now) {
         var rows = switch (config.cozyBuddy) {
             case CAT -> CAT;
+            case BUNNY -> BUNNY;
+            case CAPYBARA -> CAPYBARA;
             case BEAR -> BEAR;
             case FROG -> FROG;
             case NONE -> null;
         };
         if (rows == null) return;
-        int fur = config.color(Cozy.Part.BUDDY);
+        int fur = config.color(config.cozyBuddy == Cozy.Buddy.CAPYBARA ? Cozy.Part.CAPYBARA : Cozy.Part.BUDDY);
         int outline = config.color(Cozy.Part.OUTLINE);
         // Blinks every few seconds.
         boolean blink = config.animation && now % 3800 < 150;
         for (int row = 0; row < rows.length; row++) {
             for (int column = 0; column < rows[row].length(); column++) {
                 char pixel = rows[row].charAt(column);
-                if (blink && pixel == 'E') pixel = row + 1 < rows.length && rows[row + 1].charAt(column) == 'E' ? 'B' : 'K';
+                // Tall eyes shut to their lower line, one pixel eyes turn into a soft crease.
+                if (blink && pixel == 'E') pixel = rows[row + 1].charAt(column) == 'E' ? 'B' : rows[row - 1].charAt(column) == 'E' ? 'K' : 'D';
                 int color = switch (pixel) {
                     case 'K', 'E' -> outline;
                     case 'B' -> fur;
