@@ -140,7 +140,7 @@ public final class Tooltips {
     }
 
     static float inkOf(float swap) {
-        float q = Mth.clamp((swap - 0.2f) / 0.8f, 0, 1);
+        float q = Mth.clamp((swap - HALFWAY) / (1 - HALFWAY), 0, 1);
         return q * (2 - q);
     }
 
@@ -250,6 +250,7 @@ public final class Tooltips {
         float currentHeight = snap(height + glideHeight.value);
         boolean centered = Config.get().theme == Theme.VANILLA;
         float lead = centered ? snap(-glideWidth.value / 2) : 0;
+        if (centered) currentWidth = width - 2 * lead;
         float moveX = snap(placeX + glideX.value) - x;
         float moveY = snap(placeY + glideY.value) - y;
         var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
@@ -292,7 +293,7 @@ public final class Tooltips {
 
     /** Draws lines that are on their way out or, on the hotbar, all lines. */
     private static void layer(GuiGraphicsExtractor graphics, List<ClientTooltipComponent> lines, Font font, int x, int y, int width, int height, float moveX, float moveY, boolean leaving) {
-        ink = leaving ? pastInk * Math.max(0, 1 - swap / 0.55f) : swap < 1 ? inkOf(swap) : 1;
+        ink = leaving ? pastInk * Math.max(0, 1 - swap / HALFWAY) : swap < 1 ? inkOf(swap) : 1;
         if (ink <= 0.03f) return;
         old = leaving;
         graphics.pose().pushMatrix();
@@ -374,6 +375,9 @@ public final class Tooltips {
         closing = look.leaving;
 
         var card = lines.getFirst() instanceof Card v ? v : null;
+        // Grow by the same whole screen pixels on both sides, or the card and its contents take turns rounding.
+        shownWidth = width + 2 * snap((shownWidth - width) / 2);
+        shownHeight = height + snap(shownHeight - height);
         float center = x + width / 2f;
         float base = y + height;
         graphics.pose().pushMatrix();

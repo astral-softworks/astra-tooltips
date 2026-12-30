@@ -1,4 +1,5 @@
 - New Cozy theme: a warm pixel card with a buddy (cat, bunny, capybara, axolotl, bear or frog) on top, four palettes, and every card color changeable in game or in the config file
+- Smoother switching between items: card frames no longer wobble, and old and new names no longer overlap
 - Dungeons, Bedrock, Jade and Enhanced Vanilla now show a durability bar on tools and armor
 - Plain items that only glint, like end crystals, no longer get enchanted effects
 - New Enhanced Vanilla theme with a rarity banner, the item or 3D model on top, coloured enchantment levels and rarity and type tags (hold Shift for stats)

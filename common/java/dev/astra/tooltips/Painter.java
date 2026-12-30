@@ -62,7 +62,7 @@ public final class Painter {
         int padX = config.theme == Theme.ASTRA || config.theme == Theme.VANILLA || config.theme == Theme.COZY ? 7 : 4;
         int padY = config.theme == Theme.ASTRA || config.theme == Theme.COZY ? 6 : 4;
         var area = new ScreenRectangle(x - padX - MARGIN, y - padY - MARGIN, (int) width + padX * 2 + 1 + MARGIN * 2, (int) height + padY * 2 + 1 + MARGIN * 2);
-        var mesh = new Mesh(graphics.pose(), area, alpha);
+        Mesh mesh = new Mesh(graphics.pose(), area, alpha);
         var painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
         switch (config.theme) {
             case ASTRA -> painter.astra();
@@ -70,7 +70,18 @@ public final class Painter {
             case BEDROCK -> painter.bedrock();
             case JADE -> painter.jade();
             case VANILLA -> painter.vanilla();
-            case COZY -> CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, Math.round(width) + padX * 2, Math.round(height) + padY * 2, bare, now);
+            case COZY -> {
+                int across = Math.round(width) + padX * 2;
+                int down = Math.round(height) + padY * 2;
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(x - padX, y - padY);
+                graphics.pose().scale((width + padX * 2) / across, (height + padY * 2) / down);
+                graphics.pose().translate(padX - x, padY - y);
+                mesh = new Mesh(graphics.pose(), area, alpha);
+                graphics.pose().popMatrix();
+                CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, across, down, bare, now);
+                painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
+            }
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         head = -1;
@@ -195,7 +206,7 @@ public final class Painter {
             sprite(graphics, theme, "corner_top_right", right - 7, top - 2, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 7, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_bottom_right", right - 7, bottom - 7, 9, 9, color, alpha);
-            sprite(graphics, theme, "gem", Tooltips.snap((left + right) / 2 - 4.5f), top - 6, 9, 9, color, alpha);
+            sprite(graphics, theme, "gem", (left + right) / 2 - 4.5f, top - 6, 9, 9, color, alpha);
         }
         if (theme == Theme.BEDROCK && kind != Kind.COMMON) {
             int trim = trim(kind, color);
@@ -204,7 +215,7 @@ public final class Painter {
             sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 8, 10, 10, trim, alpha);
             sprite(graphics, theme, "corner_bottom_right", right - 8, bottom - 8, 10, 10, trim, alpha);
             if (right - left > 56) {
-                float x = Tooltips.snap((left + right) / 2 - 13.5f);
+                float x = (left + right) / 2 - 13.5f;
                 sprite(graphics, theme, "crest_top", x, top - 5, 27, 8, trim, alpha);
                 sprite(graphics, theme, "crest_bottom", x, bottom - 3, 27, 8, trim, alpha);
             }
@@ -661,9 +672,9 @@ public final class Painter {
         mesh.vertical(right - 2, top + 2, right - 1, bottom - 2, upper, lower);
         mesh.rect(left + 1, bottom - 2, right - 1, bottom - 1, lower);
         mesh.rect(left + 1, top + 1, right - 1, top + 2, upper);
-        if (gem(kind)) gem((int) ((left + right) / 2), (int) bottom - 2, edge(dark));
-        if (head > 0) medallion((int) ((left + right) / 2), (int) origin, edge(dark));
-        if (head >= 0) banner((int) left - 5, (int) banner, (int) (right - left) + 10, tier);
+        if (gem(kind)) gem((left + right) / 2, (int) bottom - 2, edge(dark));
+        if (head > 0) medallion((left + right) / 2, (int) origin, edge(dark));
+        if (head >= 0) banner(left - 5, (int) banner, right - left + 10, tier);
         if (config.sparkles && tier >= 2) flecks(Math.min(tier, 4));
     }
 
@@ -671,7 +682,8 @@ public final class Painter {
         return argb(mix(dark, 0x000000, 0.4f), panel(255));
     }
 
-    private void gem(int x, int y, int outline) {
+    private void gem(float x, int y, int outline) {
+        x -= 0.5f;
         int bright = argb(mix(color, 0xFFFFFF, 0.35f), panel(255));
         for (int row = -3; row <= 3; row++) {
             int half = 3 - Math.abs(row);
@@ -680,9 +692,9 @@ public final class Painter {
         }
     }
 
-    private void medallion(int center, int y, int outline) {
+    private void medallion(float center, int y, int outline) {
         int width = head > 30 ? head + 2 : head;
-        int x = center - width / 2;
+        float x = center - width / 2f;
         int line = argb(color, panel(255));
         int back = argb(mix(0x0E0710, color, 0.14f), panel(250));
         for (int row = 0; row < head; row++) {
@@ -693,22 +705,22 @@ public final class Painter {
         }
     }
 
-    private void banner(int x, int y, int width, int tier) {
+    private void banner(float x, int y, float width, int tier) {
         int fill = argb(mix(color, 0x000000, tier == 0 ? 0.45f : 0.32f), panel(255));
         int light = argb(mix(color, 0xFFFFFF, 0.35f), panel(255));
         int shade = argb(mix(color, 0x000000, 0.65f), panel(255));
         int outline = argb(0x0A060E, panel(255));
         for (int row = 0; row < BANNER; row++) {
             int notch = Math.round(5 * (1 - Math.abs(row - 7) / 7f));
-            int from = x + notch;
-            int to = x + width - notch;
+            float from = x + notch;
+            float to = x + width - notch;
             boolean rim = row == 0 || row == BANNER - 1;
             mesh.rect(from, y + row, to, y + row + 1, rim ? outline : row == 1 ? light : row == BANNER - 2 ? shade : fill);
             mesh.rect(from, y + row, from + 1, y + row + 1, outline);
             mesh.rect(to - 1, y + row, to, y + row + 1, outline);
         }
         if (tier < 4) return;
-        for (int side : new int[]{x + 7, x + width - 8}) {
+        for (float side : new float[]{x + 7, x + width - 8}) {
             mesh.rect(side, y + 6, side + 1, y + 9, light);
             mesh.rect(side - 1, y + 7, side + 2, y + 8, light);
         }

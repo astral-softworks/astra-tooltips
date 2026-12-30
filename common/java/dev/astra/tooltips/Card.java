@@ -288,7 +288,7 @@ public final class Card implements ClientTooltipComponent {
         int shown = shownHead();
         if (head > 0 && shown > 0) {
             if (solid) Preview.draw(graphics, x + (width - shown) / 2, y, shown, shown, previewPop(), Util.getMillis());
-            else item(graphics, x + width / 2, y + shown / 2, itemPop());
+            else item(graphics, x + width / 2f, y + shown / 2f, itemPop());
         }
         y += (shown > 0 ? shown : -2) + 19 + (durability() ? BAR : 0);
         images(graphics, font, x, y, width, height, true);
