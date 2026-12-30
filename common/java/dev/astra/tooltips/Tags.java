@@ -41,8 +41,8 @@ final class Tags {
         return 9;
     }
 
-    /** Gives every enchantment that has a strand of light the color of that strand, and big levels in the vanilla theme. */
-    static List<ClientTooltipComponent> enchantments(ItemStack stack, List<ClientTooltipComponent> lines, List<Strand> strands, boolean vanilla) {
+    /** Gives the names of enchantments their own look, and big levels in the vanilla theme. */
+    static List<ClientTooltipComponent> enchantments(ItemStack stack, List<ClientTooltipComponent> lines, boolean styled, boolean vanilla) {
         var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
         var result = new ArrayList<>(lines);
         for (int i = 0; i < result.size(); i++) {
@@ -53,27 +53,16 @@ final class Tags {
                 int level = entry.getIntValue();
                 var full = Enchantment.getFullname(holder, level);
                 if (!full.getString().equals(text)) continue;
-                int strand = 0;
-                while (strand < strands.size() && !strands.get(strand).id().equals(Effects.id(holder))) strand++;
-                boolean flows = strand < strands.size();
+                var id = styled ? EnchantText.id(holder) : null;
                 if (vanilla && (level != 1 || holder.value().getMaxLevel() != 1)) {
-                    var name = holder.value().description().copy().withStyle(full.getStyle()).getVisualOrderText();
-                    result.set(i, new Level(flows ? flowing(name, strands.get(strand), strand) : name, level));
-                } else if (flows) {
-                    result.set(i, new Flowing(flowing(((TextTooltipAccessor) line).astra$text(), strands.get(strand), strand)));
+                    result.set(i, new Level(id, holder.value().description().copy().withStyle(full.getStyle()).getVisualOrderText(), level));
+                } else if (styled) {
+                    result.set(i, new Styled(id, ((TextTooltipAccessor) line).astra$text()));
                 }
                 break;
             }
         }
         return result;
-    }
-
-    // The colors are looked up while the text is drawn, so they move.
-    private static FormattedCharSequence flowing(FormattedCharSequence text, Strand strand, int k) {
-        return sink -> {
-            int[] letter = {0};
-            return text.accept((index, style, point) -> sink.accept(index, style.withColor(strand.letter(letter[0]++, k)), point));
-        };
     }
 
     static Component rarity(ItemStack stack, Kind kind) {
@@ -184,7 +173,7 @@ final class Tags {
         return text.chars().allMatch(v -> v == ' ' || v >= 'A' && v <= 'Z');
     }
 
-    private record Flowing(FormattedCharSequence text) implements ClientTooltipComponent {
+    private record Styled(String id, FormattedCharSequence text) implements ClientTooltipComponent {
 
         @Override
         public int getHeight(Font font) {
@@ -198,11 +187,11 @@ final class Tags {
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-            graphics.text(font, text, x, y, 0xFFFFFFFF);
+            EnchantText.draw(graphics, font, id, text, x, y);
         }
     }
 
-    private record Level(FormattedCharSequence name, int level) implements ClientTooltipComponent {
+    private record Level(String id, FormattedCharSequence name, int level) implements ClientTooltipComponent {
 
         private Component number() {
             return Component.literal(level > 0 && level < ROMAN.length ? ROMAN[level] : Integer.toString(level));
@@ -220,7 +209,8 @@ final class Tags {
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-            graphics.text(font, name, x, y, 0xFFFFFFFF);
+            if (id == null) graphics.text(font, name, x, y, 0xFFFFFFFF);
+            else EnchantText.draw(graphics, font, id, name, x, y);
             graphics.text(font, number(), x + font.width(name) + 4, y, 0xFF000000 | Painter.mix(Tooltips.color(), 0xFFFFFF, 0.45f));
         }
     }

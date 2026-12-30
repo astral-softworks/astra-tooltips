@@ -11,7 +11,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public final class Card implements ClientTooltipComponent {
@@ -20,7 +19,6 @@ public final class Card implements ClientTooltipComponent {
     private static final int SMALLEST = 40;
 
     private final ItemStack stack;
-    private final List<Strand> effects;
     private final ClientTooltipComponent title;
     private final List<ClientTooltipComponent> body;
     private final Component label;
@@ -41,17 +39,13 @@ public final class Card implements ClientTooltipComponent {
     private final int height;
     private final int window;
     private final int overflow;
-    private final int clear;
-    private final List<Spot> spots;
-    private int extra;
 
     private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config, boolean models) {
         this.stack = stack;
-        effects = config.enchantEffects ? Effects.of(stack) : List.of();
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
         vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
-        body = Tags.enchantments(stack, vanilla && !Minecraft.getInstance().hasShiftDown() ? Tags.withoutStats(rest) : rest, effects, vanilla);
+        body = Tags.enchantments(stack, vanilla && !Minecraft.getInstance().hasShiftDown() ? Tags.withoutStats(rest) : rest, config.enchantEffects, vanilla);
         boolean hidden = config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla ? Tags.type(stack) : null;
@@ -90,8 +84,6 @@ public final class Card implements ClientTooltipComponent {
         this.content = content;
         height = side > 0 ? Math.max(content, modelHeight) : content;
         inset = separate || vanilla ? 0 : (height - content) / 2;
-        clear = vanilla ? 0 : inset + header(font) + gap;
-        spots = findSpots(font);
     }
 
     private static int kind(int color) {
@@ -122,82 +114,8 @@ public final class Card implements ClientTooltipComponent {
         return Math.min(Math.round(screen * config.maxHeight), screen - 28);
     }
 
-    List<Strand> effects() {
-        return effects;
-    }
-
-    /** A place without text for one enchantment's scene, by its center and measured from the text's left edge. */
-    record Spot(float x, float y, int size) {
-    }
-
-    List<Spot> spots() {
-        return spots;
-    }
-
-    // One free place for each scene, all as big as possible. A crowded card grows a little to make room.
-    private List<Spot> findSpots(Font font) {
-        int count = effects.size();
-        if (count == 0) return List.of();
-        for (extra = 0; extra <= (vanilla ? 48 : 28); extra += 4) {
-            for (int size = 28; size >= 18; size -= 2) {
-                var found = place(font, size, count);
-                if (found.size() == count) return found;
-            }
-        }
-        extra = 0;
-        var best = List.<Spot>of();
-        for (int size = 22; size >= 14; size -= 2) {
-            var found = place(font, size, count);
-            if (found.size() > best.size()) best = found;
-        }
-        return best;
-    }
-
-    private List<Spot> place(Font font, int size, int count) {
-        int width = getWidth(font) - side;
-        int top = vanilla ? (head > 0 ? head : -2) + 19 : clear;
-        // The tags below the lines count as one more line.
-        int room = window + (vanilla ? 11 : 0);
-        var found = new ArrayList<Spot>();
-        for (int column = 0; column < width && found.size() < count; column += 2) {
-            for (int from = -3; from <= room - size + 3 && found.size() < count; from++) {
-                int taken = 0;
-                int line = 0;
-                for (var part : body) {
-                    int next = line + part.getHeight(font);
-                    // Scrolling moves every line past the place.
-                    if (overflow > 0 || line < from + size - 2 && next > from + 3) taken = Math.max(taken, part.getWidth(font));
-                    line = next;
-                }
-                if (vanilla && window < from + size - 1) taken = Math.max(taken, tags(font));
-                float right = width + 3 - column - size / 2f;
-                float middle = top + from + size / 2f;
-                float edge = vanilla ? (width + taken) / 2f : taken;
-                if (right - size / 2f < edge + 2) continue;
-                if (free(found, right, middle, size)) found.add(new Spot(right, middle, size));
-                // Centered text leaves the same room on the left.
-                if (vanilla && found.size() < count && free(found, width - right, middle, size)) found.add(new Spot(width - right, middle, size));
-            }
-        }
-        return found;
-    }
-
-    private static boolean free(List<Spot> taken, float x, float y, int size) {
-        for (var spot : taken) if (Math.abs(spot.x - x) < size && Math.abs(spot.y - y) < size) return false;
-        return true;
-    }
-
-    /** Where the lines below the title start. */
-    int clear() {
-        return clear;
-    }
-
     int overflow() {
         return overflow;
-    }
-
-    int side() {
-        return side;
     }
 
     int split() {
@@ -243,7 +161,6 @@ public final class Card implements ClientTooltipComponent {
         if (vanilla) width = Math.max(width + 8, Math.max(head + 4, 48));
         for (var line : body) width = Math.max(width, line.getWidth(font));
         if (vanilla) width = Math.max(width, tags(font));
-        width += extra;
         if (Config.get().theme != Theme.DUNGEONS && Config.get().theme != Theme.BEDROCK) return width + side;
         return split > 0 ? (width | 1) + side : width + side | 1;
     }

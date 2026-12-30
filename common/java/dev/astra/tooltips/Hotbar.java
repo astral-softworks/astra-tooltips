@@ -145,7 +145,7 @@ public final class Hotbar {
     private static List<ClientTooltipComponent> lines(ItemStack stack, Component name) {
         var lines = new ArrayList<ClientTooltipComponent>();
         lines.add(ClientTooltipComponent.create(name.getVisualOrderText()));
-        var enchantments = Effects.ranked(stack);
+        var enchantments = EnchantText.ranked(stack);
         int count = 0;
         for (var entry : enchantments) {
             if (count++ == ENCHANTMENTS) break;

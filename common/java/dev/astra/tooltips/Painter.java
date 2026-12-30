@@ -44,7 +44,7 @@ public final class Painter {
         this.now = now;
     }
 
-    static final int BANNER = 15;
+    private static final int BANNER = 15;
     private static int head = -1;
 
     static void shape(int value) {
