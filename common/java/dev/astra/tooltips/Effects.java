@@ -103,7 +103,7 @@ final class Effects {
                 bottomGlow(0x30E890, 0.16f, 0.35f);
                 drift(9, 3f, -1, 2, 0x60FFA8, 2.2f, 0.75f, 4);
             }
-            case "unbreaking" -> plating(0xD8E8FF);
+            case "unbreaking" -> forge();
             case "mending" -> gather(14, 2.4f, 0.5f, 0.5f, 0x90FF50, 2f, 0.8f);
             case "looting" -> drift(10, 3f, 1, 2, 0xFFC830, 2.1f, 0.75f, 5);
             case "fire_aspect" -> {
@@ -250,10 +250,7 @@ final class Effects {
                 edge(5, 0.035f, 0.07f, 0x70E050, 0.6f, 5);
                 edge(1, 0, 1, 0x388028, 0.3f, 4);
             }
-            case "protection" -> {
-                edge(1, 0, 1, 0x78A8FF, 0.3f + 0.08f * Mth.sin(t * 1.5f), 6);
-                edge(2, 0.09f, 0.22f, 0xD0E4FF, 0.55f, 8);
-            }
+            case "protection" -> ward();
             case "fire_protection" -> {
                 topGlow(0xFFA850, 0.3f + 0.06f * Mth.sin(t * 2), 0.3f);
                 drift(10, 2.8f, 1, 5, 0xFF9840, 1.5f, 0.7f, 10);
@@ -339,28 +336,89 @@ final class Effects {
         }
     }
 
-    // Bevelled blocks like armor plating: the corners stay plated and a stepped wave lights the rest.
-    private void plating(int color) {
-        float cell = 8;
-        int columns = Math.max(1, (int) Math.ceil(w / cell));
-        int rows = Math.max(1, (int) Math.ceil(h / cell));
-        float wave = cycle(3f, 0) / 0.7f * (columns + rows + 6) - 3;
-        for (int column = 0; column < columns; column++) {
-            for (int row = 0; row < rows; row++) {
-                int fromSide = Math.min(column, columns - 1 - column);
-                int fromEnd = Math.min(row, rows - 1 - row);
-                float light = Math.max(0, 1 - Math.abs(column + row - wave) / 2.5f) * 0.75f;
-                if (fromSide + fromEnd < 2) light = Math.max(light, fromSide + fromEnd == 0 ? 0.65f : 0.4f);
-                // Stepped brightness keeps it looking like pixel art.
-                light = Math.round(light * 4) / 4f;
-                if (light <= 0) continue;
-                float x = column * cell, y = row * cell;
-                pixels(x, y, cell, cell, color, light * 0.12f);
-                pixels(x, y, cell - 1, 1, color, light * 0.6f);
-                pixels(x, y + 1, 1, cell - 2, color, light * 0.6f);
-                pixels(x + 1, y + cell - 1, cell - 1, 1, 0x000000, light * 0.55f);
-                pixels(x + cell - 1, y + 1, 1, cell - 2, 0x000000, light * 0.55f);
-                pixels(x + 2, y + 2, 1, 1, 0xFFFFFF, light * 0.5f);
+    private static final String[] SHIELD = {
+            "ooooooooooo",
+            "oLLLLwmmmmo",
+            "oLLLLwmmmmo",
+            "oLLLLwmmmmo",
+            "owwwwwwwwwo",
+            "ommmmwddddo",
+            "ommmmwddddo",
+            "ommmmwddddo",
+            ".ommmwdddo.",
+            ".ommmwdddo.",
+            "..ommwddo..",
+            "...omwdo...",
+            "....ooo....",
+    };
+    private static final String[] ANVIL = {
+            "..ooooooooooo",
+            "oooLLLLLLLLLo",
+            ".oommmmmmmmmo",
+            "...ooommmoooo",
+            ".....ommmo...",
+            "....ommmmmo..",
+            "...oddddddddo",
+            "...oooooooooo",
+    };
+
+    // A shield on the right that takes a hit every so often and sends a flash round the border.
+    private void ward() {
+        float p = cycle(2.2f, 0);
+        float hit = Math.max(0, 1 - p / 0.35f);
+        float scale = Mth.clamp(h / 34, 1.5f, 3.5f) * (1 + 0.12f * hit * hit);
+        float x = w - 6 - SHIELD[0].length() * scale / 2;
+        float y = h / 2;
+        edge(1, 0, 1, 0x60A0FF, 0.45f + 0.45f * hit, 11);
+        disc(x, y, scale * 11, 0x70B0FF, 0.2f + 0.35f * hit);
+        art(SHIELD, x, y, scale, 0.6f + 0.35f * hit);
+        if (p < 0.6f) {
+            float out = p / 0.6f;
+            ring(x, y, scale * 5 + ease(out) * w * 0.8f, 9, 0xB0D8FF, (1 - out) * (1 - out) * 0.8f);
+        }
+    }
+
+    // An anvil in the bottom corner, struck again and again with showers of sparks.
+    private void forge() {
+        float beat = 1.5f;
+        float p = cycle(beat, 0);
+        int strike = Mth.floor(t / beat);
+        float hit = Math.max(0, 1 - p / 0.25f);
+        float scale = Mth.clamp(h / 50, 1.3f, 2.5f);
+        float x = w - 6 - ANVIL[0].length() * scale / 2;
+        float y = h - 3 - ANVIL.length * scale / 2 + hit * hit * scale;
+        float top = y - ANVIL.length * scale / 2;
+        bottomGlow(0xFF9030, 0.12f + 0.3f * hit, 0.35f);
+        art(ANVIL, x, y, scale, 0.9f);
+        mote(x, top, 4 + 4 * hit, 0xFFD070, hit);
+        if (p < 0.75f) {
+            float age = p / 0.75f;
+            for (int i = 0; i < count(14); i++) {
+                float angle = Mth.PI * (1.05f + 0.9f * rnd(strike * 31 + i, 80));
+                float speed = 14 + 26 * rnd(strike * 31 + i, 81);
+                float px = x + Mth.cos(angle) * speed * age;
+                float py = top + Mth.sin(angle) * speed * age + 28 * age * age;
+                float size = age < 0.45f ? 2 : 1;
+                pixels(Mth.floor(px), Mth.floor(py), size, size, Painter.mix(0xFFF4C0, 0xFF6010, age), 1 - age * age);
+            }
+        }
+    }
+
+    // Pixel art from rows of letters: outline, light, middle, dark and white.
+    private void art(String[] rows, float cx, float cy, float scale, float alpha) {
+        boolean shield = rows == SHIELD;
+        float left = cx - rows[0].length() * scale / 2, top = cy - rows.length * scale / 2;
+        for (int row = 0; row < rows.length; row++) {
+            for (int column = 0; column < rows[row].length(); column++) {
+                int color = switch (rows[row].charAt(column)) {
+                    case 'o' -> shield ? 0x102040 : 0x101014;
+                    case 'L' -> shield ? 0x8CC4FF : 0xB8BCC8;
+                    case 'm' -> shield ? 0x4C84E0 : 0x70747F;
+                    case 'd' -> shield ? 0x2C58A8 : 0x484C55;
+                    case 'w' -> 0xE8F4FF;
+                    default -> -1;
+                };
+                if (color >= 0) pixels(left + column * scale, top + row * scale, scale, scale, color, alpha);
             }
         }
     }
