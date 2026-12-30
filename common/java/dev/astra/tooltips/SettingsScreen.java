@@ -40,18 +40,20 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(CycleButton.onOffBuilder(config.enchantEffects)
                 .create(4, 2, 130, 20, Component.literal("Enchant effects"), (button, v) -> config.enchantEffects = v));
         toggle(1, "Animation", config.animation, v -> config.animation = v);
-        toggle(2, "Glow", config.glow, v -> config.glow = v).active = config.theme != Theme.COZY;
+        toggle(2, "Glow", config.glow, v -> config.glow = v).active = config.theme != Theme.COZY && config.theme != Theme.VANILLA;
         if (config.theme == Theme.COZY) {
             addRenderableWidget(Button.builder(Component.literal("Customize cozy..."), v -> minecraft.setScreen(new CozyScreen(this)))
                     .bounds(start, y + ROW * 3, 126, 20).build());
         } else if (config.theme == Theme.ASTRA) toggle(3, "Wavy line", config.wavy, v -> config.wavy = v);
-        else toggle(3, "Sparkles", config.sparkles, v -> config.sparkles = v);
+        else toggle(3, "Sparkles", config.sparkles, v -> config.sparkles = v).active = config.theme != Theme.VANILLA;
         toggle(4, "Light rays", config.rays, v -> config.rays = v).active = config.theme != Theme.ASTRA && config.theme != Theme.VANILLA && config.theme != Theme.COZY;
-        toggle(5, "Shimmer", config.shimmer, v -> config.shimmer = v).active = config.theme != Theme.COZY;
+        toggle(5, "Shimmer", config.shimmer, v -> config.shimmer = v).active = config.theme != Theme.COZY && config.theme != Theme.VANILLA;
         addRenderableWidget(new Slider(start, y + ROW * 6, "Opacity", config.opacity, 0.2f, 1f, v -> config.opacity = v));
         addRenderableWidget(new Slider(start, y + ROW * 7, "Effects", config.amount, 0f, 2f, v -> config.amount = v));
 
-        toggle(8, "Item icon", config.icon, v -> config.icon = v).active = config.theme != Theme.VANILLA;
+        // Enhanced Vanilla has no icon beside the name, but can carry the item above the card.
+        if (config.theme == Theme.VANILLA) toggle(8, "Item on top", config.vanillaItem, v -> config.vanillaItem = v);
+        else toggle(8, "Item icon", config.icon, v -> config.icon = v);
         addRenderableWidget(CycleButton.<String>builder(Component::literal, !config.preview ? "Off" : config.flat ? "2D" : config.separate ? "3D split" : "3D")
                 .withValues("3D", "3D split", "2D", "Off")
                 .create(start + 136, y + ROW * 6, 110, 20, Component.literal("Preview"), (button, v) -> {
@@ -61,6 +63,9 @@ public final class SettingsScreen extends Screen {
                 }));
         addRenderableWidget(CycleButton.onOffBuilder(config.popup)
                 .create(start + 136, y + ROW * 7, 110, 20, Component.literal("Pop animation"), (button, v) -> config.popup = v));
+
+        addRenderableWidget(CycleButton.onOffBuilder(config.statIcons)
+                .create(start + 272, y + ROW * 8, 126, 20, Component.literal("Stat icons"), (button, v) -> config.statIcons = v));
 
         addRenderableWidget(new Slider(start, y + ROW * 9, "Max height", config.maxHeight, 0.3f, 1f, v -> config.maxHeight = v));
         addRenderableWidget(CycleButton.<Config.HideRarity>builder(v -> Component.literal(v.title), config.hideRarity)
@@ -97,8 +102,8 @@ public final class SettingsScreen extends Screen {
             boolean foil = kind == Kind.ENCHANTED;
             Painter.shape(0);
             Painter.bare();
-            Painter.draw(graphics, kind, foil, Config.get().color(kind), start + 268, 34 + 31 * kind.ordinal(), 130, 11, 6, 4, 1f, Util.getMillis());
-            graphics.text(font, name(kind) + " item", start + 268, (Config.get().theme == Theme.VANILLA ? 36 : 34) + 31 * kind.ordinal(), 0xFFFFFFFF);
+            Painter.draw(graphics, kind, foil, Config.get().color(kind), start + 268, 34 + 29 * kind.ordinal(), 130, 11, 6, 4, 1f, Util.getMillis());
+            graphics.text(font, name(kind) + " item", start + 268, (Config.get().theme == Theme.VANILLA ? 36 : 34) + 29 * kind.ordinal(), 0xFFFFFFFF);
         }
     }
 

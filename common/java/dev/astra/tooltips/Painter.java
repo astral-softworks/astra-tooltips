@@ -44,7 +44,6 @@ public final class Painter {
         this.now = now;
     }
 
-    private static final int BANNER = 15;
     private static int head = -1;
     private static boolean bare;
 
@@ -89,11 +88,6 @@ public final class Painter {
         ornaments(graphics, config, kind, color, x - 4, y - 4, x + width + 4, y + height + 4, alpha);
     }
 
-    /** Whether a card of this kind has a gem on its lower edge. */
-    static boolean gem(Kind kind) {
-        return kind.ordinal() >= 3;
-    }
-
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
         var theme = Config.get().theme;
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
@@ -110,6 +104,15 @@ public final class Painter {
         }
         if (theme == Theme.COZY) {
             CozyArt.divider(graphics, x, y, width, alpha);
+            return;
+        }
+        if (theme == Theme.VANILLA) {
+            // Brightest in the middle, fading out to both sides.
+            var fading = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
+            int middle = x + width / 2;
+            fading.horizontal(x, y, middle, y + 1, argb(color, 0), argb(color, 230));
+            fading.horizontal(middle, y, x + width, y + 1, argb(color, 230), argb(color, 0));
+            ((GraphicsAccessor) graphics).astra$state().addGuiElement(fading);
             return;
         }
         if (theme == Theme.BEDROCK) color = mix(color, 0xFFD060, 0.5f);
@@ -651,103 +654,98 @@ public final class Painter {
         frame(argb(color, panel(255)), argb(mix(0, color, 0.643f), panel(255)));
     }
 
+    // Corner of the Enhanced Vanilla frame, a small square knot the lines run into. Mirrored for the other three.
+    private static final String[] CORNER = {"CCCC", "C..CCC", "C..C", "CCCC", ".C", ".C"};
+    // Ornaments on the top edge, one per kind, given as their left half and middle column. The frame line runs
+    // through their sixth row. K outline, C kind color, L light, D shade, G gem.
+    private static final String[][] CRESTS = {
+            {"..............", "..............", "............KK", "...........KLL", "......KKKKKLLC", "KKKKKKCCCCCCGG", "......KKKKKDDC", "...........KDD", "............KK"},
+            {"..............", "......KKK.....", ".....KLLLKK..K", "......KCCLLKKL", ".......KKCCLKC", "KKKKKKCCCKKCCG", "......KKKDDKKD", "..........KKKD", ".............K"},
+            {"..............", ".KKK.........K", "KLLLKKK.....KL", ".KCLLLLKK..KLG", "..KKCCCLLKKLGG", "KKKKKKCCCCCCGC", "......KKKKKDCC", "...........KDD", "............KK"},
+            {"....K.........", "...KLK.......K", "...KLK..KK..KL", "...KCLKKLLKKLG", "....KCCLCCLLGG", "KKKKKCCCCCCCGC", ".....KKKDDCDCC", "........KKKKDD", "............KK"},
+            {"............K.", ".......K...KLK", "...K..KLK..KLL", "..KLKKCCLKKCLC", "..KCCLLCCLLLCG", "KKKKCCCCCCCGGG", "...KDDCDDCCCGC", "....KKKKKDDDDD", ".........KKKKK"},
+            {"K.............", "KLK......KKKKK", ".KCK....KLLLLL", ".KCCKKKKLCCCCC", "..KCCCCCLCKKCC", "KKKKKKCCCCKKCC", "......KKKCCCKC", "........KKCKCK", "..........K.K."},
+    };
+    // Smaller ones for the bottom edge, with the line through their third row.
+    private static final String[][] FEET = {
+            {".........", "........K", "KKKKKKKCG", "........K", "........."},
+            {".........", "...KKKKKK", "KKKCLCKCG", "...KKKKDD", "......KKK"},
+            {"..KKK....", "..KLLKKKK", "KKKCCCLCG", "..KDDKKDD", "..KKK..KK"},
+            {".........", ".KK.KKKKK", "KKCCCCLCG", ".KKCKCKDC", "..K.K.KKK"},
+            {"...K...KK", "KKCLKKKLL", "KKKCCCCGG", "..KKDCCDD", "....KKKKK"},
+            {".........", ".KKKKKKKK", "KKKCKCCCC", "..K.KKKKC", ".......KK"},
+    };
+
     private void vanilla() {
         int tier = kind.ordinal();
         float origin = top + 4;
-        float banner = origin + (head > 0 ? head : -2);
-        if (head >= 0) top = head > 0 ? origin + head - 6 : origin - 7;
-        OUTLINE.set(left, top, right, bottom, 1);
-        if (config.glow && tier >= 3) glow(0.45f, 6);
+        if (head >= 0) top = head > 0 ? origin + head - 6 : origin - 6;
 
-        int dark = mix(0x0E0710, color, 0.06f);
-        int back = argb(dark, panel(244));
-        mesh.rect(left + 1, top, right - 1, top + 1, back);
-        mesh.rect(left, top + 1, right, bottom - 1, back);
-        mesh.rect(left + 1, bottom - 1, right - 1, bottom, back);
-        shimmer();
+        int dark = mix(0x1B1C24, color, tier == 0 ? 0.03f : 0.09f);
+        int upper = argb(dark, panel(240));
+        int lower = argb(mix(dark, color, tier == 0 ? 0.02f : 0.14f), panel(240));
+        int rim = argb(0x08070B, panel(235));
+        mesh.rect(left, top - 1, right, top, rim);
+        mesh.rect(left, bottom, right, bottom + 1, rim);
+        mesh.rect(left - 1, top, left, bottom, rim);
+        mesh.rect(right, top, right + 1, bottom, rim);
+        mesh.vertical(left, top, right, bottom, upper, lower);
 
-        int upper = argb(color, panel(255));
-        int lower = argb(mix(color, 0x000000, 0.6f), panel(255));
-        mesh.vertical(left + 1, top + 2, left + 2, bottom - 2, upper, lower);
-        mesh.vertical(right - 2, top + 2, right - 1, bottom - 2, upper, lower);
-        mesh.rect(left + 1, bottom - 2, right - 1, bottom - 1, lower);
-        mesh.rect(left + 1, top + 1, right - 1, top + 2, upper);
-        if (gem(kind)) gem((left + right) / 2, (int) bottom - 2, edge(dark));
-        if (head > 0) medallion((left + right) / 2, (int) origin, edge(dark));
-        if (head >= 0) banner(left - 5, (int) banner, right - left + 10, tier);
-        if (config.sparkles && tier >= 2) flecks(Math.min(tier, 4));
+        int line = argb(mix(color, 0xFFFFFF, 0.12f), panel(255));
+        int shade = argb(mix(color, 0x000000, 0.22f), panel(255));
+        mesh.rect(left + 3, top + 1, right - 3, top + 2, line);
+        mesh.rect(left + 3, bottom - 2, right - 3, bottom - 1, shade);
+        mesh.vertical(left + 1, top + 3, left + 2, bottom - 3, line, shade);
+        mesh.vertical(right - 2, top + 3, right - 1, bottom - 3, line, shade);
+        for (int row = 0; row < CORNER.length; row++) {
+            for (int column = 0; column < CORNER[row].length(); column++) {
+                if (CORNER[row].charAt(column) != 'C') continue;
+                mesh.rect(left + column, top + row, left + column + 1, top + row + 1, line);
+                mesh.rect(right - column - 1, top + row, right - column, top + row + 1, line);
+                mesh.rect(left + column, bottom - row - 1, left + column + 1, bottom - row, shade);
+                mesh.rect(right - column - 1, bottom - row - 1, right - column, bottom - row, shade);
+            }
+        }
+
+        float center = (left + right) / 2;
+        if (head > 0) medallion(center, (int) origin, edge(dark));
+        if (bare || right - left < 40) return;
+        if (head <= 0) stamp(CRESTS[tier], center, top - 4);
+        stamp(FEET[tier], center, bottom - 4);
+    }
+
+    private void stamp(String[] rows, float center, float y) {
+        for (int row = 0; row < rows.length; row++) {
+            int half = rows[row].length();
+            float x = center - half + 0.5f;
+            for (int column = 0; column < half * 2 - 1; column++) {
+                int pixel = switch (rows[row].charAt(Math.min(column, half * 2 - 2 - column))) {
+                    case 'K' -> 0x08070B;
+                    case 'C' -> color;
+                    case 'L' -> mix(color, 0xFFFFFF, 0.5f);
+                    case 'D' -> mix(color, 0x000000, 0.4f);
+                    case 'G' -> mix(color, 0xFFFFFF, 0.85f);
+                    default -> -1;
+                };
+                if (pixel >= 0) mesh.rect(x + column, y + row, x + column + 1, y + row + 1, argb(pixel, panel(255)));
+            }
+        }
     }
 
     private int edge(int dark) {
         return argb(mix(dark, 0x000000, 0.4f), panel(255));
     }
 
-    private void gem(float x, int y, int outline) {
-        x -= 0.5f;
-        int bright = argb(mix(color, 0xFFFFFF, 0.35f), panel(255));
-        for (int row = -3; row <= 3; row++) {
-            int half = 3 - Math.abs(row);
-            mesh.rect(x - half - 1, y + row, x + half + 2, y + row + 1, outline);
-            mesh.rect(x - half, y + row, x + half + 1, y + row + 1, row < 0 ? bright : argb(color, panel(255)));
-        }
-    }
-
     private void medallion(float center, int y, int outline) {
         int width = head > 30 ? head + 2 : head;
         float x = center - width / 2f;
         int line = argb(color, panel(255));
-        int back = argb(mix(0x0E0710, color, 0.14f), panel(250));
+        int back = argb(mix(0x1B1C24, color, 0.14f), panel(250));
         for (int row = 0; row < head; row++) {
-            int cut = Math.max(0, Math.max(4 - row, 4 - (head - 1 - row)));
+            int cut = Math.max(0, Math.max(3 - row, 3 - (head - 1 - row)));
             mesh.rect(x + cut - 1, y + row, x + width - cut + 1, y + row + 1, outline);
             mesh.rect(x + cut, y + row, x + width - cut, y + row + 1, line);
             if (row > 0 && row < head - 1) mesh.rect(x + cut + 1, y + row, x + width - cut - 1, y + row + 1, back);
-        }
-    }
-
-    private void banner(float x, int y, float width, int tier) {
-        int fill = argb(mix(color, 0x000000, tier == 0 ? 0.45f : 0.32f), panel(255));
-        int light = argb(mix(color, 0xFFFFFF, 0.35f), panel(255));
-        int shade = argb(mix(color, 0x000000, 0.65f), panel(255));
-        int outline = argb(0x0A060E, panel(255));
-        for (int row = 0; row < BANNER; row++) {
-            int notch = Math.round(5 * (1 - Math.abs(row - 7) / 7f));
-            float from = x + notch;
-            float to = x + width - notch;
-            boolean rim = row == 0 || row == BANNER - 1;
-            mesh.rect(from, y + row, to, y + row + 1, rim ? outline : row == 1 ? light : row == BANNER - 2 ? shade : fill);
-            mesh.rect(from, y + row, from + 1, y + row + 1, outline);
-            mesh.rect(to - 1, y + row, to, y + row + 1, outline);
-        }
-        if (tier < 4) return;
-        for (float side : new float[]{x + 7, x + width - 8}) {
-            mesh.rect(side, y + 6, side + 1, y + 9, light);
-            mesh.rect(side - 1, y + 7, side + 2, y + 8, light);
-        }
-    }
-
-    private void flecks(int tier) {
-        int count = (int) ((tier - 1) * 3 * config.amount);
-        float width = right - left - 3;
-        float height = bottom - top - 3;
-        for (int i = 0; i < count; i++) {
-            float time = now % 100000000 / (900 + noise(i, 51) * 900) + noise(i, 52);
-            long cycle = (long) time;
-            float phase = time - cycle;
-            float along = noise(cycle * 23 + i, 53) * (width + height) * 2;
-            float x = left + 1 + (along < width ? along : along < width + height ? width : along < width * 2 + height ? width * 2 + height - along : 0);
-            float y = top + 1 + (along < width ? 0 : along < width + height ? along - width : along < width * 2 + height ? height : (width + height) * 2 - along);
-            int px = (int) x;
-            int py = (int) y;
-            float fade = Mth.sin(phase * Mth.PI);
-            int core = argb(0xFFFFFF, (int) (255 * fade));
-            mesh.rect(px, py, px + 1, py + 1, core);
-            if (fade < 0.6f) continue;
-            int arm = argb(mix(color, 0xFFFFFF, 0.5f), (int) (210 * fade));
-            mesh.rect(px - 1, py, px, py + 1, arm);
-            mesh.rect(px + 1, py, px + 2, py + 1, arm);
-            mesh.rect(px, py - 1, px + 1, py, arm);
-            mesh.rect(px, py + 1, px + 1, py + 2, arm);
         }
     }
 

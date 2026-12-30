@@ -5,6 +5,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.BlockItem;
@@ -18,6 +19,8 @@ public final class Card implements ClientTooltipComponent {
     static final int BADGE = 24;
     private static final int SMALLEST = 40;
     private static final int BAR = 8;
+    // Enhanced Vanilla: the title, the line under it and the type tag.
+    private static final int HEADING = 25;
 
     private final ItemStack stack;
     private final ClientTooltipComponent title;
@@ -46,14 +49,17 @@ public final class Card implements ClientTooltipComponent {
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
         vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
-        body = Tags.enchantments(stack, vanilla && !Minecraft.getInstance().hasShiftDown() ? Tags.withoutStats(rest) : rest, config.enchantEffects, vanilla);
+        var named = Tags.enchantments(stack, rest, config.enchantEffects, vanilla);
+        body = config.statIcons ? Stats.icons(named) : named;
         boolean hidden = config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla ? Tags.type(stack) : null;
         boolean cozy = config.theme == Theme.COZY;
         int ink = cozy ? config.color(Cozy.Part.TITLE) : 0xFFFFFF;
+        if (vanilla && Kind.of(stack) != Kind.COMMON) ink = Painter.mix(config.color(Kind.of(stack)), 0xFFFFFF, 0.2f);
+        int tint = ink;
         title = vanilla || cozy
-                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(ink)).getVisualOrderText())
+                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(tint)).getVisualOrderText())
                 : lines.getFirst();
         solid = models && config.preview && !config.flat && Preview.has(stack);
         icon = !vanilla && config.icon;
@@ -66,9 +72,10 @@ public final class Card implements ClientTooltipComponent {
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += gap / 2 + (bar ? 3 : 2);
         for (var line : body) content += line.getHeight(font);
-        head = !vanilla || !config.preview || solid && config.separate ? 0 : solid ? 40 : 22;
+        // Tooltips keep to the frame alone unless the item is asked for. The hotbar card always shows it.
+        head = !vanilla || !config.preview || models && !config.vanillaItem || solid && config.separate ? 0 : solid ? 40 : 22;
         if (vanilla) {
-            content = (head > 0 ? head : -2) + 20 + (durability() ? BAR : 0) + Tags.height() + (Painter.gem(Kind.of(stack)) ? 3 : 0);
+            content = head + HEADING + (durability() ? BAR : 0) + 3;
             for (var line : body) content += line.getHeight(font);
         }
 
@@ -103,6 +110,7 @@ public final class Card implements ClientTooltipComponent {
         if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
         boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.theme != Theme.COZY && config.hideRarity == Config.HideRarity.NOTHING
                 && !(config.theme != Theme.ASTRA && stack.isDamageableItem())
+                && !(config.statIcons && stack.has(DataComponents.ATTRIBUTE_MODIFIERS) && !stack.get(DataComponents.ATTRIBUTE_MODIFIERS).modifiers().isEmpty())
                 && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());
         if (plain && total(lines, font) <= limit(config)) return lines;
         return List.of(new Card(stack, List.copyOf(lines), font, config, models));
@@ -167,9 +175,9 @@ public final class Card implements ClientTooltipComponent {
             if (label != null) width = Math.max(width, font.width(label));
             width += badge + space();
         }
-        if (vanilla) width = Math.max(width + 8, Math.max(head + 4, 48));
+        if (vanilla) width = Math.max(width + badge(font), Math.max(head + 4, 72));
         for (var line : body) width = Math.max(width, line.getWidth(font));
-        if (vanilla) width = Math.max(width, tags(font));
+        if (vanilla) width = Math.max(width, Tags.width(font, type, Tags.typeIcon(type)));
         if (Config.get().theme != Theme.DUNGEONS && Config.get().theme != Theme.BEDROCK) return width + side;
         return split > 0 ? (width | 1) + side : width + side | 1;
     }
@@ -246,27 +254,24 @@ public final class Card implements ClientTooltipComponent {
         Mesh.unclip(graphics);
     }
 
-    private int tags(Font font) {
-        return Tags.width(font, type) + (rarity == null ? 0 : Tags.width(font, rarity) + 2);
+    /** The room the rarity tag takes in front of the name. */
+    private int badge(Font font) {
+        return rarity == null ? 0 : Tags.width(font, rarity, Tags.rarityIcon(Kind.of(stack))) + 4;
     }
 
     private void banner(GuiGraphicsExtractor graphics, Font font, int x, int y, int width) {
-        int shown = shownHead();
-        y += shown > 0 ? shown : -2;
-        title.extractText(graphics, font, x + (width - title.getWidth(font)) / 2, y + 4);
-        y += 19;
+        y += shownHead();
+        int left = x + (width - badge(font) - title.getWidth(font)) / 2;
+        if (rarity != null) Tags.draw(graphics, font, rarity, left, y, kind(Tooltips.color()), Tags.rarityIcon(Kind.of(stack)));
+        title.extractText(graphics, font, left + badge(font), y);
+        Painter.divider(graphics, x - 3, y + 11, width + 6, Tooltips.color(), Tooltips.alpha());
+        Tags.draw(graphics, font, type, x, y + 14, Tags.typeColor(type), Tags.typeIcon(type));
+        y += HEADING;
         if (durability()) {
-            Painter.durability(graphics, x + 4, y, width - 8, Kind.of(stack), Tooltips.color(), Tooltips.alpha());
+            Painter.durability(graphics, x, y, width, Kind.of(stack), Tooltips.color(), Tooltips.alpha());
             y += BAR;
         }
-        lines(graphics, font, x, y, width, true);
-        y += window;
-        int left = x + (width - tags(font)) / 2;
-        if (rarity != null) {
-            Tags.draw(graphics, font, rarity, left, y + 1, kind(Tooltips.color()));
-            left += Tags.width(font, rarity) + 2;
-        }
-        Tags.draw(graphics, font, type, left, y + 1, 0x3A3450);
+        lines(graphics, font, x, y + 1, width, false);
     }
 
     @Override
@@ -290,8 +295,8 @@ public final class Card implements ClientTooltipComponent {
             if (solid) Preview.draw(graphics, x + (width - shown) / 2, y, shown, shown, previewPop(), Util.getMillis());
             else item(graphics, x + width / 2f, y + shown / 2f, itemPop());
         }
-        y += (shown > 0 ? shown : -2) + 19 + (durability() ? BAR : 0);
-        images(graphics, font, x, y, width, height, true);
+        y += shown + HEADING + (durability() ? BAR : 0) + 1;
+        images(graphics, font, x, y, width, height, false);
     }
 
     private int shownHead() {

@@ -25,6 +25,8 @@ public final class Config {
     public boolean icon = true;
     public boolean preview = true;
     public boolean popup = true;
+    public boolean vanillaItem = false;
+    public boolean statIcons = true;
     public boolean flat = false;
     public boolean separate = false;
     public boolean enabled = true;

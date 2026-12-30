@@ -7,9 +7,9 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -18,7 +18,6 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -37,8 +36,45 @@ final class Tags {
             "#...# .#.#. ..#.. ..#.. ..#..", "##### ...#. ..#.. .#... #####"};
     private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
 
-    static int height() {
-        return 9;
+    // Little 5 by 5 pictures in front of a tag's word.
+    private static final String SWORD = "...## ..### #.#.. .#... #.#..";
+    private static final String CHEST = "#...# ##### .###. .###. .###.";
+    private static final String PICK = ".###. #.#.# ..#.. ..#.. ..#..";
+    private static final String APPLE = "..#.. .#.#. ##### ##### .###.";
+    private static final String CUBE = "##### #...# #...# #...# #####";
+    private static final String GEM = "..#.. .###. ##### .###. ..#..";
+    private static final String STAR = "..#.. ##### .###. .#.#. #...#";
+    private static final String SKULL = ".###. #.#.# ##### .###. .#.#.";
+
+    static String rarityIcon(Kind kind) {
+        return kind == Kind.ENCHANTED ? STAR : kind == Kind.CURSED ? SKULL : null;
+    }
+
+    private static String key(Component type) {
+        var text = type.getContents() instanceof TranslatableContents value ? value.getKey() : "";
+        return text.substring(text.lastIndexOf('.') + 1);
+    }
+
+    static String typeIcon(Component type) {
+        return switch (key(type)) {
+            case "weapon" -> SWORD;
+            case "armor" -> CHEST;
+            case "tool" -> PICK;
+            case "food" -> APPLE;
+            case "block" -> CUBE;
+            default -> GEM;
+        };
+    }
+
+    static int typeColor(Component type) {
+        return switch (key(type)) {
+            case "weapon" -> 0xD0503C;
+            case "armor" -> 0x3C86C8;
+            case "tool" -> 0xE8921E;
+            case "food" -> 0x5E9E2E;
+            case "block" -> 0x7A6A5C;
+            default -> 0x7A5AB8;
+        };
     }
 
     /** Gives the names of enchantments their own look, and big levels in the vanilla theme. */
@@ -85,25 +121,6 @@ final class Tags {
         return Component.translatable("astra_tooltips.type." + type);
     }
 
-    static List<ClientTooltipComponent> withoutStats(List<ClientTooltipComponent> lines) {
-        var headers = new HashSet<String>();
-        for (var group : EquipmentSlotGroup.values()) headers.add(Component.translatable("item.modifiers." + group.getSerializedName()).getString());
-        var result = new ArrayList<ClientTooltipComponent>();
-        boolean stats = false;
-        for (var line : lines) {
-            var text = line instanceof ClientTextTooltip value ? read(value) : null;
-            if (text != null && headers.contains(text)) {
-                stats = true;
-                if (!result.isEmpty() && result.getLast() instanceof ClientTextTooltip last && read(last).isEmpty()) result.removeLast();
-                continue;
-            }
-            if (stats && text != null && (text.startsWith(" ") || text.startsWith("+") || text.startsWith("-"))) continue;
-            stats = false;
-            result.add(line);
-        }
-        return result;
-    }
-
     private static String read(ClientTextTooltip line) {
         var text = new StringBuilder();
         ((TextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
@@ -113,9 +130,9 @@ final class Tags {
         return text.toString();
     }
 
-    static int width(Font font, Component label) {
+    static int width(Font font, Component label, String icon) {
         var text = label.getString().toUpperCase(Locale.ROOT);
-        return pixel(text) ? measure(text) + 6 : font.width(label) + 4;
+        return (pixel(text) ? measure(text) + 6 : font.width(label) + 4) + (icon == null ? 0 : 7);
     }
 
     private static String glyph(char letter) {
@@ -128,10 +145,11 @@ final class Tags {
         return width;
     }
 
-    static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color) {
+    static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color, String icon) {
         var text = label.getString().toUpperCase(Locale.ROOT);
         boolean pixel = pixel(text);
-        int width = pixel ? measure(text) + 6 : font.width(label) + 4;
+        int width = width(font, label, icon);
+        int start = icon == null ? 0 : 7;
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
         fill(graphics, 1, 0, width - 1, 1, Painter.mix(color, 0xFFFFFF, 0.3f));
@@ -139,13 +157,26 @@ final class Tags {
         fill(graphics, 1, 8, width - 1, 9, Painter.mix(color, 0x000000, 0.45f));
         fill(graphics, 0, 7, 1, 8, Painter.mix(color, 0x000000, 0.3f));
         fill(graphics, width - 1, 7, width, 8, Painter.mix(color, 0x000000, 0.3f));
+        if (icon != null) {
+            picture(graphics, icon, 3, 3, Painter.mix(color, 0x000000, 0.5f));
+            picture(graphics, icon, 3, 2, 0xFFFFFF);
+        }
         if (!pixel) {
-            graphics.text(font, label, 2, 0, 0xFFFFFFFF, false);
+            graphics.text(font, label, start + 2, 0, 0xFFFFFFFF, false);
         } else {
-            letters(graphics, text, 3, 3, Painter.mix(color, 0x000000, 0.5f));
-            letters(graphics, text, 3, 2, 0xFFFFFF);
+            letters(graphics, text, start + 3, 3, Painter.mix(color, 0x000000, 0.5f));
+            letters(graphics, text, start + 3, 2, 0xFFFFFF);
         }
         graphics.pose().popMatrix();
+    }
+
+    private static void picture(GuiGraphicsExtractor graphics, String picture, int x, int y, int color) {
+        var rows = picture.split(" ");
+        for (int row = 0; row < rows.length; row++) {
+            for (int column = 0; column < rows[row].length(); column++) {
+                if (rows[row].charAt(column) == '#') fill(graphics, x + column, y + row, x + column + 1, y + row + 1, color);
+            }
+        }
     }
 
     private static void letters(GuiGraphicsExtractor graphics, String text, int x, int y, int color) {
