@@ -966,7 +966,7 @@ public final class Painter {
 
         sparkles();
         float center = (left + right) / 2;
-        if (head > 0) medallion(center, (int) origin, edge(dark));
+        if (head > 0) medallion(center, (int) origin, rim);
         if (bare || right - left < 40) return;
         if (head <= 0) stamp(CRESTS[tier], center, top - 4);
         stamp(FEET[tier], center, bottom - 4);
@@ -990,15 +990,13 @@ public final class Painter {
         }
     }
 
-    private int edge(int dark) {
-        return argb(mix(dark, 0x000000, 0.4f), panel(255));
-    }
-
     private void medallion(float center, int y, int outline) {
         int width = head > 30 ? head + 2 : head;
         float x = center - width / 2f;
         int line = argb(color, panel(255));
         int back = argb(mix(0x1B1C24, color, 0.14f), panel(250));
+        mesh.rect(x + 3, y - 1, x + width - 3, y, outline);
+        mesh.rect(x + 3, y + head, x + width - 3, y + head + 1, outline);
         for (int row = 0; row < head; row++) {
             int cut = Math.max(0, Math.max(3 - row, 3 - (head - 1 - row)));
             mesh.rect(x + cut - 1, y + row, x + width - cut + 1, y + row + 1, outline);
