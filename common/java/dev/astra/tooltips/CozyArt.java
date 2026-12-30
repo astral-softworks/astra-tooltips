@@ -53,18 +53,19 @@ final class CozyArt {
             "KBBBKKKKKKKBBBK",
             ".KKK.......KKK.",
     };
+    // The gills have soft pink tips ('g') and no dark outline, so they read as feathery.
     private static final String[] AXOLOTL = {
-            ".KK...........KK.",
-            "KPPK..KKKKK..KPPK",
-            ".KPPKKBBBBBKKPPK.",
-            "..KPKBBBBBBBKPK..",
-            "KKKKBBBBBBBBBKKKK",
-            "KPPPBEWBBBEWBPPPK",
-            "KKKKBEEBBBEEBKKKK",
-            "..KPBPPKBKPPBPK..",
-            ".KPPKBBBKBBBKPPK.",
-            ".KKKKKBBBBBKKKKK.",
-            "...KLLKKKKKLLK...",
+            ".................",
+            ".g.............g.",
+            "gPg..KKKKKKK..gPg",
+            ".gPKKBBBBBBBKKPg.",
+            "ggKBBBBBBBBBBBKgg",
+            "PPKBWEBBBBBWEBKPP",
+            "ggKBEEBKBKBEEBKgg",
+            ".gKPPBBBKBBBPPKg.",
+            "gPgKBBBBBBBBBKgPg",
+            ".g..KKKKKKKKK..g.",
+            "...KLLK...KLLK...",
             "....KK.....KK....",
     };
     private static final String[] BEAR = {
@@ -329,6 +330,7 @@ final class CozyArt {
                     case 'L' -> Painter.mix(fur, 0xFFFFFF, 0.55f);
                     case 'D' -> Painter.mix(fur, outline, 0.3f);
                     case 'P' -> config.color(Cozy.Part.BLUSH);
+                    case 'g' -> Painter.mix(config.color(Cozy.Part.BLUSH), outline, 0.4f);
                     case 'W' -> 0xFFFFFF;
                     default -> -1;
                 };
