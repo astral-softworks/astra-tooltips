@@ -246,13 +246,13 @@ public final class Tooltips {
             Painter.draw(graphics, kind, foil, color(), x, y - lift, card.modelWidth(), box + lift, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
             if (lift > 0) Painter.shape(0);
             Painter.draw(graphics, kind, foil, color(), x + split, y, width - split, body, 10, 10, alpha, now);
-            Effects.draw(graphics, card.effects(), x + split, y, width - split, body, 0, alpha, time - changed, now);
+            Effects.draw(graphics, card, x + split, x + split, y, width - split, body, 0, card.clear(), alpha, time - changed, now);
         } else {
             if (card != null) Painter.shape(Math.max(0, card.head() + headShift));
             Painter.draw(graphics, kind, foil, color(), x, y, width, height, focusX, focusY, alpha, now);
             if (card != null) {
                 int head = Config.get().theme == Theme.VANILLA ? Math.max(0, card.head() + headShift) : 0;
-                Effects.draw(graphics, card.effects(), x, y, width, height, head, alpha, time - changed, now);
+                Effects.draw(graphics, card, x + card.side(), x, y, width, height, head, card.clear(), alpha, time - changed, now);
             }
         }
     }

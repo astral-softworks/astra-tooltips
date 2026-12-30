@@ -32,6 +32,8 @@ final class Effects {
     private final float t;
     private final float amount;
     private final List<Strand> strands;
+    private final float[][] places = new float[MOST][];
+    private float ceiling;
 
     private Effects(Mesh mesh, float left, float top, float w, float h, float radius, float t, float amount, List<Strand> strands) {
         this.mesh = mesh;
@@ -66,8 +68,9 @@ final class Effects {
         return enchantment.unwrapKey().map(key -> key.identifier().getPath()).orElse("");
     }
 
-    static void draw(GuiGraphicsExtractor graphics, List<Strand> strands, float x, float y, float width, float height, int head, float alpha, long age, long now) {
+    static void draw(GuiGraphicsExtractor graphics, Card card, float text, float x, float y, float width, float height, int head, int clear, float alpha, long age, long now) {
         var config = Config.get();
+        var strands = card.effects();
         if (strands.isEmpty() || config.amount <= 0 || alpha <= 0.02f) return;
 
         // The area inside each theme's border.
@@ -79,13 +82,19 @@ final class Effects {
         float right = x + width + padX - inset;
         float top = y - padY + inset;
         float bottom = y + height + padY - inset;
-        if (config.theme == Theme.VANILLA) top = (head > 0 ? y + head - 6 : y - 7) + inset;
+        // The ribbon stays clear.
+        if (config.theme == Theme.VANILLA) top = y + (head > 0 ? head : -2) + Painter.BANNER;
         float radius = astra ? Math.min(9, (bottom - top) / 2) : 1;
 
         var area = new ScreenRectangle((int) left - 1, (int) top - 1, (int) (right - left) + 3, (int) (bottom - top) + 3);
         var mesh = new Mesh(graphics.pose(), area, Math.min(alpha * Math.min(config.amount, 1.3f), 1));
         float time = config.animation ? (now % 3_600_000) / 1000f : 0.6f;
         var effects = new Effects(mesh, left, top, right - left, bottom - top, radius, time, config.amount, strands);
+        for (int k = 0; k < strands.size(); k++) {
+            var spot = k < card.spots().size() ? card.spots().get(k) : null;
+            effects.places[k] = spot == null ? null : new float[]{text + spot.x() - left, y + spot.y() - top, spot.size() / 2.4f};
+        }
+        effects.ceiling = Math.max(0, y + clear - top);
         effects.flow(config.animation ? age / 1000f : 9);
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         // Elements sharing a layer are reordered by render type, so the text needs a new one to stay on top.
@@ -104,6 +113,28 @@ final class Effects {
             strand(strand, k, count, echo ? strand.tip() : strand.color(), echo ? strength * 0.5f : strength, age);
             if (!echo) sparks(strand, k, count, strength, age);
         }
+        for (int k = 0; k < strands.size(); k++) scene(k, count, age);
+    }
+
+    // Every strand acts out its enchantment where it passes a place without text.
+    private void scene(int k, int count, float age) {
+        var strand = strands.get(k);
+        float alpha = (0.75f + 0.25f * strand.power()) * arrived(places[k] == null ? w / 2 : places[k][0], age);
+        float x, y, size;
+        if (places[k] != null) {
+            size = places[k][2];
+            x = Mth.clamp(places[k][0], size, Math.max(size, w - size));
+            y = places[k][1] + Mth.sin(t * 1.7f + k * 2);
+        } else {
+            // No room, so it stays in the background.
+            alpha *= 0.4f;
+            size = 9;
+            x = w * (0.8f - 0.27f * k);
+            y = Mth.clamp(line(strand, k, count, x, t), Math.min(ceiling + size, h / 2), Math.max(h / 2, h - size * 1.4f));
+        }
+        float turns = t / Scene.LENGTH + k / (float) strands.size();
+        int turn = Mth.floor(turns);
+        new Scene(this, strand, x, y, size, alpha, t, (turns - turn) * Scene.LENGTH, turn).play(strand.id());
     }
 
     // Where a strand is at some point and time: the current they all share, their winding, and its own movement.
@@ -124,7 +155,11 @@ final class Effects {
             }
             default -> 0;
         };
-        return h * (current + wind) + own * Math.min(1, h / 45);
+        float y = h * (current + wind) + own * Math.min(1, h / 45);
+        // Drawn towards the place where its scene plays. The echo of a single enchantment keeps to itself.
+        if (k >= strands.size() || places[k] == null) return y;
+        float near = (x - places[k][0]) / (places[k][2] * 2.6f);
+        return Mth.lerp(0.85f * (float) Math.exp(-near * near), y, places[k][1]);
     }
 
     private static float phase(int k, int count, float u, float time) {
@@ -284,7 +319,7 @@ final class Effects {
         return k < strands.size() ? strands.get(k).color() : Painter.mix(strands.getFirst().color(), strands.getFirst().tip(), 0.5f);
     }
 
-    private void disc(float cx, float cy, float size, int color, float alpha) {
+    void disc(float cx, float cy, float size, int color, float alpha) {
         int core = argb(color, alpha);
         int none = argb(color, 0);
         int sides = size > 10 ? 32 : 12;
@@ -297,7 +332,7 @@ final class Effects {
     }
 
     // Anything outside the outline is pulled onto it and made invisible, so effects fade out at the border.
-    private void quad(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2, float x3, float y3, int c3) {
+    void quad(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2, float x3, float y3, int c3) {
         float[] a = inside(x0, y0, c0), b = inside(x1, y1, c1), c = inside(x2, y2, c2), d = inside(x3, y3, c3);
         put(a, b, c, d);
     }
@@ -335,7 +370,7 @@ final class Effects {
         return new float[]{px, py, Float.intBitsToFloat(shade << 24 | color & 0xFFFFFF)};
     }
 
-    private static int argb(int color, float alpha) {
+    static int argb(int color, float alpha) {
         return (int) (Math.clamp(alpha, 0, 1) * 255) << 24 | color & 0xFFFFFF;
     }
 
@@ -354,7 +389,7 @@ final class Effects {
         return Math.max(1, Math.round(base * size * amount));
     }
 
-    private static float rnd(int i, int salt) {
+    static float rnd(int i, int salt) {
         int v = i * 73856093 ^ salt * 19349663;
         v ^= v >>> 13;
         v *= 0x5bd1e995;
