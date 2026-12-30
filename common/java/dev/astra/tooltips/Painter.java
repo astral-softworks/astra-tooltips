@@ -25,8 +25,8 @@ public final class Painter {
     private float top;
     private float right;
     private float bottom;
-    private final float focusX;
-    private final float focusY;
+    private float focusX;
+    private float focusY;
     private final long now;
     // How round the corners are, so that effects stay inside them.
     private float round;
@@ -48,9 +48,15 @@ public final class Painter {
 
     private static int head = -1;
     private static boolean bare;
+    private static boolean stage;
 
     static void shape(int value) {
         head = value;
+    }
+
+    /** Lets the next panel shine around its item. An item in a slot does that itself, over the slot. */
+    static void stage() {
+        stage = true;
     }
 
     /** Leaves the buddy off the next panel, for panels that are not an item's main card. */
@@ -99,7 +105,7 @@ public final class Painter {
                 var cozy = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
                 cozy.round = config.cozyRound ? 3 : 1;
                 cozy.halo();
-                CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, across, down, bare, now, () -> cozy.lights(2, true));
+                CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, across, down, bare, now, () -> cozy.lights(2));
                 cozy.sparkles();
                 painter = cozy;
             }
@@ -107,6 +113,7 @@ public final class Painter {
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         head = -1;
         bare = false;
+        stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
     }
 
@@ -115,6 +122,17 @@ public final class Painter {
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
         else if (theme == Theme.COZY) CozyArt.slot(graphics, x, y, color, alpha);
         else if (theme != Theme.JADE && theme != Theme.VANILLA) sprite(graphics, theme, "slot", x, y, Card.BADGE, Card.BADGE, color, alpha);
+    }
+
+    /** The beams and stars around an item in its slot, given the card's sides so that they stay near it. */
+    static void shine(GuiGraphicsExtractor graphics, Kind kind, int color, float x, float y, float left, float top, float right, float bottom, float alpha, long now) {
+        var config = Config.get();
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle((int) left - MARGIN, (int) top - MARGIN, (int) (right - left) + MARGIN * 2, (int) (bottom - top) + MARGIN * 2), alpha);
+        if (config.theme == Theme.JADE && color == Theme.JADE.color(kind)) color = Theme.ASTRA.color(kind);
+        var painter = new Painter(mesh, config, kind, false, color, left, top, right, bottom, x, y, now);
+        painter.rays();
+        painter.twinkles();
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
@@ -531,8 +549,7 @@ public final class Painter {
             lastInset = inset;
         }
 
-        // With the glow on, shimmer shows as the glow coming alive. Without it, as a band of light.
-        lights(2, !config.has(Effect.GLOW));
+        lights(1);
 
         float pixel = Tooltips.pixel();
         float line = Math.max(pixel, 0.5f);
@@ -637,7 +654,7 @@ public final class Painter {
 
     private void dungeons() {
         OUTLINE.set(left - 1, top - 1, right + 1, bottom + 1, 1);
-        if (config.has(Effect.GLOW) && kind != Kind.COMMON) glow(0.7f, 7);
+        if (config.has(Effect.GLOW) && kind != Kind.COMMON) glow(0.4f, 7);
 
         int frame = argb(0x050405, panel(255));
         mesh.rect(left, top - 1, right, top + 1, frame);
@@ -649,8 +666,7 @@ public final class Painter {
         mesh.vertical(left + 1, top + 1, right - 1, bottom - 1, argb(0x1D191C, panel(255)), argb(0x0E0C0E, panel(255)));
 
         torchlight();
-        rays(focusX, focusY);
-        shimmer();
+        lights(1);
         embers();
 
         int bright = argb(color, 255);
@@ -722,21 +738,15 @@ public final class Painter {
     private void bedrock() {
         boolean plain = kind == Kind.COMMON;
         OUTLINE.set(left, top, right, bottom, 1);
-        if (config.has(Effect.GLOW) && !plain) glow(0.9f, 10);
+        if (config.has(Effect.GLOW) && !plain) glow(0.4f, 8);
 
         int back = argb(mix(0x100110, color, 0.06f), panel(244));
         mesh.rect(left + 1, top, right - 1, top + 1, back);
         mesh.rect(left + 1, bottom - 1, right - 1, bottom, back);
         mesh.rect(left, top + 1, right, bottom - 1, back);
 
-        if (config.has(Effect.GLOW)) aura(plain ? 0.5f : 1);
+        lights(1);
         int trim = trim(kind, color);
-        if (config.has(Effect.RAYS) && !plain) {
-            ribbon(trim, 0, 6200);
-            ribbon(mix(color, 0xFFFFFF, 0.2f), 1, 7900);
-        }
-        rays(focusX, focusY);
-        shimmer();
 
         if (plain) {
             int line = argb(color, panel(255));
@@ -744,112 +754,11 @@ public final class Painter {
         } else {
             gild(argb(trim, panel(255)), argb(color, panel(255)));
         }
-        if (config.has(Effect.SPARKLES) && !plain) {
-            glints(trim);
-            twinkles();
-        }
         sparkles();
     }
 
-    private void aura(float strength) {
-        int columns = Math.max(2, (int) (right - left) / 8);
-        int rows = Math.max(2, (int) (bottom - top) / 8);
-        float w = (right - left - 2) / columns;
-        float h = (bottom - top - 2) / rows;
-        float[] above = new float[columns + 1];
-        float[] below = new float[columns + 1];
-        for (int row = 0; row <= rows; row++) {
-            float y = top + 1 + row * h;
-            for (int i = 0; i <= columns; i++) below[i] = haze(left + 1 + i * w, y) * strength;
-            for (int i = 0; row > 0 && i < columns; i++) {
-                float x = left + 1 + i * w;
-                mesh.rect(x, y - h, x + w, y, tint(above[i]), tint(below[i]), tint(below[i + 1]), tint(above[i + 1]));
-            }
-            var swap = above;
-            above = below;
-            below = swap;
-        }
-    }
-
-    private float haze(float x, float y) {
-        float time = now % 6283185 / 1000f;
-        x -= left;
-        y -= top;
-        float edge = Math.min(Math.min(x, right - left - x), Math.min(y, bottom - top - y));
-        float rim = Mth.square(1 - Math.min(edge / 20, 1)) * (0.75f + 0.25f * Mth.sin(x * 0.035f - y * 0.05f - time));
-        float cloud = 0.5f + 0.5f * Mth.sin(x * 0.03f + 1.8f * Mth.sin(y * 0.05f + time) + time);
-        return rim * 165 + cloud * cloud * 34;
-    }
-
-    private int tint(float strength) {
-        return argb(color, (int) (strength * config.amount * config.opacity()));
-    }
-
-    private void ribbon(int tint, int index, int period) {
-        float time = now % 6283185 / 1000f;
-        float head = now % period / (float) period * 2.2f - 0.1f;
-        float width = right - left - 2;
-        float height = bottom - top - 4;
-        int points = Math.max(30, (int) Math.max(width, height) / 4);
-        float thick = Mth.clamp(height / 55, 1, 2.8f);
-        float sweep = Math.min(height, 80);
-        float lastX = 0, lastY = 0, lastSize = 0;
-        int lastColor = 0;
-        for (int i = 0; i <= points; i++) {
-            float along = i / (float) points;
-            float place = index == 0 ? along : 1 - along;
-            float behind = head - place;
-            float light = behind < 0 ? Math.max(0, 1 + behind * 12) : Math.max(0, 1 - behind * 1.1f);
-            light *= Math.min(1, Math.min(along, 1 - along) * 8);
-            float x = left + 1 + along * width;
-            float wave = Mth.sin(along * 4.2f + time + index * 2.4f) * 0.3f + Mth.sin(along * 7.5f - time * 2 + index) * 0.1f;
-            float y = top + 2 + height * (index == 0 ? 0.66f : 0.36f) + wave * sweep;
-            float size = (3 + 7 * Mth.square(Mth.sin(along * 5 + time + index))) * thick;
-            int shade = argb(tint, (int) (105 * light * Math.min(config.amount, 2)));
-            if (i > 0 && (shade | lastColor) >>> 24 != 0) {
-                strip(lastX, lastY, lastSize, lastColor, x, y, size, shade);
-                strip(lastX, lastY, -lastSize * 0.5f, lastColor, x, y, -size * 0.5f, shade);
-            }
-            lastX = x;
-            lastY = y;
-            lastSize = size;
-            lastColor = shade;
-        }
-    }
-
-    private void strip(float x0, float y0, float size0, int c0, float x1, float y1, float size1, int c1) {
-        mesh.quad(x0, inside(y0), c0, x1, inside(y1), c1, x1, inside(y1 + size1), c1 & 0xFFFFFF, x0, inside(y0 + size0), c0 & 0xFFFFFF);
-    }
-
-    private float inside(float y) {
-        return Mth.clamp(y, top + 2, bottom - 2);
-    }
-
-    private void glints(int tint) {
-        int count = (int) (4 * config.amount);
-        float grow = Mth.clamp((bottom - top) / 70, 1, 2);
-        float length = 13 * grow;
-        float slope = 0.32f;
-        float width = right - left - 4;
-        for (int i = 0; i < count; i++) {
-            float time = now % 100000000 / (1500 + noise(i, 21) * 1800) + noise(i, 22);
-            long cycle = (long) time;
-            float head = (time - cycle) * (width + length);
-            float start = top + 4 + noise(cycle * 17 + i, 24) * Math.max(1, bottom - top - 8 - width * slope);
-            float from = Math.max(0, head - length);
-            float to = Math.min(width, Math.min(head, (bottom - 2 - start) / slope));
-            if (to <= from) continue;
-            float thin = 0.4f * grow * (from - head + length) / length;
-            float thick = 0.4f * grow * (to - head + length) / length;
-            int back = argb(tint, (int) (170 * (from - head + length) / length));
-            int front = argb(mix(tint, 0xFFFFFF, 0.6f), (int) (170 * (to - head + length) / length));
-            float x0 = left + 2 + from, y0 = start + from * slope;
-            float x1 = left + 2 + to, y1 = start + to * slope;
-            mesh.quad(x0, y0 - thin, back, x0, y0 + thin, back, x1, y1 + thick, front, x1, y1 - thick, front);
-        }
-    }
-
     private void twinkles() {
+        if (!config.has(Effect.SPARKLES) || kind.sparkles == 0) return;
         for (int i = 0; i < 7; i++) {
             float time = now % 100000000 / (900 + noise(i, 31) * 900) + noise(i, 32);
             long cycle = (long) time;
@@ -857,7 +766,7 @@ public final class Painter {
             float angle = noise(cycle * 13 + i, 33) * Mth.TWO_PI;
             float reach = 10 + noise(cycle * 13 + i, 34) * 5;
             int x = (int) Mth.clamp(focusX + Mth.cos(angle) * reach, left + 3, right - 4);
-            int y = (int) Mth.clamp(focusY + Mth.sin(angle) * reach, top + 3, bottom - 4);
+            int y = (int) Mth.clamp(focusY + Mth.sin(angle) * reach, Math.min(top + 3, focusY - 16), bottom - 4);
             float fade = Mth.sin(phase * Mth.PI);
             int arm = argb(mix(color, 0xFFFFFF, 0.45f), (int) (150 * fade));
             if (fade > 0.55f) {
@@ -903,7 +812,7 @@ public final class Painter {
         mesh.rect(left, top + 1, left + 1, bottom - 1, back);
         mesh.rect(right - 1, top + 1, right, bottom - 1, back);
         mesh.rect(left + 2, top + 2, right - 2, bottom - 2, back);
-        lights(1, true);
+        lights(1);
         frame(argb(edge, panel(255)), argb(mix(0, edge, 0.643f), panel(255)));
         sparkles();
     }
@@ -946,7 +855,7 @@ public final class Painter {
         mesh.rect(left - 1, top, left, bottom, rim);
         mesh.rect(right, top, right + 1, bottom, rim);
         mesh.vertical(left, top, right, bottom, upper, lower);
-        lights(1, true);
+        lights(1);
 
         int line = argb(mix(color, 0xFFFFFF, 0.12f), panel(255));
         int shade = argb(mix(color, 0x000000, 0.22f), panel(255));
@@ -967,6 +876,13 @@ public final class Painter {
         sparkles();
         float center = (left + right) / 2;
         if (head > 0) medallion(center, (int) origin, rim);
+        if (stage && !bare) {
+            // The item sits above the card, or stands behind the ornament on its edge.
+            focusX = center;
+            focusY = head > 0 ? origin + head / 2f : top + 1;
+            rays();
+            twinkles();
+        }
         if (bare || right - left < 40) return;
         if (head <= 0) stamp(CRESTS[tier], center, top - 4);
         stamp(FEET[tier], center, bottom - 4);
@@ -1016,22 +932,164 @@ public final class Painter {
     private void halo() {
         if (!config.has(Effect.GLOW) || kind == Kind.COMMON) return;
         OUTLINE.set(left, top, right, bottom, round);
-        glow(0.85f, 7);
+        glow(0.4f, 7);
     }
 
-    /** Rays and shimmer, kept inside a frame of the given thickness. */
-    private void lights(float frame, boolean band) {
-        float fromLeft = left, fromTop = top, fromRight = right, fromBottom = bottom;
+    /** The effects that live on the panel, kept inside a frame of the given thickness. */
+    private void lights(float frame) {
+        float fromLeft = left, fromTop = top, fromRight = right, fromBottom = bottom, fromRound = round;
         left += frame;
         top += frame;
         right -= frame;
         bottom -= frame;
-        rays(focusX, focusY);
-        if (band) shimmer();
+        round = Math.max(0, round - frame);
+        waves();
+        rim();
+        shimmer();
+        if (stage && (bare || config.theme != Theme.VANILLA)) {
+            rays();
+            twinkles();
+        }
         left = fromLeft;
         top = fromTop;
         right = fromRight;
         bottom = fromBottom;
+        round = fromRound;
+    }
+
+    /** The card's color for wide washes of light, richer so that pale colors don't turn to milk. */
+    private int rich() {
+        return mix(color, deepen(color), 0.7f);
+    }
+
+    /** Light in the card's color that lies along the inside of its frame, deeper in some places than in others. */
+    private void rim() {
+        boolean plain = kind == Kind.COMMON;
+        if (!config.has(Effect.GLOW) || plain && config.theme != Theme.BEDROCK) return;
+        float strength = (plain ? 85 : 175) * Math.min(config.amount, 1.4f);
+        float depth = Math.min(13, Math.min(right - left, bottom - top) * 0.2f);
+        if (round >= 8) {
+            // Rounded corners bend the light with them, and leave it only as much room as they are round.
+            depth = Math.min(depth, round);
+            OUTLINE.set(left, top, right, bottom, round);
+            for (int i = 0; i < Outline.COUNT; i++) {
+                float a = i / (float) Outline.COUNT, b = (i + 1) / (float) Outline.COUNT;
+                for (int band = 0; band < RIM.length - 1; band++) {
+                    float from = -depth * band / (RIM.length - 1), to = -depth * (band + 1) / (RIM.length - 1);
+                    mesh.quad(OUTLINE.x(i, from), OUTLINE.y(i, from), rim(a, band, strength), OUTLINE.x(i, to), OUTLINE.y(i, to), rim(a, band + 1, strength),
+                            OUTLINE.x(i + 1, to), OUTLINE.y(i + 1, to), rim(b, band + 1, strength), OUTLINE.x(i + 1, from), OUTLINE.y(i + 1, from), rim(b, band, strength));
+                }
+            }
+            return;
+        }
+        for (int side = 0; side < 4; side++) {
+            int steps = Math.max(4, (int) ((side % 2 == 0 ? right - left : bottom - top) / 7));
+            for (int i = 0; i < steps; i++) {
+                for (int band = 0; band < RIM.length - 1; band++) {
+                    float a = i / (float) steps, b = (i + 1) / (float) steps;
+                    float near = band / (float) (RIM.length - 1), far = (band + 1) / (float) (RIM.length - 1);
+                    float da = depth * swell(side, a), db = depth * swell(side, b);
+                    mesh.quad(rimX(side, a, da * near), rimY(side, a, da * near), rim((side + a) / 4, band, strength),
+                            rimX(side, a, da * far), rimY(side, a, da * far), rim((side + a) / 4, band + 1, strength),
+                            rimX(side, b, db * far), rimY(side, b, db * far), rim((side + b) / 4, band + 1, strength),
+                            rimX(side, b, db * near), rimY(side, b, db * near), rim((side + b) / 4, band, strength));
+                }
+            }
+        }
+    }
+
+    // How the light along the frame dies away towards the middle.
+    private static final float[] RIM = {1, 0.56f, 0.25f, 0.07f, 0};
+
+    private int rim(float around, int band, float strength) {
+        float time = now % 6283185 / 1000f;
+        float wander = 0.8f + 0.2f * Mth.sin(around * Mth.TWO_PI * 2 - time * 0.9f);
+        return argb(rich(), panel((int) (strength * wander * RIM[band])));
+    }
+
+    /** The sides meet at the same depth in the corners, and only wander in between. */
+    private float swell(int side, float along) {
+        float time = now % 6283185 / 1000f;
+        return 1 + 0.45f * Mth.sin(along * Mth.PI) * Mth.sin(along * 7 + side * 2.1f + time * 0.6f);
+    }
+
+    private float rimX(int side, float along, float depth) {
+        return switch (side) {
+            case 0 -> Mth.lerp(along, left + depth, right - depth);
+            case 1 -> right - depth;
+            case 2 -> Mth.lerp(along, right - depth, left + depth);
+            default -> left + depth;
+        };
+    }
+
+    private float rimY(int side, float along, float depth) {
+        return switch (side) {
+            case 0 -> top + depth;
+            case 1 -> Mth.lerp(along, top + depth, bottom - depth);
+            case 2 -> bottom - depth;
+            default -> Mth.lerp(along, bottom - depth, top + depth);
+        };
+    }
+
+    /** Two slow veils of light. One swells up from the bottom, a fainter one hangs in from the top right. */
+    private void waves() {
+        if (!config.has(Effect.WAVES) || kind == Kind.COMMON) return;
+        float time = now % 6283185 / 1000f;
+        float width = right - left;
+        float height = bottom - top;
+        float tall = Math.min(height, 130);
+        float depth = Math.min(height * 0.55f, 46);
+        float strength = Math.min(config.amount, 1.6f);
+        int own = rich(), other = accent();
+        int columns = Math.max(8, (int) (width / 3));
+        float[] last = null;
+        for (int i = 0; i <= columns; i++) {
+            float along = i / (float) columns;
+            float x = left + width * along;
+            float at = x - left;
+            float low = tanh(1.7f * (Mth.sin(at * 0.027f + time * 0.42f) + 0.4f * Mth.sin(at * 0.061f - time * 0.31f + 1.4f)));
+            float high = Mth.sin(at * 0.03f - time * 0.36f + 2) + 0.4f * Mth.sin(at * 0.062f + time * 0.5f);
+            // The colors trade places along the card.
+            float share = 0.5f + 0.5f * Mth.sin(at * 0.019f + time * 0.23f + 2.6f);
+            float edge = Math.max(0, round - Math.min(at, width - at));
+            float cut = round - Mth.sqrt(Math.max(0, round * round - edge * edge));
+            float hang = Mth.clamp((along - 0.35f) / 0.35f, 0, 1);
+            float[] next = {x, bottom - tall * (0.25f + 0.2f * low), 118 * strength * (0.75f + 0.25f * low), share,
+                    top + tall * (0.24f + 0.09f * high), 58 * strength * hang * hang, cut};
+            if (last != null) {
+                veil(last, next, 1, own, other, -7, 0, 0, 1, depth);
+                veil(last, next, 1, own, other, 0, 0.28f, 1, 0.55f, depth);
+                veil(last, next, 1, own, other, 0.28f, 1, 0.55f, 0.12f, depth);
+                veil(last, next, 4, own, own, 5, 0, 0, 1, -depth * 0.8f);
+                veil(last, next, 4, own, own, 0, 1, 1, 0, -depth * 0.8f);
+            }
+            last = next;
+        }
+    }
+
+    /** A strip of a veil between two columns. A distance over one is in pixels, the others are shares of its depth. */
+    private void veil(float[] a, float[] b, int wave, int own, int other, float from, float to, float near, float far, float depth) {
+        float start = Math.abs(from) > 1 ? from : from * depth;
+        float end = to * depth;
+        float a0 = Mth.clamp(a[wave] + start, top + a[6], bottom - a[6]), a1 = Mth.clamp(a[wave] + end, top + a[6], bottom - a[6]);
+        float b0 = Mth.clamp(b[wave] + start, top + b[6], bottom - b[6]), b1 = Mth.clamp(b[wave] + end, top + b[6], bottom - b[6]);
+        if (a0 == a1 && b0 == b1) return;
+        int ca = mix(own, other, a[3]), cb = mix(own, other, b[3]);
+        mesh.quad(a[0], a0, argb(ca, panel((int) (a[wave + 1] * near))), a[0], a1, argb(ca, panel((int) (a[wave + 1] * far))),
+                b[0], b1, argb(cb, panel((int) (b[wave + 1] * far))), b[0], b0, argb(cb, panel((int) (b[wave + 1] * near))));
+    }
+
+    private static float tanh(float v) {
+        return (float) Math.tanh(v);
+    }
+
+    /** The second color of the waves, a neighbour that suits the first: gold turns to ember, pink to orange and blue to violet. */
+    private int accent() {
+        int deep = deepen(color);
+        int r = deep >> 16 & 255, g = deep >> 8 & 255, b = deep & 255;
+        if (r >= b && g > b) return rotate(deep, -24);
+        if (r >= g && b > g) return rotate(deep, b >= r * 0.6f ? 85 : 40);
+        return rotate(deep, 50);
     }
 
     private void glow(float strength, float reach) {
@@ -1052,103 +1110,122 @@ public final class Painter {
                 OUTLINE.x(i + 1, to), OUTLINE.y(i + 1, to), far, OUTLINE.x(i + 1, from), OUTLINE.y(i + 1, from), near);
     }
 
-    private void rays(float x, float y) {
+    /** Soft beams that turn slowly behind the item, over a flash when the card has just appeared. */
+    private void rays() {
         if (!config.has(Effect.RAYS) || kind.rays == 0) return;
+        float time = now % 6283185 / 1000f;
+        float strength = Math.min(config.amount, 1.6f);
+        float age = config.animation ? Tooltips.age() : 10000;
+        float flash = age < 120 ? 0 : (float) Math.exp(-(age - 120) / 420f) * Math.min(1, (age - 120) / 90f);
+        float start = Mth.clamp((age - 60) / 260f, 0, 1);
+        int light = mix(color, 0xFFFFFF, 0.12f);
+        float core = (13 + 9 * flash) * start;
+        int middle = argb(light, (int) Math.min(255, (165 + 90 * flash) * strength));
+        for (int i = 0; i < 24; i++) {
+            float a = i * Mth.TWO_PI / 24, b = (i + 1) * Mth.TWO_PI / 24;
+            float ax = Mth.cos(a), ay = Mth.sin(a), bx = Mth.cos(b), by = Mth.sin(b);
+            int half = argb(light, (middle >>> 24) * 2 / 5);
+            mesh.triangle(focusX, focusY, middle, focusX + ax * core * 0.5f, focusY + ay * core * 0.5f, half, focusX + bx * core * 0.5f, focusY + by * core * 0.5f, half);
+            mesh.quad(focusX + ax * core * 0.5f, focusY + ay * core * 0.5f, half, focusX + ax * core, focusY + ay * core, argb(light, 0),
+                    focusX + bx * core, focusY + by * core, argb(light, 0), focusX + bx * core * 0.5f, focusY + by * core * 0.5f, half);
+        }
         for (int i = 0; i < kind.rays; i++) {
-            float direction = (i & 1) == 0 ? 1 : -0.6f;
-            float angle = now % 1000000 / 3200f * direction + i * Mth.TWO_PI / kind.rays;
+            float angle = time * 0.22f + i * Mth.TWO_PI / kind.rays + 0.45f * Mth.sin(time * 0.35f + i * 2.4f);
+            float shine = 0.55f + 0.45f * Mth.sin(time * (0.6f + noise(i, 2) * 0.5f) + i * 1.9f);
             float dx = Mth.cos(angle);
             float dy = Mth.sin(angle);
-            float length = 26 + noise(i, 2) * 26;
-            float full = length;
-            if (dx > 0) length = Math.min(length, (right - 3 - x) / dx);
-            if (dx < 0) length = Math.min(length, (left + 1 - x) / dx);
-            if (dy > 0) length = Math.min(length, (bottom - 3 - y) / dy);
-            if (dy < 0) length = Math.min(length, (top + 1 - y) / dy);
-            float ex = x + dx * length;
-            float ey = y + dy * length;
-            float spread = length * 0.13f;
-            float shine = Math.min(1, length / full + 0.25f);
-            int near = argb(mix(color, 0xFFFFFF, 0.25f), (int) Math.min(120 * shine * config.amount, 255));
-            int none = argb(color, 0);
-            mesh.triangle(x, y, near, ex, ey, none, ex - dy * spread, ey + dx * spread, none);
-            mesh.triangle(x, y, near, ex, ey, none, ex + dy * spread, ey - dx * spread, none);
+            float length = (24 + 14 * shine + 10 * flash) * start;
+            // They may slip out past the frame a little, but not fly off the card.
+            if (dx > 0) length = Math.min(length, (right + 11 - focusX) / dx);
+            if (dx < 0) length = Math.min(length, (left - 11 - focusX) / dx);
+            if (dy > 0) length = Math.min(length, (bottom + 11 - focusY) / dy);
+            if (dy < 0) length = Math.min(length, (Math.min(top, focusY - 12) - 11 - focusY) / dy);
+            float wide = 2.6f + 1.6f * shine + 5 * flash;
+            float peak = Math.min(255, (130 + 125 * shine + 90 * flash) * strength);
+            for (int part = 0; part < 4; part++) {
+                float from = part / 4f, to = (part + 1) / 4f;
+                int near = argb(light, (int) (peak * (1 - from) * (1 - from * 0.4f)));
+                int far = argb(light, (int) (peak * (1 - to) * (1 - to * 0.4f)));
+                float w0 = wide * (0.6f + 0.6f * from), w1 = wide * (0.6f + 0.6f * to);
+                float x0 = focusX + dx * length * from, y0 = focusY + dy * length * from;
+                float x1 = focusX + dx * length * to, y1 = focusY + dy * length * to;
+                for (int side = -1; side <= 1; side += 2) {
+                    mesh.quad(x0, y0, near, x1, y1, far, x1 - dy * w1 * side, y1 + dx * w1 * side, argb(light, 0), x0 - dy * w0 * side, y0 + dx * w0 * side, argb(light, 0));
+                }
+            }
         }
     }
 
+    /** A wide arc of light that spreads from an enchanted item across the card, slower the further it gets. */
     private void shimmer() {
         if (!config.has(Effect.SHIMMER) || !foil) return;
-        int tint = mix(color, 0xFFFFFF, 0.55f);
-        int light = argb(tint, (int) Math.min(60 * config.amount, 255));
-        int none = argb(tint, 0);
-        float height = bottom - top - 2;
-        float sweep = left - 30 + now % 3600 / 1700f * (right - left + height * 0.5f + 60);
-        // Thinner slices where a round corner would otherwise cut the light into steps.
-        int rows = Math.max(1, (int) height / (round > 1 ? 1 : 2));
+        int tint = mix(color, 0xFFFFFF, 0.35f);
+        float cy = (top + bottom) / 2;
+        float reach = Math.max(right - focusX, focusX - left) + 40;
+        float phase = now % 5200 / 5200f;
+        float radius = reach * (1 - (1 - phase) * (1 - phase));
+        int light = argb(tint, panel((int) Math.min(80 * config.amount * Math.min(1, phase * 6) * Math.min(1, (1 - phase) * 4), 255)));
+        float wide = 34;
+        float height = bottom - top;
+        int rows = Math.max(1, Mth.ceil(height));
         float step = height / rows;
         for (int i = 0; i < rows; i++) {
-            float x = sweep - i * step * 0.5f;
-            float y = top + 1 + i * step;
-            band(x - 13, x, y, y + step, none, light);
-            band(x, x + 13, y, y + step, light, none);
+            float y0 = top + i * step, y1 = y0 + step;
+            float a = arc(radius, y0 - cy), b = arc(radius, y1 - cy);
+            sweep(focusX + a, focusX + b, y0, y1, wide, light);
+            sweep(focusX - a, focusX - b, y0, y1, -wide, light);
         }
     }
 
-    private void band(float x0, float x1, float y0, float y1, int from, int to) {
-        // Near a rounded corner the row is shorter than the card.
-        float middle = (y0 + y1) / 2;
-        float near = Math.max(0, round - Math.min(middle - top, bottom - middle));
-        float in = 1 + round - Mth.sqrt(Math.max(0, round * round - near * near));
-        float a = Mth.clamp(x0, left + in, right - in);
-        float b = Mth.clamp(x1, left + in, right - in);
-        if (b <= a) return;
-        int start = blend(from, to, (a - x0) / (x1 - x0));
-        int end = blend(from, to, (b - x0) / (x1 - x0));
-        mesh.horizontal(a, y0, b, y1, start, end);
+    private static float arc(float radius, float dy) {
+        return Mth.sqrt(Math.max(0, radius * radius - dy * dy));
     }
 
+    /** One row of the arc, bright at its edge and fading outwards. */
+    private void sweep(float x0, float x1, float y0, float y1, float wide, int light) {
+        float middle = (y0 + y1) / 2;
+        float near = Math.max(0, round - Math.min(middle - top, bottom - middle));
+        float in = round - Mth.sqrt(Math.max(0, round * round - near * near));
+        float from = left + in, to = right - in;
+        float a0 = Mth.clamp(x0, from, to), a1 = Mth.clamp(x0 + wide, from, to);
+        float b0 = Mth.clamp(x1, from, to), b1 = Mth.clamp(x1 + wide, from, to);
+        if (a0 == a1 && b0 == b1) return;
+        int none = light & 0xFFFFFF;
+        mesh.quad(a0, y0, blend(light, none, (a0 - x0) / wide), a1, y0, blend(light, none, (a1 - x0) / wide),
+                b1, y1, blend(light, none, (b1 - x1) / wide), b0, y1, blend(light, none, (b0 - x1) / wide));
+    }
+
+    /** Thin streaks that glide across the card, and small stars around the item. */
     private void sparkles() {
-        if (!config.has(Effect.SPARKLES)) return;
-        int count = (int) ((foil ? Math.max(kind.sparkles, 8) : kind.sparkles) * config.amount);
+        if (!config.has(Effect.SPARKLES) || kind.sparkles == 0) return;
+        streaks();
+    }
+
+    private void streaks() {
+        int count = Math.round((foil ? Math.max(kind.sparkles, 8) : kind.sparkles) * 0.4f * config.amount);
         // Dungeons has its embers too.
-        if (config.theme == Theme.DUNGEONS) count = (count + 2) / 3;
+        if (config.theme == Theme.DUNGEONS) count = (count + 1) / 2;
         float width = right - left;
         float height = bottom - top;
+        int tail = argb(color, 0);
         for (int i = 0; i < count; i++) {
-            float time = now % 100000000 / 10f / (110 + noise(i, 3) * 120) + noise(i, 4);
+            float time = now % 100000000 / (1300 + noise(i, 3) * 900) + noise(i, 4);
             long cycle = (long) time;
             float phase = time - cycle;
-            float along = noise(cycle * 31 + i, 5) * (width + height) * 2;
-            float x = right;
-            float y = top + along - width * 2 - height;
-            if (along < width) {
-                x = left + along;
-                y = top;
-            } else if (along < width * 2) {
-                x = left + along - width;
-                y = bottom;
-            } else if (along < width * 2 + height) {
-                x = left;
-                y = top + along - width * 2;
-            }
-
-            // Rounded corners have nothing to sit on at their very tip.
-            if (y == top || y == bottom) x = Mth.clamp(x, left + round, right - round);
-            else y = Mth.clamp(y, top + round, bottom - round);
-
+            long seed = cycle * 31 + i;
+            float angle = (noise(seed, 5) - 0.5f) * 1.3f;
+            float dx = Mth.cos(angle) * (noise(seed, 6) < 0.5f ? 1 : -1);
+            float dy = Mth.sin(angle);
+            float path = Math.min(26, width * 0.4f);
             float fade = Mth.sin(phase * Mth.PI);
-            int tint = argb(color, (int) (255 * fade));
-            int core = argb(mix(color, 0xFFFFFF, 0.8f), (int) (255 * fade));
-            if (kind == Kind.CURSED) {
-                y += phase * phase * 13;
-                mesh.vertical(x, y - 3, x + 1, y + 1, argb(color, 0), tint);
-                continue;
-            }
-
-            y -= phase * 10;
-            int px = (int) x;
-            int py = (int) y;
-            mesh.rect(px, py, px + 1, py + 1, i % 3 == 0 ? core : tint);
+            float length = 15 * fade;
+            float x = left + 4 + Math.abs(Math.min(dx, 0)) * path + noise(seed, 7) * (width - 8 - path * Math.abs(dx)) + dx * path * phase;
+            float y = top + 4 + noise(seed, 8) * (height - 8) + dy * path * (phase - 0.5f);
+            if (y < top + 3 || y > bottom - 3 || x < left + 3 || x > right - 3) continue;
+            float backX = Mth.clamp(x - dx * length, left + 2, right - 2), backY = Mth.clamp(y - dy * length, top + 2, bottom - 2);
+            int head = argb(mix(color, 0xFFFFFF, 0.65f), (int) (225 * fade));
+            float thick = 0.6f;
+            mesh.quad(backX, backY, tail, backX, backY, tail, x + dy * thick, y - dx * thick, head, x - dy * thick, y + dx * thick, head);
         }
     }
 

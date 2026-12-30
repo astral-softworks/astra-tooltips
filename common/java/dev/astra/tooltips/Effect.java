@@ -5,6 +5,7 @@ import java.util.Locale;
 /** The effects every theme can wear. Each theme remembers its own switches and starts with the ones it was drawn with. */
 public enum Effect {
     GLOW,
+    WAVES,
     SPARKLES,
     RAYS,
     SHIMMER;
@@ -16,7 +17,7 @@ public enum Effect {
     boolean builtInto(Theme theme) {
         boolean ornate = theme == Theme.DUNGEONS || theme == Theme.BEDROCK;
         return switch (this) {
-            case GLOW, SHIMMER -> ornate || theme == Theme.ASTRA;
+            case GLOW, WAVES, SHIMMER -> ornate || theme == Theme.ASTRA;
             case SPARKLES, RAYS -> ornate;
         };
     }

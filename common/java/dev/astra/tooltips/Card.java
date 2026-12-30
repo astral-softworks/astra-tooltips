@@ -176,6 +176,11 @@ public final class Card implements ClientTooltipComponent {
         return modelHeight;
     }
 
+    /** Whether the panel itself carries the item, rather than a slot on it. */
+    boolean staged() {
+        return side > 0 || vanilla;
+    }
+
     public int focusX() {
         return side > 0 ? modelWidth / 2 : badge / 2;
     }
@@ -216,6 +221,10 @@ public final class Card implements ClientTooltipComponent {
         }
         if (icon) {
             Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
+            if (side == 0 && !Tooltips.old()) {
+                int room = Painter.padX();
+                Painter.shine(graphics, Kind.of(stack), Tooltips.color(), x + badge / 2f, y + badge / 2f, x - room, y - room, x + width + room, y + content + room, Tooltips.alpha(), Tooltips.now());
+            }
             int text = x + badge + space();
             int middle = y + badge / 2;
             title.extractText(graphics, font, text, label == null ? middle - 4 : middle - 9);
@@ -355,7 +364,7 @@ public final class Card implements ClientTooltipComponent {
         var pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(x, y);
-        pose.scale(scale, scale);
+        pose.scale(scale * Tooltips.flip(), scale);
         graphics.fakeItem(stack, -8, -8);
         pose.popMatrix();
     }

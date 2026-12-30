@@ -9,10 +9,10 @@ import java.util.Locale;
 public enum Kind {
     COMMON(0, 0),
     UNCOMMON(6, 0),
-    RARE(10, 7),
-    EPIC(16, 11),
-    ENCHANTED(10, 0),
-    CURSED(12, 0);
+    RARE(10, 5),
+    EPIC(16, 6),
+    ENCHANTED(10, 4),
+    CURSED(12, 4);
 
     public final int sparkles;
     public final int rays;

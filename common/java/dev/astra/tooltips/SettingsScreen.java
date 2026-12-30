@@ -62,26 +62,19 @@ public final class SettingsScreen extends TabbedScreen {
     private Page effects() {
         var config = Config.get();
         var page = new Page("Effects");
-        boolean bedrock = config.theme == Theme.BEDROCK;
-        page.add(enabled(onOff("Animation", config.animation, "Fading, sliding and moving letters; sparkles and light rays keep moving without it.", v -> config.animation = v)));
-        page.add(when(onOff("Pop", config.popup, "The item bounces into place when its card appears. Needs Animation.", v -> config.popup = v),
+        page.add(enabled(onOff("Animation", config.animation, "Fading, sliding and moving letters; the effects below keep moving without it.", v -> config.animation = v)));
+        page.add(when(onOff("Pop", config.popup, "The item flips and bounces into place when its card appears. Needs Animation.", v -> config.popup = v),
                 () -> config.enabled && config.animation));
-        page.add(effect("Glow", Effect.GLOW, config.theme == Theme.ASTRA || bedrock
-                ? "Colored light on every card, stronger on rarer items."
-                : "Colored light around the card on items above common."));
-        page.add(effect("Sparkles", Effect.SPARKLES, "Small glints on items above common, more the rarer they are."));
-        page.add(effect("Light rays", Effect.RAYS, bedrock
-                ? "Beams of light on rare and epic items, and ribbons on anything above common."
-                : "Beams of light on rare and epic items."));
-        page.add(effect("Shimmer", Effect.SHIMMER, config.theme == Theme.ASTRA
-                ? "Enchanted items only: their glow moves more, or without Glow a band of light sweeps across."
-                : "A band of light that sweeps across enchanted items."));
+        page.add(effect("Glow", Effect.GLOW, "Colored light along the inside of the card's frame."));
+        page.add(effect("Waves", Effect.WAVES, "Slow veils of light that drift over items above common."));
+        page.add(effect("Sparkles", Effect.SPARKLES, "Thin streaks and small stars on items above common, more the rarer they are."));
+        page.add(effect("Light rays", Effect.RAYS, "Soft beams behind rare, epic and enchanted items, with a flash as the card opens."));
+        page.add(effect("Shimmer", Effect.SHIMMER, "An arc of light that spreads over enchanted items."));
         // Besides the switches above, it sets how strong Astra's ripple is and how many floaties Cozy has.
-        page.add(when(slider("Effect strength", config.amount, 0f, 2f, "How strong the glow, sparkles, light rays and shimmer are.", v -> config.amount = v),
+        page.add(when(slider("Effect strength", config.amount, 0f, 2f, "How strong all of the effects above are.", v -> config.amount = v),
                 () -> config.enabled && (Arrays.stream(Effect.values()).anyMatch(config::has)
                         || config.theme == Theme.ASTRA && config.animation
                         || config.theme == Theme.COZY && config.cozyFloaties != Cozy.Bits.NONE)));
-        page.add(enabled(onOff("Enchantment effects", config.enchantEffects, "Gives enchantment names their own colors and little animations.", v -> config.enchantEffects = v)));
         return page;
     }
 
@@ -111,6 +104,7 @@ public final class SettingsScreen extends TabbedScreen {
         page.add(when(cycle("Rarity label", config.hideRarity, List.of(Config.HideRarity.values()), v -> v.title,
                 jade ? "Jade never names the rarity." : "The rarity written on the card; outside Enhanced Vanilla it needs Item icon.", v -> config.hideRarity = v),
                 () -> config.enabled && !jade && (config.theme == Theme.VANILLA || config.icon)));
+        page.add(enabled(onOff("Enchantment effects", config.enchantEffects, "Gives enchantment names their own colors and little animations.", v -> config.enchantEffects = v)));
         page.add(enabled(onOff("Stat icons", config.statIcons, "Small pictures in front of lines like attack damage and armor.", v -> config.statIcons = v)));
         return page;
     }

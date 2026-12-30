@@ -209,6 +209,22 @@ public final class Tooltips {
         return closing ? alpha * alpha : 1;
     }
 
+    static long now() {
+        return time;
+    }
+
+    /** How long the item has been on the card. */
+    static long age() {
+        return time - changed;
+    }
+
+    /** The item turns around its own axis once and a half as it pops in, so this is how wide it looks. */
+    static float flip() {
+        if (!Config.get().animation || !Config.get().popup || closing || old) return 1;
+        float t = 1 - Mth.clamp(age() / 460f, 0, 1);
+        return Math.max(0.08f, Math.abs(Mth.cos(Mth.PI * 1.5f * t * t)));
+    }
+
     public static float pop(int delay, int length) {
         if (!Config.get().animation) return 1;
         float t = Mth.clamp((time - changed - delay) / (float) length, 0, 1) - 1;
@@ -346,11 +362,13 @@ public final class Tooltips {
             float body = height - (full - card.content());
             int lift = Config.get().theme == Theme.VANILLA ? 3 : 0;
             Painter.bare();
+            Painter.stage();
             Painter.draw(graphics, kind, foil, color(), x, y - lift, card.modelWidth(), box + lift, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
             if (lift > 0) Painter.shape(0);
             Painter.draw(graphics, kind, foil, color(), x + split, y, width - split, body, 10, 10, alpha, now);
         } else {
             if (card != null) Painter.shape(Math.max(0, card.head() + headShift));
+            if (card != null && card.staged()) Painter.stage();
             Painter.draw(graphics, kind, foil, color(), x, y, width, height, focusX, focusY, alpha, now);
         }
     }

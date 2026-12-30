@@ -151,6 +151,7 @@ public final class Config {
         // The single switches from before each theme had its own still turn things off.
         boolean before = switch (effect) {
             case GLOW -> glow;
+            case WAVES -> true;
             case SPARKLES -> sparkles;
             case RAYS -> rays;
             case SHIMMER -> shimmer;
