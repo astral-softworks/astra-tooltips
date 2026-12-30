@@ -85,10 +85,7 @@ final class Effects {
 
     private void play(String id) {
         switch (id) {
-            case "sharpness" -> {
-                sweep(2.8f, 0, 16, 0xE8F0FF, 0.3f);
-                sweep(2.8f, 0.09f, 3, 0xFFFFFF, 0.55f);
-            }
+            case "sharpness" -> crits(0xF0FAFF, 0x90C8FF);
             case "smite" -> {
                 topGlow(0xFFD860, 0.22f + 0.08f * Mth.sin(t * 1.7f), 0.5f);
                 drift(7, 3.2f, -1, 0, 0xFFE890, 2.2f, 0.75f, 1);
@@ -106,7 +103,7 @@ final class Effects {
                 bottomGlow(0x30E890, 0.16f, 0.35f);
                 drift(9, 3f, -1, 2, 0x60FFA8, 2.2f, 0.75f, 4);
             }
-            case "unbreaking" -> lattice(0xC4DCFF);
+            case "unbreaking" -> plating(0xD8E8FF);
             case "mending" -> gather(14, 2.4f, 0.5f, 0.5f, 0x90FF50, 2f, 0.8f);
             case "looting" -> drift(10, 3f, 1, 2, 0xFFC830, 2.1f, 0.75f, 5);
             case "fire_aspect" -> {
@@ -255,7 +252,7 @@ final class Effects {
             }
             case "protection" -> {
                 edge(1, 0, 1, 0x78A8FF, 0.3f + 0.08f * Mth.sin(t * 1.5f), 6);
-                sweep(3.4f, 0, 14, 0xB8D4FF, 0.28f);
+                edge(2, 0.09f, 0.22f, 0xD0E4FF, 0.55f, 8);
             }
             case "fire_protection" -> {
                 topGlow(0xFFA850, 0.3f + 0.06f * Mth.sin(t * 2), 0.3f);
@@ -342,28 +339,66 @@ final class Effects {
         }
     }
 
-    // A faint honeycomb, like hardened plating, that shows up where a band of light passes over it.
-    private void lattice(int color) {
-        float side = 7.5f;
-        float tall = side * Mth.sqrt(3);
-        float slant = h * 0.4f;
-        float p = cycle(3.2f, 0);
-        float center = -40 + p / 0.75f * (w + slant + 80);
-        for (int column = 0; column * side * 1.5f < w + side; column++) {
-            for (int row = 0; row * tall < h + tall; row++) {
-                float cx = column * side * 1.5f;
-                float cy = row * tall + (column % 2) * tall / 2;
-                // Three edges of each cell draw the whole comb once.
-                for (int i = 0; i < 3; i++) {
-                    float a = i * Mth.PI / 3, b = (i + 1) * Mth.PI / 3;
-                    float x0 = cx + Mth.cos(a) * side, y0 = cy + Mth.sin(a) * side;
-                    float x1 = cx + Mth.cos(b) * side, y1 = cy + Mth.sin(b) * side;
-                    float d = ((x0 + x1) / 2 + slant * (y0 + y1) / 2 / h - center) / 26;
-                    float light = 0.035f + 0.6f * (float) Math.exp(-d * d);
-                    streak(x0, y0, x1, y1, 0.8f, color, light, light);
+    // Bevelled blocks like armor plating: the corners stay plated and a stepped wave lights the rest.
+    private void plating(int color) {
+        float cell = 8;
+        int columns = Math.max(1, (int) Math.ceil(w / cell));
+        int rows = Math.max(1, (int) Math.ceil(h / cell));
+        float wave = cycle(3f, 0) / 0.7f * (columns + rows + 6) - 3;
+        for (int column = 0; column < columns; column++) {
+            for (int row = 0; row < rows; row++) {
+                int fromSide = Math.min(column, columns - 1 - column);
+                int fromEnd = Math.min(row, rows - 1 - row);
+                float light = Math.max(0, 1 - Math.abs(column + row - wave) / 2.5f) * 0.75f;
+                if (fromSide + fromEnd < 2) light = Math.max(light, fromSide + fromEnd == 0 ? 0.65f : 0.4f);
+                // Stepped brightness keeps it looking like pixel art.
+                light = Math.round(light * 4) / 4f;
+                if (light <= 0) continue;
+                float x = column * cell, y = row * cell;
+                pixels(x, y, cell, cell, color, light * 0.12f);
+                pixels(x, y, cell - 1, 1, color, light * 0.6f);
+                pixels(x, y + 1, 1, cell - 2, color, light * 0.6f);
+                pixels(x + 1, y + cell - 1, cell - 1, 1, 0x000000, light * 0.55f);
+                pixels(x + cell - 1, y + 1, 1, cell - 2, 0x000000, light * 0.55f);
+                pixels(x + 2, y + 2, 1, 1, 0xFFFFFF, light * 0.5f);
+            }
+        }
+    }
+
+    // Critical hit stars that pop up one after another.
+    private void crits(int color, int tip) {
+        for (int i = 0; i < count(7); i++) {
+            float turns = t / 1.3f + rnd(i, 70);
+            float p = turns - Mth.floor(turns);
+            if (p > 0.55f) continue;
+            int turn = Mth.floor(turns);
+            float x = Mth.floor(5 + rnd(i * 31 + turn, 71) * (w - 10));
+            float y = Mth.floor(5 + rnd(i * 31 + turn, 72) * (h - 10) - p * 6);
+            float alpha = p < 0.35f ? 0.9f : (0.55f - p) / 0.2f * 0.9f;
+            int size = p < 0.08f ? 1 : p < 0.3f ? 3 : 2;
+            pixels(x, y, 1, 1, 0xFFFFFF, alpha);
+            for (int step = 1; step <= size; step++) {
+                int shade = step == size ? tip : color;
+                if ((i & 1) == 0) {
+                    pixels(x - step, y, 1, 1, shade, alpha);
+                    pixels(x + step, y, 1, 1, shade, alpha);
+                    pixels(x, y - step, 1, 1, shade, alpha);
+                    pixels(x, y + step, 1, 1, shade, alpha);
+                } else {
+                    pixels(x - step, y - step, 1, 1, shade, alpha);
+                    pixels(x + step, y - step, 1, 1, shade, alpha);
+                    pixels(x - step, y + step, 1, 1, shade, alpha);
+                    pixels(x + step, y + step, 1, 1, shade, alpha);
                 }
             }
         }
+    }
+
+    // A hard edged square, cut to the outline.
+    private void pixels(float x, float y, float width, float height, int color, float alpha) {
+        if (alpha <= 0.01f) return;
+        int shade = argb(color, alpha);
+        edgeQuad(x, y, shade, x, y + height, shade, x + width, y + height, shade, x + width, y, shade);
     }
 
     // Two glowing chains across the panel that draw tight with a double pulse.
@@ -533,66 +568,52 @@ final class Effects {
 
     // Glows running around the inside of the border. A length of 1 lights the whole way round.
     private void edge(int heads, float speed, float length, int color, float alpha, float depth) {
-        for (int i = 0; i < heads; i++) light(t * speed + i / (float) heads, length, color, alpha, depth);
+        float[] at = new float[heads];
+        for (int i = 0; i < heads; i++) at[i] = t * speed + i / (float) heads;
+        halo(at, length, color, alpha, depth);
     }
 
+    // One glow, placed by how far round the border it is, clockwise from the top left.
     private void light(float at, float length, int color, float alpha, float depth) {
-        float around = (w + h) * 2;
-        int parts = Math.max(12, (int) (around * Math.min(length, 1) / 3));
-        boolean whole = length >= 1;
-        float[] last = null;
-        float lastLight = 0;
-        for (int i = 0; i <= parts; i++) {
-            float u = i / (float) parts;
-            float[] point = border((at + (u - 0.5f) * length) * around);
-            float light = whole ? alpha : alpha * Mth.square(Mth.sin(u * Mth.PI));
-            if (i > 0) {
-                float x0 = last[0], y0 = last[1], x1 = point[0], y1 = point[1];
-                edgeQuad(x0, y0, argb(color, lastLight), x0 + last[2] * depth, y0 + last[3] * depth, argb(color, 0),
-                        x1 + point[2] * depth, y1 + point[3] * depth, argb(color, 0), x1, y1, argb(color, light));
+        halo(new float[]{at}, length, color, alpha, depth);
+    }
+
+    private void halo(float[] heads, float length, int color, float alpha, float depth) {
+        if (alpha <= 0.01f) return;
+        float reach = depth * 1.6f;
+        int columns = Math.max(2, (int) Math.ceil(w / 3));
+        int rows = Math.max(2, (int) Math.ceil(h / 3));
+        int[] above = new int[columns + 1];
+        int[] below = new int[columns + 1];
+        for (int row = 0; row <= rows; row++) {
+            float y = h * row / rows;
+            for (int i = 0; i <= columns; i++) below[i] = argb(color, alpha * shade(w * i / columns, y, heads, length, reach));
+            for (int i = 0; row > 0 && i < columns; i++) {
+                if ((above[i] | above[i + 1] | below[i] | below[i + 1]) >>> 24 == 0) continue;
+                float x0 = w * i / columns, x1 = w * (i + 1) / columns, y0 = h * (row - 1) / rows;
+                edgeQuad(x0, y0, above[i], x0, y, below[i], x1, y, below[i + 1], x1, y0, above[i + 1]);
             }
-            last = point;
-            lastLight = light;
+            int[] swap = above;
+            above = below;
+            below = swap;
         }
     }
 
-    // The point that far clockwise along the rounded outline, with the direction pointing inwards.
-    private float[] border(float distance) {
-        float r = radius;
-        float across = w - r * 2;
-        float down = h - r * 2;
-        float bend = Mth.HALF_PI * r;
-        float around = (across + down + bend * 2) * 2;
-        float d = Mth.positiveModulo(distance / ((w + h) * 2) * around, around);
-        for (int side = 0; side < 4; side++) {
-            float straight = side % 2 == 0 ? across : down;
-            float angle = -Mth.HALF_PI + side * Mth.HALF_PI;
-            float nx = Math.round(Mth.cos(angle)), ny = Math.round(Mth.sin(angle));
-            if (d <= straight) {
-                float x = switch (side) {
-                    case 0 -> r + d;
-                    case 1 -> w;
-                    case 2 -> w - r - d;
-                    default -> 0;
-                };
-                float y = switch (side) {
-                    case 0 -> 0;
-                    case 1 -> r + d;
-                    case 2 -> h;
-                    default -> h - r - d;
-                };
-                return new float[]{x, y, -nx, -ny};
-            }
-            d -= straight;
-            if (d <= bend) {
-                float turn = angle + d / bend * Mth.HALF_PI;
-                float cx = side == 0 || side == 1 ? w - r : r;
-                float cy = side == 0 || side == 3 ? r : h - r;
-                return new float[]{cx + Mth.cos(turn) * r, cy + Mth.sin(turn) * r, -Mth.cos(turn), -Mth.sin(turn)};
-            }
-            d -= bend;
+    private float shade(float x, float y, float[] heads, float length, float reach) {
+        // Rounder than the outline itself, so the glow has no corners inside it.
+        float round = Math.min(Math.max(radius, reach), Math.min(w, h) / 2);
+        float qx = Math.abs(x - w / 2) - (w / 2 - round), qy = Math.abs(y - h / 2) - (h / 2 - round);
+        float inside = -(Mth.length(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - round);
+        float near = Mth.square(1 - Mth.clamp(inside / reach, 0, 1));
+        if (near <= 0 || length >= 1) return near;
+        float around = (float) (Mth.atan2((y - h / 2) / h, (x - w / 2) / w) / Mth.TWO_PI) + 0.375f;
+        float best = 0;
+        for (float head : heads) {
+            float away = around - head;
+            away = Math.abs(away - Math.round(away));
+            if (away < length / 2) best = Math.max(best, Mth.square(Mth.cos(away / length * Mth.PI)));
         }
-        return new float[]{r, 0, 0, 1};
+        return near * best;
     }
 
     // A round, soft light with a brighter heart.
