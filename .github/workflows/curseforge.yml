@@ -42,7 +42,8 @@ jobs:
               displayName: $name,
               gameVersionNames: [$minecraft, $loader, "Client"],
               releaseType: "release"
-            }')
+            }
+            + if $loader == "Fabric" then {relations: {projects: [{slug: "fabric-api", type: "requiredDependency"}]}} else {} end')
             curl --fail-with-body -sS -H "X-Api-Token: $TOKEN" \
               --form-string "metadata=$metadata" -F "file=@$jar" \
               "https://minecraft.curseforge.com/api/projects/$PROJECT/upload-file"
