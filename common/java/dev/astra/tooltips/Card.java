@@ -65,7 +65,8 @@ public final class Card implements ClientTooltipComponent {
         title = vanilla || cozy
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(tint)).getVisualOrderText())
                 : lines.getFirst();
-        solid = models && config.preview && !config.flat && Preview.has(stack);
+        var view = config.view();
+        solid = models && (view == Config.View.MODEL || view == Config.View.SPLIT) && Preview.has(stack);
         icon = !vanilla && config.icon;
         boolean astra = config.theme == Theme.ASTRA || cozy;
         badge = config.theme == Theme.JADE ? 20 : BADGE;
@@ -80,14 +81,15 @@ public final class Card implements ClientTooltipComponent {
         else if (durability()) content += gap / 2 + 3;
         content -= lead;
         for (var line : body) content += line.getHeight(font);
-        // A bundle ends in empty rows of its own.
-        int tail = !body.isEmpty() && body.getLast() instanceof ClientBundleTooltip ? 3 : 0;
+        // A bundle ends in empty rows of its own. What is left under its bar matches the room beside it.
+        int tail = !body.isEmpty() && body.getLast() instanceof ClientBundleTooltip ? 3 - Painter.bundleInset() : 0;
         content -= tail;
         // A line of text carries empty rows under its letters, which would make the bottom look deeper than the top.
         if (!body.isEmpty()) content -= 1;
         else if (bar && config.theme == Theme.BEDROCK) content += 1;
         // Tooltips keep to the frame alone unless the item is asked for. The hotbar card always shows it.
-        head = !vanilla || !config.preview || models && !config.vanillaItem || solid && config.separate ? 0 : solid ? 40 : 22;
+        boolean bare = models && (view == Config.View.OFF || view == Config.View.SPLIT);
+        head = !vanilla || bare ? 0 : solid ? 40 : 22;
         heading = type != null ? HEADING : durability() ? 15 : 9;
         if (vanilla) {
             // Keeps as much room under the last thing on the card as there is above the name.
@@ -103,7 +105,7 @@ public final class Card implements ClientTooltipComponent {
         content -= overflow;
 
         boolean model = solid;
-        boolean separate = model && config.separate;
+        boolean separate = model && view == Config.View.SPLIT;
         boolean centered = config.theme == Theme.DUNGEONS || config.theme == Theme.BEDROCK;
         modelHeight = vanilla && !separate ? head : Math.clamp(content, SMALLEST, Preview.HEIGHT);
         modelWidth = vanilla && !separate ? head : Preview.WIDTH * modelHeight / Preview.HEIGHT | (separate && centered ? 1 : 0);
@@ -127,7 +129,7 @@ public final class Card implements ClientTooltipComponent {
     static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font, boolean models, boolean brief) {
         var config = Config.get();
         if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
-        boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.theme != Theme.COZY && config.hideRarity == Config.HideRarity.NOTHING
+        boolean plain = !config.icon && config.view() == Config.View.OFF && config.theme != Theme.VANILLA && config.theme != Theme.COZY && config.hideRarity == Config.HideRarity.NOTHING
                 && !(config.theme != Theme.ASTRA && stack.isDamageableItem())
                 && !(config.statIcons && stack.has(DataComponents.ATTRIBUTE_MODIFIERS) && !stack.get(DataComponents.ATTRIBUTE_MODIFIERS).modifiers().isEmpty())
                 && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());

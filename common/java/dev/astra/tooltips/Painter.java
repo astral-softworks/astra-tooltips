@@ -107,7 +107,7 @@ public final class Painter {
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         head = -1;
         bare = false;
-        ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha);
+        ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
     }
 
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
@@ -146,63 +146,168 @@ public final class Painter {
     /** A small pixel bar for the themes without a line of their own, green when new and red when nearly broken. */
     public static void durability(GuiGraphicsExtractor graphics, int x, int y, int width, Kind kind, int color, float alpha) {
         var theme = Config.get().theme;
+        float level = Tooltips.level();
+        // The same colors as the bar under a worn item in the inventory.
+        int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
         if (theme == Theme.BEDROCK) {
-            gilded(graphics, x, y, width, kind, color, alpha);
+            int end = x + 2 + Math.round((width - 4) * level);
+            gilded(graphics, x, y, width, 3, kind, color, fill, Math.max(end, x + 4), alpha);
             return;
         }
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
-        int frame = switch (theme) {
-            case JADE -> 0x383838;
-            default -> 0x050405;
-        };
-        float level = Tooltips.level();
-        mesh.rect(x + 1, y, x + width - 1, y + 1, argb(frame, 255));
-        mesh.rect(x + 1, y + 4, x + width - 1, y + 5, argb(frame, 255));
-        mesh.rect(x, y + 1, x + 1, y + 4, argb(frame, 255));
-        mesh.rect(x + width - 1, y + 1, x + width, y + 4, argb(frame, 255));
-        mesh.rect(x + 1, y + 1, x + width - 1, y + 4, argb(0x201C22, 255));
-        // The same colors as the bar under a worn item in the inventory.
-        int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
         int end = x + 1 + Math.max(1, Math.round((width - 2) * level));
-        mesh.rect(x + 1, y + 1, end, y + 2, argb(mix(fill, 0xFFFFFF, 0.4f), 255));
-        mesh.rect(x + 1, y + 2, end, y + 3, argb(fill, 255));
-        mesh.rect(x + 1, y + 3, end, y + 4, argb(mix(fill, 0x000000, 0.3f), 255));
         // Dungeons splits its bar into blocks.
-        if (theme == Theme.DUNGEONS) {
-            for (int notch = x + 8; notch < x + width - 3; notch += 7) mesh.rect(notch, y + 1, notch + 1, y + 4, argb(frame, 255));
-        }
+        framed(mesh, x, y, width, 5, frame(theme), end, fill, true, theme == Theme.DUNGEONS ? 7 : 0);
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
+    private static int frame(Theme theme) {
+        return theme == Theme.JADE ? 0x383838 : 0x050405;
+    }
+
+    /** A framed bar with cut corners, filled up to the end. */
+    private static void framed(Mesh mesh, int x, int y, int width, int height, int frame, int end, int fill, boolean shaded, int step) {
+        tile(mesh, x, y, width, height, argb(frame, 255), argb(0x201C22, 255));
+        if (end > x + 1) {
+            mesh.rect(x + 1, y + 1, end, y + height - 1, argb(fill, 255));
+            if (shaded) {
+                mesh.rect(x + 1, y + 1, end, y + 2, argb(mix(fill, 0xFFFFFF, 0.4f), 255));
+                mesh.rect(x + 1, y + height - 2, end, y + height - 1, argb(mix(fill, 0x000000, 0.3f), 255));
+            }
+        }
+        if (step <= 0) return;
+        for (int notch = x + 8; notch < x + width - 3; notch += step) mesh.rect(notch, y + 1, notch + 1, y + height - 1, argb(frame, 255));
+    }
+
+    private static void tile(Mesh mesh, int x, int y, int width, int height, int frame, int back) {
+        border(mesh, x, y, width, height, frame);
+        mesh.rect(x + 1, y + 1, x + width - 1, y + height - 1, back);
+    }
+
+    private static void border(Mesh mesh, int x, int y, int width, int height, int color) {
+        mesh.rect(x + 1, y, x + width - 1, y + 1, color);
+        mesh.rect(x + 1, y + height - 1, x + width - 1, y + height, color);
+        mesh.rect(x, y + 1, x + 1, y + height - 1, color);
+        mesh.rect(x + width - 1, y + 1, x + width, y + height - 1, color);
+    }
+
     /** Bedrock's bar has pointed ends and wears the same trim and dark outline as the card's ornaments. */
-    private static void gilded(GuiGraphicsExtractor graphics, int x, int y, int width, Kind kind, int color, float alpha) {
-        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 1, width, 7), alpha);
+    private static void gilded(GuiGraphicsExtractor graphics, int x, int y, int width, int rows, Kind kind, int color, int fill, int end, float alpha) {
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 1, width, rows + 4), alpha);
         int trim = kind == Kind.COMMON ? mix(color, 0xFFFFFF, 0.45f) : trim(kind, color);
         int light = argb(trim, 255);
         int shade = argb(mix(trim, 0x000000, 0.35f), 255);
         int outline = argb(0x0A0610, 255);
-        float level = Tooltips.level();
-        int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
-        // From tip to tip of the longest row, so that a new item fills the bar right into its point.
-        int end = x + 2 + Math.round((width - 4) * level);
-        // How far in from the tips each row of the inside starts.
-        int[] in = {3, 2, 3};
-        for (int row = 0; row < 3; row++) {
-            int left = x + in[row];
-            int right = x + width - in[row];
+        for (int row = 0; row < rows; row++) {
+            // How far in from the tips each row of the inside starts.
+            int in = 2 + Math.abs(row - rows / 2);
+            int left = x + in;
+            int right = x + width - in;
             int line = y + 1 + row;
             mesh.rect(left - 2, line, left - 1, line + 1, outline);
             mesh.rect(right + 1, line, right + 2, line + 1, outline);
             mesh.rect(left - 1, line, left, line + 1, light);
             mesh.rect(right, line, right + 1, line + 1, light);
             mesh.rect(left, line, right, line + 1, argb(mix(color, 0x100110, 0.8f), 255));
-            int shown = Math.min(Math.max(end, x + 4), right);
-            mesh.rect(left, line, shown, line + 1, argb(row == 0 ? mix(fill, 0xFFFFFF, 0.45f) : row == 2 ? mix(fill, 0x000000, 0.3f) : fill, 255));
+            int shown = Math.min(end, right);
+            mesh.rect(left, line, shown, line + 1, argb(row == 0 ? mix(fill, 0xFFFFFF, 0.45f) : row == rows - 1 ? mix(fill, 0x000000, 0.3f) : fill, 255));
         }
-        mesh.rect(x + 3, y - 1, x + width - 3, y, outline);
-        mesh.rect(x + 3, y, x + width - 3, y + 1, light);
-        mesh.rect(x + 3, y + 4, x + width - 3, y + 5, shade);
-        mesh.rect(x + 3, y + 5, x + width - 3, y + 6, outline);
+        int tip = x + 2 + rows / 2;
+        int far = x + width - 2 - rows / 2;
+        mesh.rect(tip, y - 1, far, y, outline);
+        mesh.rect(tip, y, far, y + 1, light);
+        mesh.rect(tip, y + rows + 1, far, y + rows + 2, shade);
+        mesh.rect(tip, y + rows + 2, far, y + rows + 3, outline);
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    /** How far a bundle's slots and bar stay in from the sides of its grid. Dungeons and Bedrock reach right to them. */
+    static int bundleInset() {
+        var theme = Config.get().theme;
+        return theme == Theme.DUNGEONS || theme == Theme.BEDROCK ? 0 : 1;
+    }
+
+    /** A bundle's fullness, 13 tall and as wide as its slots. */
+    public static void bundleBar(GuiGraphicsExtractor graphics, int x, int y, float level) {
+        var theme = Config.get().theme;
+        var kind = Kind.of(Tooltips.stack());
+        float alpha = Tooltips.alpha();
+        boolean full = level >= 1;
+        level = Math.min(level, 1);
+        int color = Tooltips.color();
+        int fill = full ? fullColor(theme) : accent(theme, kind, color);
+        x += bundleInset();
+        int width = 96 - bundleInset() * 2;
+        if (theme == Theme.BEDROCK) {
+            int end = level <= 0 ? x : Math.max(x + 2 + Math.round((width - 4) * level), x + 8);
+            gilded(graphics, x, y + 1, width, 9, kind, color, fill, end, alpha);
+            return;
+        }
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 1, width + 2, 15), alpha);
+        int end = level <= 0 ? x : x + 1 + Math.max(1, Math.round((width - 2) * level));
+        if (theme == Theme.ASTRA) {
+            round(mesh, x, y, x + width, y + 13, 6.5f, argb(mix(fill, 0xFFFFFF, 0.5f), 34));
+            // Never narrower than it is tall, so that it stays round.
+            if (level > 0) round(mesh, x + 1.5f, y + 1.5f, x + 1.5f + Math.max(10, (width - 3) * level), y + 11.5f, 5, argb(mix(fill, 0x000000, 0.12f), 215));
+        } else if (theme == Theme.COZY) {
+            CozyArt.bar(mesh, x, y, width, 13, end, fill);
+        } else {
+            framed(mesh, x, y, width, 13, frame(theme), end, fill, theme != Theme.JADE, theme == Theme.DUNGEONS ? 8 : 0);
+        }
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    private static int accent(Theme theme, Kind kind, int color) {
+        // Jade's own dark grey would not show on its track.
+        if (theme == Theme.JADE && color == Theme.JADE.color(kind)) color = mix(Theme.ASTRA.color(kind), 0x000000, 0.2f);
+        if (theme == Theme.BEDROCK && kind == Kind.COMMON) color = mix(color, 0xC0A0FF, 0.4f);
+        // Green is what durability looks like, so green rarities turn teal here.
+        int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
+        return g > r * 1.15f && g > b * 1.15f ? mix(color, 0x2FA8E0, 0.65f) : color;
+    }
+
+    private static int fullColor(Theme theme) {
+        return switch (theme) {
+            case ASTRA -> 0xF27A62;
+            case DUNGEONS -> 0xD9481E;
+            case BEDROCK -> 0xC93A2C;
+            case JADE -> 0xC8552D;
+            case VANILLA -> 0xE0572A;
+            case COZY -> 0xE06A52;
+        };
+    }
+
+    /** Goes behind the item in a bundle. */
+    public static void bundleSlot(GuiGraphicsExtractor graphics, int x, int y, boolean selected) {
+        var theme = Config.get().theme;
+        float alpha = Tooltips.alpha();
+        int color = Tooltips.color();
+        if (theme == Theme.DUNGEONS || theme == Theme.BEDROCK) sprite(graphics, theme, "slot", x, y, 24, 24, color, alpha);
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 1, 26, 26), alpha);
+        switch (theme) {
+            case ASTRA -> round(mesh, x + 1, y + 1, x + 23, y + 23, 7, argb(mix(color, 0xFFFFFF, 0.55f), selected ? 75 : 24));
+            case DUNGEONS, BEDROCK -> {
+                if (selected) mesh.rect(x + 3, y + 3, x + 21, y + 21, argb(mix(color, 0xFFFFFF, 0.5f), 90));
+            }
+            case JADE -> tile(mesh, x + 1, y + 1, 22, 22, argb(0x383838, 255), argb(selected ? 0x3C3C3C : 0x1C1C1C, 255));
+            case VANILLA -> tile(mesh, x + 1, y + 1, 22, 22, argb(mix(0x201C22, color, 0.3f), 255), argb(selected ? mix(0x201C22, color, 0.35f) : 0x1A161D, 255));
+            case COZY -> CozyArt.tile(mesh, Config.get(), x + 1, y + 1, 22, color, selected);
+        }
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    /** Rings the selected slot over its item, leaving the count readable. */
+    public static void bundleSelection(GuiGraphicsExtractor graphics, int x, int y) {
+        var theme = Config.get().theme;
+        int color = Tooltips.color();
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 1, 26, 26), Tooltips.alpha());
+        switch (theme) {
+            case ASTRA -> edge(mesh, x + 1, y + 1, x + 23, y + 23, 7, argb(mix(color, 0xFFFFFF, 0.45f), 235));
+            case DUNGEONS, BEDROCK -> border(mesh, x, y, 24, 24, argb(0xFFFFFF, 255));
+            case JADE -> border(mesh, x + 1, y + 1, 22, 22, argb(0xE0E0E0, 255));
+            case VANILLA -> border(mesh, x + 1, y + 1, 22, 22, argb(mix(color, 0xFFFFFF, 0.4f), 255));
+            case COZY -> border(mesh, x + 1, y + 1, 22, 22, argb(Config.get().color(Cozy.Part.TITLE), 255));
+        }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
@@ -224,14 +329,17 @@ public final class Painter {
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
-    private static void ornaments(GuiGraphicsExtractor graphics, Config config, Kind kind, int color, float left, float top, float right, float bottom, float alpha) {
+    private static void ornaments(GuiGraphicsExtractor graphics, Config config, Kind kind, int color, float left, float top, float right, float bottom, float alpha, long now) {
         var theme = config.theme;
         if (theme == Theme.DUNGEONS) {
             sprite(graphics, theme, "corner_top_left", left - 2, top - 2, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_top_right", right - 7, top - 2, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 7, 9, 9, color, alpha);
             sprite(graphics, theme, "corner_bottom_right", right - 7, bottom - 7, 9, 9, color, alpha);
-            sprite(graphics, theme, "gem", (left + right) / 2 - 4.5f, top - 6, 9, 9, color, alpha);
+            float pulse = config.animation ? 0.5f - 0.5f * Mth.cos(now % 2600 / 2600f * Mth.TWO_PI) : 0;
+            int gem = mix(color, 0xFFFFFF, 0.45f * pulse * Math.min(config.amount, 1));
+            sprite(graphics, theme, "gem", (left + right) / 2 - 4.5f, top - 6, 9, 9, gem, alpha);
+            if (config.animation) gleam(graphics, config, kind, color, left, top, right, alpha, now);
         }
         if (theme == Theme.BEDROCK && kind != Kind.COMMON) {
             int trim = trim(kind, color);
@@ -247,6 +355,45 @@ public final class Painter {
         }
     }
 
+    /** The glint across Dungeons' gem, and now and then a run of light from it along the top of the frame into both corners. */
+    private static void gleam(GuiGraphicsExtractor graphics, Config config, Kind kind, int color, float left, float top, float right, float alpha, long now) {
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle((int) left - 3, (int) top - 7, (int) (right - left) + 7, 16), alpha);
+        float middle = (left + right) / 2;
+        int light = mix(color, 0xFFFFFF, 0.75f);
+        // One slanted line of the gem's face at a time.
+        int glint = (int) (now % 3700 / 45) - 3;
+        for (int dx = -3; dx <= 3; dx++) {
+            int dy = glint - dx;
+            if (Math.abs(dx) + Math.abs(dy) <= 3) {
+                float x = middle - 0.5f + dx, y = top - 2 + dy;
+                mesh.rect(x, y, x + 1, y + 1, argb(0xFFFFFF, (int) (255 * Math.min(config.amount, 1))));
+            }
+        }
+        if (config.has(Effect.GLOW) && kind.ordinal() >= Kind.RARE.ordinal()) {
+            float strength = Math.min(config.amount, 1.4f) * config.opacity();
+            int time = (int) (now % 5600);
+            float half = (right - left) / 2;
+            if (time < 600) {
+                float head = 4 + time / 600f * (half - 5);
+                for (int i = 0; i < 10; i++) {
+                    float at = head - i;
+                    if (at < 4 || at > half - 5) continue;
+                    int tint = argb(light, (int) (255 * (1 - i / 10f) * strength));
+                    mesh.rect(middle + at, top, middle + at + 1, top + 1, tint);
+                    mesh.rect(middle - at - 1, top, middle - at, top + 1, tint);
+                }
+            } else if (time < 1100) {
+                int tint = argb(light, (int) (230 * Mth.square((1100 - time) / 500f) * strength));
+                // The bright pixels of the two top corner pieces.
+                mesh.rect(left - 1, top - 1, left + 4, top, tint);
+                mesh.rect(left - 1, top, left, top + 5, tint);
+                mesh.rect(right - 4, top - 1, right + 1, top, tint);
+                mesh.rect(right, top, right + 1, top + 5, tint);
+            }
+        }
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
     private static void sprite(GuiGraphicsExtractor graphics, Theme theme, String name, float x, float y, int width, int height, int color, float alpha) {
         var id = Identifier.fromNamespaceAndPath("astra_tooltips", theme.name().toLowerCase(Locale.ROOT) + "/" + name);
         graphics.pose().pushMatrix();
@@ -257,20 +404,36 @@ public final class Painter {
 
     private static void badge(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 1, Card.BADGE + 2, Card.BADGE + 2), alpha);
-        float radius = Card.BADGE / 2f;
-        float edge = radius + Tooltips.pixel();
-        float cx = x + radius;
-        float cy = y + radius;
-        int fill = argb(mix(color, 0xFFFFFF, 0.55f), 30);
-        for (int i = 0; i < 48; i++) {
-            float a = i * Mth.TWO_PI / 48;
-            float b = (i + 1) * Mth.TWO_PI / 48;
-            float ax = Mth.cos(a), ay = Mth.sin(a), bx = Mth.cos(b), by = Mth.sin(b);
-            mesh.triangle(cx, cy, fill, cx + ax * radius, cy + ay * radius, fill, cx + bx * radius, cy + by * radius, fill);
-            mesh.quad(cx + ax * radius, cy + ay * radius, fill, cx + ax * edge, cy + ay * edge, argb(fill, 0),
-                    cx + bx * edge, cy + by * edge, argb(fill, 0), cx + bx * radius, cy + by * radius, fill);
-        }
+        round(mesh, x, y, x + Card.BADGE, y + Card.BADGE, Card.BADGE / 2f, argb(mix(color, 0xFFFFFF, 0.55f), 30));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    private static void round(Mesh mesh, float left, float top, float right, float bottom, float radius, int color) {
+        OUTLINE.set(left, top, right, bottom, radius);
+        float cx = (left + right) / 2;
+        float cy = (top + bottom) / 2;
+        float pixel = Tooltips.pixel();
+        int none = color & 0xFFFFFF;
+        for (int i = 0; i < Outline.COUNT; i++) {
+            mesh.triangle(cx, cy, color, OUTLINE.x[i], OUTLINE.y[i], color, OUTLINE.x[i + 1], OUTLINE.y[i + 1], color);
+            mesh.quad(OUTLINE.x[i], OUTLINE.y[i], color, OUTLINE.x(i, pixel), OUTLINE.y(i, pixel), none,
+                    OUTLINE.x(i + 1, pixel), OUTLINE.y(i + 1, pixel), none, OUTLINE.x[i + 1], OUTLINE.y[i + 1], color);
+        }
+    }
+
+    /** A smooth one unit ring just inside the rounded rectangle. */
+    private static void edge(Mesh mesh, float left, float top, float right, float bottom, float radius, int color) {
+        OUTLINE.set(left, top, right, bottom, radius);
+        float pixel = Tooltips.pixel();
+        for (int i = 0; i < Outline.COUNT; i++) {
+            float[] at = {-1 - pixel, -1, 0, pixel};
+            for (int band = 0; band < 3; band++) {
+                int near = band == 0 ? color & 0xFFFFFF : color;
+                int far = band == 2 ? color & 0xFFFFFF : color;
+                mesh.quad(OUTLINE.x(i, at[band]), OUTLINE.y(i, at[band]), near, OUTLINE.x(i, at[band + 1]), OUTLINE.y(i, at[band + 1]), far,
+                        OUTLINE.x(i + 1, at[band + 1]), OUTLINE.y(i + 1, at[band + 1]), far, OUTLINE.x(i + 1, at[band]), OUTLINE.y(i + 1, at[band]), near);
+            }
+        }
     }
 
     private static void wave(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
@@ -485,10 +648,10 @@ public final class Painter {
         mesh.rect(right - 1, top + 1, right, bottom - 1, frame);
         mesh.vertical(left + 1, top + 1, right - 1, bottom - 1, argb(0x1D191C, panel(255)), argb(0x0E0C0E, panel(255)));
 
-        float band = Math.min(top + 22, bottom - 1);
-        mesh.rect(left + 1, top + 1, right - 1, band, argb(color, 150), argb(color, 0), argb(color, 0), argb(color, 25));
+        torchlight();
         rays(focusX, focusY);
         shimmer();
+        embers();
 
         int bright = argb(color, 255);
         int dark = argb(mix(0x050405, color, 0.4f), 255);
@@ -498,6 +661,62 @@ public final class Painter {
         mesh.vertical(right - 1, top + 1, right, bottom - 1, bright, dark);
 
         sparkles();
+    }
+
+    /** The card's color falls from the top like a torch's light, with a little of its warmth pooling at the bottom. */
+    private void torchlight() {
+        boolean lit = config.has(Effect.GLOW);
+        float flicker = 0;
+        if (lit && config.animation) {
+            float time = now % 1000000;
+            flicker = (Mth.sin(time / 97) + 0.7f * Mth.sin(time / 163 + 1.3f) + 0.5f * Mth.sin(time / 53 + 4)) / 2.2f;
+        }
+        float strength = 1 + 0.12f * flicker * Math.min(config.amount, 1.6f);
+        float band = Math.min(top + 22, bottom - 1);
+        mesh.rect(left + 1, top + 1, right - 1, band, argb(color, panel((int) (150 * strength))), argb(color, 0), argb(color, 0), argb(color, panel((int) (25 * strength))));
+        if (!lit) return;
+        int warm = mix(color, 0xFF8A30, 0.7f);
+        int pool = argb(warm, panel((int) (48 * strength * config.amount)));
+        int none = argb(warm, 0);
+        float deep = Math.max(top + 1, bottom - 1 - Math.min(14, (bottom - top) * 0.45f));
+        float middle = (left + right) / 2;
+        mesh.rect(left + 1, deep, middle, bottom - 1, none, none, pool, none);
+        mesh.rect(middle, deep, right - 1, bottom - 1, none, pool, none, none);
+    }
+
+    /** Sparks off the torch, drifting up from behind the bottom of the frame and burning out before the upper third. */
+    private void embers() {
+        if (!config.has(Effect.SPARKLES)) return;
+        boolean plain = kind == Kind.COMMON;
+        int base = switch (kind) {
+            case COMMON -> 3;
+            case UNCOMMON -> 6;
+            case EPIC -> 13;
+            default -> 10;
+        };
+        float width = right - left;
+        float reach = (bottom - top) * 0.65f;
+        int count = Math.round(base * config.amount * Mth.clamp(width / 120, 0.7f, 1.4f));
+        int hot = plain ? 0xE0AC88 : mix(color, 0xFFF0C0, 0.55f);
+        int cool = plain ? 0x946450 : mix(deepen(color), 0xE05018, 0.3f);
+        for (int i = 0; i < count; i++) {
+            float time = noise(i, 7);
+            if (config.animation) time += now % 100000000 / (1700 + noise(i, 8) * 1600);
+            long cycle = (long) time;
+            float phase = time - cycle;
+            long seed = cycle * 37 + i;
+            // Spread out in their own lanes, so that they never bunch up.
+            float lane = (i + noise(seed, 9)) / count;
+            float sway = Mth.sin(phase * (4 + noise(seed, 10) * 4) + noise(seed, 11) * Mth.TWO_PI) * 1.8f;
+            int x = (int) left + Mth.clamp(Math.round(3 + lane * (width - 7) + sway), 2, (int) width - 4);
+            int y = (int) bottom - 1 - Math.round(phase * reach * (0.75f + 0.25f * noise(seed, 12)));
+            float fade = Math.min(1, phase * 8) * Math.min(1, (1 - phase) * 2.2f);
+            int tint = argb(mix(hot, cool, phase * 1.2f), panel((int) ((plain ? 180 : 240) * fade)));
+            float shape = noise(seed, 13);
+            int wide = !plain && shape < 0.2f ? 2 : 1;
+            int tall = !plain && shape > 0.75f ? 2 : 1;
+            mesh.rect(x, y, x + wide, y + tall, tint);
+        }
     }
 
     private void bedrock() {
@@ -563,7 +782,7 @@ public final class Painter {
     }
 
     private int tint(float strength) {
-        return argb(color, (int) (strength * config.amount * config.opacity));
+        return argb(color, (int) (strength * config.amount * config.opacity()));
     }
 
     private void ribbon(int tint, int index, int period) {
@@ -893,6 +1112,8 @@ public final class Painter {
     private void sparkles() {
         if (!config.has(Effect.SPARKLES)) return;
         int count = (int) ((foil ? Math.max(kind.sparkles, 8) : kind.sparkles) * config.amount);
+        // Dungeons has its embers too.
+        if (config.theme == Theme.DUNGEONS) count = (count + 2) / 3;
         float width = right - left;
         float height = bottom - top;
         for (int i = 0; i < count; i++) {
@@ -934,7 +1155,7 @@ public final class Painter {
     }
 
     private int panel(int alpha) {
-        return (int) (alpha * config.opacity);
+        return (int) (alpha * config.opacity());
     }
 
     private static int argb(int rgb, int alpha) {

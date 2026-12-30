@@ -54,12 +54,29 @@ public final class Config {
     public Map<String, String> colors = new LinkedHashMap<>();
     // Switches flipped by hand, keyed by theme and effect.
     public Map<String, Boolean> effects = new LinkedHashMap<>();
+    // Set by hand, keyed by theme. The single opacity above is what the others fall back to.
+    public Map<String, Float> opacities = new LinkedHashMap<>();
+    // Enhanced Vanilla's own preview. Unset, it follows the older switches.
+    public View vanillaView;
+
+    public enum View {
+        MODEL("3D"),
+        SPLIT("3D split"),
+        FLAT("2D"),
+        OFF("Off");
+
+        public final String title;
+
+        View(String title) {
+            this.title = title;
+        }
+    }
 
     public enum HideRarity {
-        NOTHING("Nothing"),
-        ITEMS("Items"),
-        BLOCKS("Blocks"),
-        BOTH("Both");
+        NOTHING("Shown"),
+        ITEMS("Hidden on items"),
+        BLOCKS("Hidden on blocks"),
+        BOTH("Hidden");
 
         public final String title;
 
@@ -87,6 +104,41 @@ public final class Config {
         var hex = cozyColors.get(part.id());
         if (hex != null && hex.matches("#?[0-9a-fA-F]{6}")) return Integer.parseInt(hex.replace("#", ""), 16);
         return Cozy.Palette.COCOA.color(part);
+    }
+
+    public float opacity() {
+        var chosen = opacities.get(themeKey());
+        if (chosen != null) return chosen;
+        return theme == Theme.JADE ? 0.7f : opacity;
+    }
+
+    public void opacity(float value) {
+        opacities.put(themeKey(), value);
+    }
+
+    public View view() {
+        if (theme == Theme.VANILLA) {
+            if (vanillaView != null) return vanillaView;
+            if (!preview) return View.OFF;
+            if (vanillaItem) return flat ? View.FLAT : View.MODEL;
+            return !flat && separate ? View.SPLIT : View.OFF;
+        }
+        // Their item icon is the flat picture already.
+        return !preview || flat ? View.OFF : separate ? View.SPLIT : View.MODEL;
+    }
+
+    public void view(View view) {
+        if (theme == Theme.VANILLA) {
+            vanillaView = view;
+            return;
+        }
+        preview = view != View.OFF;
+        flat = false;
+        separate = view == View.SPLIT;
+    }
+
+    private String themeKey() {
+        return theme.name().toLowerCase(Locale.ROOT);
     }
 
     public String key(Kind kind) {
@@ -143,6 +195,9 @@ public final class Config {
         if (colors == null) colors = new LinkedHashMap<>();
         if (effects == null) effects = new LinkedHashMap<>();
         opacity = Math.clamp(opacity, 0.2f, 1f);
+        if (opacities == null) opacities = new LinkedHashMap<>();
+        opacities.values().removeIf(v -> v == null);
+        opacities.replaceAll((theme, v) -> Math.clamp(v, 0.2f, 1f));
         amount = Math.clamp(amount, 0f, 2f);
         maxHeight = Math.clamp(maxHeight, 0.3f, 1f);
         if (hideRarity == null) hideRarity = HideRarity.NOTHING;

@@ -102,7 +102,7 @@ final class CozyArt {
     private CozyArt() {}
 
     static void panel(Mesh mesh, Config config, Kind kind, int color, int left, int top, int width, int height, boolean bare, long now, Runnable lights) {
-        int alpha = Mth.clamp((int) (255 * config.opacity), 0, 255);
+        int alpha = Mth.clamp((int) (255 * config.opacity()), 0, 255);
         int border = config.color(Cozy.Part.BORDER);
         int light = argb(Painter.mix(border, 0xFFFFFF, 0.3f), alpha);
         int shade = argb(Painter.mix(border, 0x000000, 0.25f), alpha);
@@ -122,7 +122,7 @@ final class CozyArt {
         lights.run();
 
         floaties(mesh, config, left, top, width, height, now);
-        if (config.cozyShine) back.shine(mesh, argb(0xFFFFFF, (int) (28 * config.opacity)), config.animation ? now : 1100);
+        if (config.cozyShine) back.shine(mesh, argb(0xFFFFFF, (int) (28 * config.opacity())), config.animation ? now : 1100);
         if (config.cozyStitched) back.inner().stitch(mesh, argb(config.color(Cozy.Part.STITCHES), alpha));
         // A button in the rarity color, pinned to the top left corner.
         if (config.cozyHeart && width > 24) {
@@ -155,19 +155,33 @@ final class CozyArt {
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 2, width, 5), alpha);
         float level = Tooltips.level();
         if (Tooltips.swing() > 0.5f) {
-            var frame = Shape.of(x, y - 2, width, 5, SQUARE);
-            frame.edge(mesh, argb(config.color(Cozy.Part.OUTLINE), 255));
-            mesh.rect(x + 1, y - 1, x + width - 1, y + 2, argb(Painter.mix(config.color(Cozy.Part.BACKGROUND), 0x000000, 0.35f), 255));
-            int color = config.color(Cozy.Part.DURABILITY);
             // Turns red as the item gets close to breaking.
-            color = Painter.mix(0xE8564A, color, (level - 0.2f) * 2.5f);
-            int end = x + 1 + Math.max(1, Math.round((width - 2) * level));
-            mesh.rect(x + 1, y - 1, end, y, argb(Painter.mix(color, 0xFFFFFF, 0.35f), 255));
-            mesh.rect(x + 1, y, end, y + 2, argb(color, 255));
+            int color = Painter.mix(0xE8564A, config.color(Cozy.Part.DURABILITY), (level - 0.2f) * 2.5f);
+            bar(mesh, x, y - 2, width, 5, x + 1 + Math.max(1, Math.round((width - 2) * level)), color);
         } else {
             mesh.rect(x, y, x + width, y + 1, argb(config.color(Cozy.Part.STITCHES), 255));
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    /** An outlined bar with a light top row, filled up to the end. */
+    static void bar(Mesh mesh, int x, int y, int width, int height, int end, int color) {
+        var config = Config.get();
+        Shape.of(x, y, width, height, SQUARE).edge(mesh, argb(config.color(Cozy.Part.OUTLINE), 255));
+        mesh.rect(x + 1, y + 1, x + width - 1, y + height - 1, argb(Painter.mix(config.color(Cozy.Part.BACKGROUND), 0x000000, 0.35f), 255));
+        if (end <= x + 1) return;
+        mesh.rect(x + 1, y + 1, end, y + 2, argb(Painter.mix(color, 0xFFFFFF, 0.35f), 255));
+        mesh.rect(x + 1, y + 2, end, y + height - 1, argb(color, 255));
+    }
+
+    /** A small slot, rimmed in the border color, or in the rarity color when selected. */
+    static void tile(Mesh mesh, Config config, int x, int y, int size, int color, boolean selected) {
+        int back = config.color(Cozy.Part.BACKGROUND);
+        var outer = Shape.of(x, y, size, size, config.cozyRound ? SLOT : SQUARE);
+        var rim = outer.inner();
+        outer.edge(mesh, argb(config.color(Cozy.Part.OUTLINE), 255));
+        rim.edge(mesh, argb(selected ? color : Painter.mix(back, config.color(Cozy.Part.BORDER), 0.55f), 255));
+        rim.inner().fill(mesh, argb(Painter.mix(back, 0xFFFFFF, selected ? 0.18f : 0.08f), 255));
     }
 
     /** A pixel shape that is a span in every row. */
@@ -279,23 +293,38 @@ final class CozyArt {
         };
         if (shape == null || width < 24 || height < 20) return;
         int count = Math.round(Mth.clamp(width * height / 1600f, 2, 6) * config.amount);
-        int color = argb(config.color(Cozy.Part.BITS), (int) (105 * config.opacity));
-        // Clear of the frame, and of the stitches if there are any.
+        int color = argb(config.color(Cozy.Part.BITS), (int) (105 * config.opacity()));
+        // Clear of the frame, and of the stitches if there are any. Corner steps only reach the first and last three rows, so they stay out of this window too.
         int edge = config.cozyStitched ? 7 : 4;
-        int room = height - edge * 2 - 5;
+        int right = left + width - edge;
+        int bottom = top + height - edge;
+        // Floaties slide in from behind the bottom edge and out behind the top one, so the path is the window plus the picture height.
+        int travel = bottom - (top + edge) + 5;
+        // The path is longer than it was, so the cycle gets longer too and the speed stays the same.
+        float pace = travel / (travel - 10f);
         for (int i = 0; i < count; i++) {
-            float time = config.animation ? now % 1_000_000 / (4200f + i % 3 * 900) : 0;
-            float rise = (time + i * 0.37f) % 1;
+            float time = config.animation ? now % 1_000_000 / ((4200f + i % 3 * 900) * pace) : 0;
+            // The offset keeps the first floaty off the edge when the animation is off.
+            float rise = (time + i * 0.37f + 0.2f) % 1;
             float sway = Mth.sin(rise * Mth.TWO_PI + i) * 3;
             int x = left + 8 + Math.floorMod(i * 47 + 11, width - 20);
-            picture(mesh, shape, Mth.clamp(x + Math.round(sway), left + edge, left + width - edge - 5), top + edge + Math.round((1 - rise) * room), color);
+            picture(mesh, shape, Mth.clamp(x + Math.round(sway), left + edge, left + width - edge - 5), bottom - Math.round(rise * travel), color,
+                    left + edge, top + edge, right, bottom);
         }
     }
 
     private static void picture(Mesh mesh, String[] rows, int x, int y, int color) {
+        picture(mesh, rows, x, y, color, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    /** Only the pixels inside the window, so a floaty is cut off row by row at its edges. */
+    private static void picture(Mesh mesh, String[] rows, int x, int y, int color, int left, int top, int right, int bottom) {
         for (int row = 0; row < rows.length; row++) {
             for (int column = 0; column < rows[row].length(); column++) {
-                if (rows[row].charAt(column) == '#') mesh.rect(x + column, y + row, x + column + 1, y + row + 1, color);
+                int px = x + column;
+                int py = y + row;
+                if (rows[row].charAt(column) != '#' || px < left || px >= right || py < top || py >= bottom) continue;
+                mesh.rect(px, py, px + 1, py + 1, color);
             }
         }
     }

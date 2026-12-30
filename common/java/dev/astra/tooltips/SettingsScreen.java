@@ -1,132 +1,133 @@
 package dev.astra.tooltips;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-public final class SettingsScreen extends Screen {
+public final class SettingsScreen extends TabbedScreen {
 
-    private static final int ROW = 21;
-    private final Screen parent;
-    private int start;
+    private AbstractWidget themeButton;
+    private boolean themeChanged;
 
     public SettingsScreen(Screen parent) {
-        super(Component.literal("Astra Tooltips"));
-        this.parent = parent;
+        super(Component.literal("Astra Tooltips"), parent);
     }
 
     @Override
     protected void init() {
+        super.init();
+        // Changing the theme rebuilds the screen, which shouldn't lose the keyboard its place.
+        if (themeChanged && minecraft.getLastInputType().isKeyboard()) setFocused(themeButton);
+        themeChanged = false;
+    }
+
+    @Override
+    protected List<Page> pages() {
+        return List.of(look(), effects(), colors(), general());
+    }
+
+    private Page look() {
         var config = Config.get();
-        start = Math.max(4, width / 2 - 204);
-        int y = 26;
-        addRenderableWidget(CycleButton.<Theme>builder(v -> Component.literal(v.title), config.theme)
-                .withValues(Theme.values())
-                .create(start, y, 126, 20, Component.literal("Theme"), (button, v) -> {
-                    config.theme = v;
-                    rebuildWidgets();
-                }));
-        addRenderableWidget(CycleButton.onOffBuilder(config.enabled)
-                .create(width - 134, 2, 130, 20, Component.literal("Custom tooltips"), (button, v) -> config.enabled = v));
-        addRenderableWidget(CycleButton.onOffBuilder(config.enchantEffects)
-                .create(4, 2, 130, 20, Component.literal("Enchant effects"), (button, v) -> config.enchantEffects = v));
-        toggle(1, "Animation", config.animation, v -> config.animation = v);
-        effect(2, "Glow", Effect.GLOW);
-        effect(3, "Sparkles", Effect.SPARKLES);
-        effect(4, "Light rays", Effect.RAYS);
-        effect(5, "Shimmer", Effect.SHIMMER);
-        // What only one theme has sits apart from the switches they all share.
-        if (config.theme == Theme.COZY) {
-            addRenderableWidget(Button.builder(Component.literal("Customize cozy..."), v -> minecraft.setScreen(new CozyScreen(this)))
-                    .bounds(start + 272, y + ROW * 7, 126, 20).build());
-        } else if (config.theme == Theme.ASTRA) {
-            addRenderableWidget(CycleButton.onOffBuilder(config.wavy)
-                    .create(start + 272, y + ROW * 7, 126, 20, Component.literal("Wavy line"), (button, v) -> config.wavy = v));
-        }
-        addRenderableWidget(new Slider(start, y + ROW * 6, "Opacity", config.opacity, 0.2f, 1f, v -> config.opacity = v));
-        addRenderableWidget(new Slider(start, y + ROW * 7, "Effects", config.amount, 0f, 2f, v -> config.amount = v));
-
-        // Enhanced Vanilla has no icon beside the name, but can carry the item above the card.
-        if (config.theme == Theme.VANILLA) toggle(8, "Item on top", config.vanillaItem, v -> config.vanillaItem = v);
-        else toggle(8, "Item icon", config.icon, v -> config.icon = v);
-        addRenderableWidget(CycleButton.<String>builder(Component::literal, !config.preview ? "Off" : config.flat ? "2D" : config.separate ? "3D split" : "3D")
-                .withValues("3D", "3D split", "2D", "Off")
-                .create(start + 136, y + ROW * 6, 110, 20, Component.literal("Preview"), (button, v) -> {
-                    config.preview = !v.equals("Off");
-                    config.flat = v.equals("2D");
-                    config.separate = v.equals("3D split");
-                }));
-        addRenderableWidget(CycleButton.onOffBuilder(config.popup)
-                .create(start + 136, y + ROW * 7, 110, 20, Component.literal("Pop animation"), (button, v) -> config.popup = v));
-
-        addRenderableWidget(CycleButton.onOffBuilder(config.statIcons)
-                .create(start + 272, y + ROW * 8, 126, 20, Component.literal("Stat icons"), (button, v) -> config.statIcons = v));
-
-        addRenderableWidget(new Slider(start, y + ROW * 9, "Max height", config.maxHeight, 0.3f, 1f, v -> config.maxHeight = v));
-        addRenderableWidget(CycleButton.<Config.HideRarity>builder(v -> Component.literal(v.title), config.hideRarity)
-                .withValues(Config.HideRarity.values())
-                .create(start + 136, y + ROW * 9, 126, 20, Component.literal("Hide rarity"), (button, v) -> config.hideRarity = v));
-        addRenderableWidget(CycleButton.onOffBuilder(config.hotbar)
-                .create(start + 272, y + ROW * 9, 126, 20, Component.literal("Hotbar card"), (button, v) -> config.hotbar = v));
-
-        for (var kind : Kind.values()) {
-            var box = new EditBox(font, start + 192, y + ROW * kind.ordinal(), 54, 20, Component.literal(kind.id()));
-            box.setMaxLength(7);
-            box.setValue(String.format("%06X", config.color(kind)));
-            box.setResponder(v -> {
-                if (!v.matches("#?[0-9a-fA-F]{6}")) return;
-                if (Integer.parseInt(v.replace("#", ""), 16) == config.theme.color(kind)) config.colors.remove(config.key(kind));
-                else config.colors.put(config.key(kind), v);
-            });
-            addRenderableWidget(box);
-        }
-        addRenderableWidget(Button.builder(Component.literal("Reset"), v -> {
-            config.colors.clear();
+        var page = new Page("Look");
+        boolean vanilla = config.theme == Theme.VANILLA;
+        themeButton = cycle("Theme", config.theme, List.of(Theme.values()), v -> v.title, "The style of the card; effects, colors and opacity are saved for each one.", v -> {
+            config.theme = v;
+            themeChanged = true;
             rebuildWidgets();
-        }).bounds(start + 136, y + ROW * 8, 54, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start + 192, y + ROW * 8, 54, 20).build());
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
-        graphics.centeredText(font, title, width / 2, 10, 0xFFFFFFFF);
-        for (var kind : Kind.values()) {
-            int y = 26 + ROW * kind.ordinal();
-            graphics.text(font, name(kind), start + 136, y + 6, 0xFFFFFFFF);
-            boolean foil = kind == Kind.ENCHANTED;
-            Painter.shape(0);
-            Painter.bare();
-            // Every theme gets the same small card, whatever its padding is, with room for ornaments in between.
-            int top = 28 + 25 * kind.ordinal();
-            int padX = Painter.padX(), padY = Painter.padY();
-            Painter.draw(graphics, kind, foil, Config.get().color(kind), start + 264 + padX, top + padY, 138 - padX * 2, 17 - padY * 2, 6, 4, 1f, Util.getMillis());
-            graphics.text(font, name(kind) + " item", start + 272, top + 5, 0xFFFFFFFF);
+        });
+        page.add(enabled(themeButton));
+        page.add(enabled(cycle("Preview", config.view(), vanilla ? List.of(Config.View.values()) : List.of(Config.View.MODEL, Config.View.SPLIT, Config.View.OFF), v -> v.title, vanilla
+                ? "3D puts a model of wearables above the card and the flat item for the rest, 3D split puts the model beside it, 2D always shows the flat item."
+                : "3D models show for armor, saddles, heads and other wearables, beside the card or with 3D split in a panel of their own.", config::view)));
+        page.add(when(onOff("Item icon", config.icon, vanilla ? "Enhanced Vanilla shows the item through Preview instead." : "The item's picture beside its name.", v -> config.icon = v),
+                () -> config.enabled && !vanilla));
+        page.add(enabled(slider("Opacity", config.opacity(), 0.2f, 1f, "How solid the card's background is.", config::opacity)));
+        if (config.theme == Theme.COZY) {
+            page.add(enabled(Button.builder(Component.literal("Customize Cozy..."), v -> minecraft.setScreen(new CozyScreen(this)))
+                    .tooltip(tip("Palette, buddy, decorations and Cozy's own colors."))
+                    .width(column).build()));
+        } else if (config.theme == Theme.ASTRA) {
+            page.add(enabled(onOff("Wavy line", config.wavy, "The durability line under the name is wavy on items that wear out.", v -> config.wavy = v)));
         }
+        return page;
     }
 
-    @Override
-    public void onClose() {
-        Config.get().save();
-        minecraft.setScreen(parent);
+    private Page effects() {
+        var config = Config.get();
+        var page = new Page("Effects");
+        boolean bedrock = config.theme == Theme.BEDROCK;
+        page.add(enabled(onOff("Animation", config.animation, "Fading, sliding and moving letters; sparkles and light rays keep moving without it.", v -> config.animation = v)));
+        page.add(when(onOff("Pop", config.popup, "The item bounces into place when its card appears. Needs Animation.", v -> config.popup = v),
+                () -> config.enabled && config.animation));
+        page.add(effect("Glow", Effect.GLOW, config.theme == Theme.ASTRA || bedrock
+                ? "Colored light on every card, stronger on rarer items."
+                : "Colored light around the card on items above common."));
+        page.add(effect("Sparkles", Effect.SPARKLES, "Small glints on items above common, more the rarer they are."));
+        page.add(effect("Light rays", Effect.RAYS, bedrock
+                ? "Beams of light on rare and epic items, and ribbons on anything above common."
+                : "Beams of light on rare and epic items."));
+        page.add(effect("Shimmer", Effect.SHIMMER, config.theme == Theme.ASTRA
+                ? "Enchanted items only: their glow moves more, or without Glow a band of light sweeps across."
+                : "A band of light that sweeps across enchanted items."));
+        // Besides the switches above, it sets how strong Astra's ripple is and how many floaties Cozy has.
+        page.add(when(slider("Effect strength", config.amount, 0f, 2f, "How strong the glow, sparkles, light rays and shimmer are.", v -> config.amount = v),
+                () -> config.enabled && (Arrays.stream(Effect.values()).anyMatch(config::has)
+                        || config.theme == Theme.ASTRA && config.animation
+                        || config.theme == Theme.COZY && config.cozyFloaties != Cozy.Bits.NONE)));
+        page.add(enabled(onOff("Enchantment effects", config.enchantEffects, "Gives enchantment names their own colors and little animations.", v -> config.enchantEffects = v)));
+        return page;
     }
 
-    private void effect(int row, String name, Effect effect) {
-        toggle(row, name, Config.get().has(effect), v -> Config.get().set(effect, v));
+    private Page colors() {
+        var config = Config.get();
+        var page = new Page("Colors");
+        for (var kind : Kind.values()) {
+            page.add(colorRow(name(kind), 20, () -> config.color(kind), v -> {
+                if (Integer.parseInt(v, 16) == config.theme.color(kind)) config.colors.remove(config.key(kind));
+                else config.colors.put(config.key(kind), v);
+            }));
+        }
+        page.add(when(Button.builder(Component.literal("Reset " + config.theme.title + " colors"), v -> {
+            for (var kind : Kind.values()) config.colors.remove(config.key(kind));
+            rebuildWidgets();
+        }).width(column).build(), () -> Arrays.stream(Kind.values()).anyMatch(v -> config.colors.containsKey(config.key(v)))));
+        return page;
     }
 
-    private AbstractWidget toggle(int row, String name, boolean value, Consumer<Boolean> change) {
-        return addRenderableWidget(CycleButton.onOffBuilder(value)
-                .create(start, 26 + ROW * row, 126, 20, Component.literal(name), (widget, v) -> change.accept(v)));
+    private Page general() {
+        var config = Config.get();
+        var page = new Page("General");
+        page.add(onOff("Custom tooltips", config.enabled, "Off shows the game's own tooltips.", v -> config.enabled = v));
+        page.add(enabled(onOff("Hotbar card", config.hotbar, "A card above the hotbar when you switch items; press Shift for more.", v -> config.hotbar = v)));
+        page.add(enabled(slider("Max height", config.maxHeight, 0.3f, 1f, "How much of the screen's height a card may take before you have to scroll it.", v -> config.maxHeight = v)));
+        boolean jade = config.theme == Theme.JADE;
+        page.add(when(cycle("Rarity label", config.hideRarity, List.of(Config.HideRarity.values()), v -> v.title,
+                jade ? "Jade never names the rarity." : "The rarity written on the card; outside Enhanced Vanilla it needs Item icon.", v -> config.hideRarity = v),
+                () -> config.enabled && !jade && (config.theme == Theme.VANILLA || config.icon)));
+        page.add(enabled(onOff("Stat icons", config.statIcons, "Small pictures in front of lines like attack damage and armor.", v -> config.statIcons = v)));
+        return page;
+    }
+
+    private <T extends AbstractWidget> T enabled(T widget) {
+        BooleanSupplier on = () -> Config.get().enabled;
+        return when(widget, on);
+    }
+
+    private AbstractWidget effect(String name, Effect effect, String tip) {
+        return enabled(onOff(name, Config.get().has(effect), tip, v -> Config.get().set(effect, v)));
+    }
+
+    private Slider slider(String name, float value, float min, float max, String tip, Consumer<Float> change) {
+        var slider = new Slider(column, name, value, min, max, change);
+        slider.setTooltip(tip(tip));
+        return slider;
     }
 
     private static String name(Kind kind) {
@@ -140,8 +141,8 @@ public final class SettingsScreen extends Screen {
         private final float max;
         private final Consumer<Float> change;
 
-        private Slider(int x, int y, String name, float value, float min, float max, Consumer<Float> change) {
-            super(x, y, 126, 20, Component.empty(), (value - min) / (max - min));
+        private Slider(int width, String name, float value, float min, float max, Consumer<Float> change) {
+            super(0, 0, width, 20, Component.empty(), (value - min) / (max - min));
             this.name = name;
             this.min = min;
             this.max = max;

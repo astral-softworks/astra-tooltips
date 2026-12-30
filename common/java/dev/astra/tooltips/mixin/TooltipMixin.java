@@ -37,7 +37,7 @@ public abstract class TooltipMixin {
     private void astra$content(Font font, List<ClientTooltipComponent> lines, int x, int y, ClientTooltipPositioner positioner, Identifier style, boolean replace, CallbackInfo info) {
         astra$lines = null;
         if (lines.isEmpty() || deferredTooltip != null && !replace) return;
-        if (!Config.get().enabled) {
+        if (!Config.get().enabled || Tooltips.plain()) {
             Tooltips.queue((Tooltips.Content) null);
             return;
         }

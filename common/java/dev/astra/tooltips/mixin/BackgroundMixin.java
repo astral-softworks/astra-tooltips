@@ -15,7 +15,7 @@ public abstract class BackgroundMixin {
 
     @Inject(method = "extractTooltipBackground", at = @At("HEAD"), cancellable = true)
     private static void astra$background(GuiGraphicsExtractor graphics, int x, int y, int width, int height, Identifier style, CallbackInfo info) {
-        if (style != null || !Config.get().enabled) return;
+        if (style != null || !Config.get().enabled || Tooltips.plain()) return;
         Tooltips.draw(graphics, x, y, width, height);
         info.cancel();
     }

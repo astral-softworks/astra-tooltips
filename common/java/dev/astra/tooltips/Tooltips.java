@@ -84,9 +84,15 @@ public final class Tooltips {
 
     private static boolean shown;
     private static boolean closing;
-    private static boolean active;
+    private static int depth;
+    private static boolean themed;
     private static boolean pushed;
     private static boolean clipped;
+
+    /** The settings keep the game's own tooltips for their options, so none passes for an item's. */
+    public static boolean plain() {
+        return Minecraft.getInstance().screen instanceof TabbedScreen;
+    }
 
     public static void queue(ItemStack stack) {
         pending = stack;
@@ -103,16 +109,23 @@ public final class Tooltips {
     }
 
     public static void begin() {
-        active = true;
+        depth++;
     }
 
     public static void end(GuiGraphicsExtractor graphics) {
+        // A bundle draws its selected item's name as a tooltip inside its own.
+        if (--depth > 0) return;
+        themed = false;
         if (pushed) graphics.pose().popMatrix();
         if (clipped) Mesh.unclip(graphics);
         if (pushed) graphics.pose().popMatrix();
         clipped = false;
         pushed = false;
-        active = false;
+    }
+
+    /** Whether the tooltip being drawn has one of our cards behind it. */
+    public static boolean themed() {
+        return themed;
     }
 
     public static int fade(int color) {
@@ -226,11 +239,14 @@ public final class Tooltips {
 
     public static void draw(GuiGraphicsExtractor graphics, int newX, int newY, int newWidth, int newHeight) {
         long now = Util.getMillis();
-        if (shown || !active) {
+        themed = true;
+        if (shown || depth == 0) {
             var stack = pending;
             var kind = Kind.of(stack);
+            // Above the text of the card it opens from.
+            if (depth > 1) graphics.nextStratum();
             Painter.bare();
-            Painter.draw(graphics, kind, Kind.foil(stack), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, 1, now);
+            Painter.draw(graphics, kind, Kind.foil(stack), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, pushed ? alpha() : 1, now);
             return;
         }
 

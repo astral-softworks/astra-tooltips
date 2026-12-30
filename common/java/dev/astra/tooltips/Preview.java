@@ -56,6 +56,8 @@ public final class Preview {
         if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;
         if (boxWidth == boxHeight) fit *= entity.getType() == EntityType.HORSE ? 0.7f : 0.86f;
         if (entity instanceof EndCrystal) fit = Math.min(boxWidth, boxHeight) * 0.45f;
+        // A card drawn smaller, like the sample in the settings, takes its model with it.
+        fit *= (to.x - from.x) / (boxWidth + MARGIN * 2);
 
         var state = state(entity);
         state.shadowPieces.clear();
