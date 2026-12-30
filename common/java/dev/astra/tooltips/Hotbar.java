@@ -10,11 +10,14 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class Hotbar {
 
+    private static final int ENCHANTMENTS = 6;
     private static final float EXIT = 200;
     private static final float RESIZE = 220;
     private static final Tooltips.Look LOOK = new Tooltips.Look();
@@ -33,6 +36,8 @@ public final class Hotbar {
     private static int targetWidth;
     private static int targetHeight;
     private static int bottom;
+    private static Component name;
+    private static boolean expanded;
 
     public static void draw(GuiGraphicsExtractor graphics, Font font, ItemStack stack, Component name, int x, int y, int textWidth, int color) {
         var config = Config.get();
@@ -48,16 +53,12 @@ public final class Hotbar {
         boolean fresh = gap || !config.animation;
         time = now;
         Hotbar.font = font;
+        Hotbar.name = name;
         bottom = y + 3;
         var before = lines;
         int beforeWidth = targetWidth, beforeHeight = targetHeight;
-        lines = Card.wrap(stack, List.of(ClientTooltipComponent.create(name.getVisualOrderText())), font, false);
-        targetWidth = 0;
-        targetHeight = lines.size() == 1 ? -2 : 0;
-        for (var line : lines) {
-            targetWidth = Math.max(targetWidth, line.getWidth(font));
-            targetHeight += line.getHeight(font);
-        }
+        boolean more = asked(), toggled = more != expanded;
+        layout(stack, more);
 
         boolean different = gap || !stack.is(last.getItem()) || !stack.getHoverName().equals(last.getHoverName());
         var kind = Kind.of(stack);
@@ -92,7 +93,7 @@ public final class Hotbar {
 
         if (!different) LOOK.swap = Math.min(1, LOOK.swap + Math.min(delta, 100) / Tooltips.SWAP);
 
-        LOOK.leaving = ARGB.alpha(color) < 255;
+        LOOK.leaving = !more && ARGB.alpha(color) < 255;
         if (!config.animation) shown = LOOK.leaving ? 0 : 1;
         else if (LOOK.leaving) shown = Math.max(0, shown - Math.min(delta, 40) / EXIT);
         else shown = Math.min(1, shown + Math.min(delta, 40) / 130);
@@ -100,7 +101,7 @@ public final class Hotbar {
         handled = graphics;
         if (fresh) {
             resized = 0;
-        } else if (different) {
+        } else if (different || toggled) {
             fromWidth = shownWidth;
             fromHeight = shownHeight;
             resized = now;
@@ -123,11 +124,48 @@ public final class Hotbar {
         long now = Util.getMillis();
         float delta = now - time;
         time = now;
-        boolean gone = !config.enabled || !config.hotbar || !config.animation || delta > 2000
-                || Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>;
-        shown = gone ? 0 : Math.max(0, shown - Math.min(delta, 40) / EXIT);
-        LOOK.leaving = true;
+        var minecraft = Minecraft.getInstance();
+        boolean gone = !config.enabled || !config.hotbar || delta > 2000 || minecraft.screen instanceof AbstractContainerScreen<?>;
+        // Holding Shift keeps the card up for as long as its item stays in hand.
+        var held = minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
+        boolean more = asked(), kept = more && !gone && held.is(last.getItem()) && held.getHoverName().equals(last.getHoverName());
+        if (more != expanded) {
+            layout(last, more);
+            fromWidth = shownWidth;
+            fromHeight = shownHeight;
+            resized = config.animation ? now : 0;
+        }
+        if (kept) shown = config.animation ? Math.min(1, shown + Math.min(delta, 40) / 130) : 1;
+        else shown = gone || !config.animation ? 0 : Math.max(0, shown - Math.min(delta, 40) / EXIT);
+        LOOK.leaving = !kept;
         if (shown > 0) render(graphics, now);
+    }
+
+    private static boolean asked() {
+        var minecraft = Minecraft.getInstance();
+        return minecraft.screen == null && minecraft.hasShiftDown();
+    }
+
+    /** Brief is the item and its name. Asked for more, it adds the rarity, the type and the enchantments. */
+    private static void layout(ItemStack stack, boolean more) {
+        expanded = more;
+        var text = new ArrayList<ClientTooltipComponent>();
+        text.add(ClientTooltipComponent.create(name.getVisualOrderText()));
+        if (more) {
+            var enchantments = EnchantText.ranked(stack);
+            for (var entry : enchantments.subList(0, Math.min(ENCHANTMENTS, enchantments.size()))) {
+                text.add(ClientTooltipComponent.create(Enchantment.getFullname(entry.getKey(), entry.getIntValue()).getVisualOrderText()));
+            }
+            int rest = enchantments.size() - ENCHANTMENTS;
+            if (rest > 0) text.add(ClientTooltipComponent.create(Component.literal("+" + rest + " more").getVisualOrderText()));
+        }
+        lines = Card.wrap(stack, text, font, false, !more);
+        targetWidth = 0;
+        targetHeight = lines.size() == 1 ? -2 : 0;
+        for (var line : lines) {
+            targetWidth = Math.max(targetWidth, line.getWidth(font));
+            targetHeight += line.getHeight(font);
+        }
     }
 
     private static void render(GuiGraphicsExtractor graphics, long now) {

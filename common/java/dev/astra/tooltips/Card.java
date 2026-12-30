@@ -45,15 +45,13 @@ public final class Card implements ClientTooltipComponent {
     private final int window;
     private final int overflow;
 
-    private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config, boolean models) {
+    private Card(ItemStack stack, List<ClientTooltipComponent> lines, Font font, Config config, boolean models, boolean brief) {
         this.stack = stack;
         int start = lines.size() > 2 && lines.get(1) instanceof ClientTextTooltip && lines.get(1).getWidth(font) == 0 ? 2 : 1;
         vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
         var named = Tags.enchantments(stack, rest, config.enchantEffects, vanilla);
         body = config.statIcons ? Stats.icons(named) : named;
-        // The hotbar card, the one without models, keeps to the item, its name and its durability.
-        boolean brief = !models;
         boolean hidden = brief || config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla && !brief ? Tags.type(stack) : null;
@@ -113,10 +111,11 @@ public final class Card implements ClientTooltipComponent {
     }
 
     public static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font) {
-        return wrap(stack, lines, font, true);
+        return wrap(stack, lines, font, true, false);
     }
 
-    static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font, boolean models) {
+    /** The hotbar card has no models, and is brief until it is asked for more. */
+    static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font, boolean models, boolean brief) {
         var config = Config.get();
         if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
         boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.theme != Theme.COZY && config.hideRarity == Config.HideRarity.NOTHING
@@ -124,7 +123,7 @@ public final class Card implements ClientTooltipComponent {
                 && !(config.statIcons && stack.has(DataComponents.ATTRIBUTE_MODIFIERS) && !stack.get(DataComponents.ATTRIBUTE_MODIFIERS).modifiers().isEmpty())
                 && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());
         if (plain && total(lines, font) <= limit(config)) return lines;
-        return List.of(new Card(stack, List.copyOf(lines), font, config, models));
+        return List.of(new Card(stack, List.copyOf(lines), font, config, models, brief));
     }
 
     private static int total(List<ClientTooltipComponent> lines, Font font) {
@@ -187,9 +186,9 @@ public final class Card implements ClientTooltipComponent {
             // Jade has no slot, so its item needs no more room on the left than the name gets on the right.
             width += badge + space() + (Config.get().theme == Theme.JADE ? 2 : 0);
         }
-        if (vanilla) width = Math.max(width + badge(font), Math.max(head + 4, 72));
+        if (vanilla) width = Math.max(width, Math.max(head + 4, 72));
         for (var line : body) width = Math.max(width, line.getWidth(font));
-        if (type != null) width = Math.max(width, Tags.width(font, type, Tags.typeIcon(type)));
+        if (type != null) width = Math.max(width, tags(font));
         if (Config.get().theme != Theme.DUNGEONS && Config.get().theme != Theme.BEDROCK) return width + side;
         return split > 0 ? (width | 1) + side : width + side | 1;
     }
@@ -266,18 +265,25 @@ public final class Card implements ClientTooltipComponent {
         Mesh.unclip(graphics);
     }
 
-    /** The room the rarity tag takes in front of the name. */
+    /** The room the rarity tag takes in front of the type tag. */
     private int badge(Font font) {
         return rarity == null ? 0 : Tags.width(font, rarity, Tags.rarityIcon(Kind.of(stack))) + 4;
     }
 
+    private int tags(Font font) {
+        return badge(font) + Tags.width(font, type, Tags.typeIcon(type));
+    }
+
     private void banner(GuiGraphicsExtractor graphics, Font font, int x, int y, int width) {
         y += shownHead() + drop(shownHead());
-        int left = x + (width - badge(font) - title.getWidth(font)) / 2;
-        if (rarity != null) Tags.draw(graphics, font, rarity, left, y, kind(Tooltips.color()), Tags.rarityIcon(Kind.of(stack)));
-        title.extractText(graphics, font, left + badge(font), y);
+        title.extractText(graphics, font, x + (width - title.getWidth(font)) / 2, y);
         if (heading > 9) Painter.divider(graphics, x - 3, y + 11, width + 6, Tooltips.color(), Tooltips.alpha());
-        if (type != null) Tags.draw(graphics, font, type, x, y + 14, Tags.typeColor(type), Tags.typeIcon(type));
+        if (type != null) {
+            // Both tags share one row, centered under the name.
+            int left = x + (width - tags(font)) / 2;
+            if (rarity != null) Tags.draw(graphics, font, rarity, left, y + 14, kind(Tooltips.color()), Tags.rarityIcon(Kind.of(stack)));
+            Tags.draw(graphics, font, type, left + badge(font), y + 14, Tags.typeColor(type), Tags.typeIcon(type));
+        }
         y += heading;
         if (durability()) {
             Painter.durability(graphics, x, y, width, Kind.of(stack), Tooltips.color(), Tooltips.alpha());

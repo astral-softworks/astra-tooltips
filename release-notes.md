@@ -2,14 +2,14 @@
 - Smoother switching between items: card frames no longer wobble, and old and new names no longer overlap
 - Dungeons, Bedrock, Jade and Enhanced Vanilla now show a durability bar on tools and armor
 - Plain items that only glint, like end crystals, no longer get enchanted effects
-- Enhanced Vanilla has a new framed look: ornaments for each rarity, the rarity tag beside the name, a type tag and coloured enchantment levels (the item above the card can be turned back on)
+- Enhanced Vanilla has a new framed look: ornaments for each rarity, rarity and type tags centered under the name and coloured enchantment levels (the item above the card can be turned back on)
 - Glow, sparkles, light rays and shimmer can be switched on in every theme, and each theme remembers its own choice
 - Small icons in front of item stats, with a switch to turn them off
 - Redesigned Astra theme, with a durability line that can be wavy or straight
 - New preview settings: 3D, 3D in its own box, 2D or off, plus a preview pop toggle
 - A Custom tooltips switch to go back to the default Minecraft tooltips
 - Long tooltips now scroll inside a box, also when hovering an item in chat, with a Max height slider
-- A themed card above the hotbar for the item you switch to, with just its icon, name and durability
+- A themed card above the hotbar for the item you switch to, with its icon, name and durability (hold Shift for the rarity and enchantments)
 - A Hide rarity setting for items, blocks or both
 - 3D preview for the end crystal
 - Better ripple and light effects on big tooltips

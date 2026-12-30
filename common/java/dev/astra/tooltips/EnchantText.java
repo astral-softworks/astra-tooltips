@@ -1,5 +1,10 @@
 package dev.astra.tooltips;
 
+import java.util.List;
+import java.util.Comparator;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.ItemStack;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.Holder;
@@ -128,6 +133,13 @@ final class EnchantText extends Letters {
             case "lure" -> lure();
             default -> plain();
         }
+    }
+
+    /** All enchantments of an item, highest level first. */
+    static List<Object2IntMap.Entry<Holder<Enchantment>>> ranked(ItemStack stack) {
+        return EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet().stream()
+                .sorted(Comparator.<Object2IntMap.Entry<Holder<Enchantment>>>comparingInt(entry -> -entry.getIntValue()).thenComparing(entry -> id(entry.getKey())))
+                .toList();
     }
 
     static String id(Holder<Enchantment> enchantment) {
