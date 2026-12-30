@@ -18,7 +18,7 @@ import java.util.List;
 public final class Hotbar {
 
     private static final int ENCHANTMENTS = 6;
-    // How long a press of Shift keeps the card up.
+    // How long the card stays up after Shift is let go.
     private static final long LINGER = 3000;
     private static final float EXIT = 200;
     private static final float RESIZE = 220;
@@ -42,6 +42,8 @@ public final class Hotbar {
     private static boolean expanded;
     private static long until;
     private static boolean shift;
+    // Shift was pressed for this card and is still down.
+    private static boolean holding;
 
     public static void draw(GuiGraphicsExtractor graphics, Font font, ItemStack stack, Component name, int x, int y, int textWidth, int color) {
         var config = Config.get();
@@ -64,8 +66,13 @@ public final class Hotbar {
         boolean different = gap || !stack.is(last.getItem()) || !stack.getHoverName().equals(last.getHoverName());
         boolean pressed = pressed();
         // Every new card starts out brief. Once it is on its way out, Shift no longer reaches it.
-        if (different) until = 0;
-        else if (pressed && !LOOK.leaving) until = now + LINGER;
+        if (different) {
+            until = 0;
+            holding = false;
+        } else if ((pressed || holding) && !LOOK.leaving) {
+            until = now + LINGER;
+            holding = true;
+        }
         boolean more = until != 0, toggled = more != expanded;
         layout(stack, more);
 
@@ -136,8 +143,10 @@ public final class Hotbar {
         boolean gone = !config.enabled || !config.hotbar || delta > 2000 || minecraft.screen instanceof AbstractContainerScreen<?>;
         var held = minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
         boolean same = !gone && held.is(last.getItem()) && held.getHoverName().equals(last.getHoverName());
-        if (pressed() && same && !LOOK.leaving) {
+        boolean pressed = pressed();
+        if ((pressed || holding) && same && !LOOK.leaving) {
             until = now + LINGER;
+            holding = true;
             if (!expanded) {
                 layout(last, true);
                 fromWidth = shownWidth;
@@ -158,6 +167,7 @@ public final class Hotbar {
         boolean down = minecraft.screen == null && minecraft.hasShiftDown();
         boolean pressed = down && !shift;
         shift = down;
+        if (!down) holding = false;
         return pressed;
     }
 

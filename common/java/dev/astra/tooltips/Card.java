@@ -90,7 +90,7 @@ public final class Card implements ClientTooltipComponent {
         // Tooltips keep to the frame alone unless the item is asked for. The hotbar card always shows it.
         boolean bare = models && (view == Config.View.OFF || view == Config.View.SPLIT);
         head = !vanilla || bare ? 0 : solid ? 40 : 22;
-        heading = type != null ? HEADING : durability() ? 15 : 9;
+        heading = type != null ? HEADING : durability() ? 16 : 9;
         if (vanilla) {
             // Keeps as much room under the last thing on the card as there is above the name.
             content = head + drop(head) + heading + (durability() ? BAR : 0);
