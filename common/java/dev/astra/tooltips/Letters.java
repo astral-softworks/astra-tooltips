@@ -19,6 +19,9 @@ import java.util.function.IntUnaryOperator;
 class Letters {
 
     static final int ROWS = 9;
+    /** The room above the letters that belongs to a line, so that effects never touch the line before it. */
+    static final int ABOVE = 3;
+    static final int HEIGHT = ABOVE + 10;
     static final IntUnaryOperator NONE = i -> 0;
     // The rows where the four shades of a letter begin.
     private static final int[] BANDS = {-8, 2, 4, 6, 16};
@@ -189,7 +192,7 @@ class Letters {
     }
 
     void pixel(int column, int row, int color, float alpha) {
-        if (alpha <= 0.03f || row < -6 || row > 12 || x + column < leftEdge || x + column >= rightEdge) return;
+        if (alpha <= 0.03f || row < -ABOVE - 1 || row > 9 || x + column < leftEdge || x + column >= rightEdge) return;
         int shade = (int) (Mth.clamp(alpha, 0, 1) * 255) << 24 | color & 0xFFFFFF;
         graphics.fill(x + column, y + row, x + column + 1, y + row + 1, Tooltips.fade(shade));
     }

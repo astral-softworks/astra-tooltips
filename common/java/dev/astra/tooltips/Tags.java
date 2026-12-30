@@ -65,10 +65,6 @@ final class Tags {
         return result;
     }
 
-    static boolean animated(ClientTooltipComponent line) {
-        return line instanceof Styled;
-    }
-
     static Component rarity(ItemStack stack, Kind kind) {
         String name = switch (kind) {
             case CURSED -> "cursed";
@@ -181,7 +177,7 @@ final class Tags {
 
         @Override
         public int getHeight(Font font) {
-            return 11;
+            return Letters.HEIGHT;
         }
 
         @Override
@@ -191,7 +187,7 @@ final class Tags {
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-            EnchantText.draw(graphics, font, id, text, x, y);
+            EnchantText.draw(graphics, font, id, text, x, y + Letters.ABOVE);
         }
     }
 
@@ -203,7 +199,7 @@ final class Tags {
 
         @Override
         public int getHeight(Font font) {
-            return id == null ? 11 : 12;
+            return id == null ? 11 : Letters.HEIGHT;
         }
 
         @Override
@@ -213,6 +209,7 @@ final class Tags {
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
+            if (id != null) y += Letters.ABOVE;
             if (id == null) graphics.text(font, name, x, y, 0xFFFFFFFF);
             else EnchantText.draw(graphics, font, id, name, x, y);
             graphics.text(font, number(), x + font.width(name) + 4, y, 0xFF000000 | Painter.mix(Tooltips.color(), 0xFFFFFF, 0.45f));

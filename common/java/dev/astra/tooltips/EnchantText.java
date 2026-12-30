@@ -428,10 +428,10 @@ final class EnchantText extends Letters {
                 i -> kick > 0 && kick < 0.35f ? -Math.round(3 * arc(kick / 0.35f) * near.applyAsInt(i) / 100f) : kick < 0 && near.applyAsInt(i) > 50 && frame() % 4 < 2 ? 1 : 0);
         boolean step = (int) (t * 14) % 2 == 0;
         if (kick < 0) {
-            sprite(column, -5, 1, step ? "a.....a .abbba. ..cbc.. a.a.a.a" : ".a...a. a.bbb.a ..cbc.. .a.a.a.", 0xC8B8A8, 0x7C6A60, 0xFF3838);
+            sprite(column, -4, 1, step ? "a.....a .abbba. ..cbc.. a.a.a.a" : ".a...a. a.bbb.a ..cbc.. .a.a.a.", 0xC8B8A8, 0x7C6A60, 0xFF3838);
         } else {
             float fly = kick / 0.8f;
-            if (fly < 1) sprite((int) (column + fly * 26), (int) (-5 - 4 * arc(fly * 1.6f) + fly * fly * 12), 1 - fly * fly, (int) (fly * 9) % 2 == 0 ? "a.a.a.a .bcbca. a.bbb.a" : "a.ba.a .bbc. .bbb. .bbc. a.ba.a", 0xC8B8A8, 0x7C6A60, 0xFF3838);
+            if (fly < 1) sprite((int) (column + fly * 26), (int) (-3 - 2 * arc(fly * 1.6f) + fly * fly * 12), 1 - fly * fly, (int) (fly * 9) % 2 == 0 ? "a.a.a.a .bcbca. a.bbb.a" : "a.ba.a .bbc. .bbb. .bbc. a.ba.a", 0xC8B8A8, 0x7C6A60, 0xFF3838);
         }
     }
 
@@ -457,7 +457,7 @@ final class EnchantText extends Letters {
             float fly = (p + back * period - 0.12f) / 1.1f;
             if (fly <= 0 || fly >= 1) continue;
             int column = (int) (middle((int) (rnd(which, 1) * count)) - 1 + (rnd(which, 2) - 0.5f) * 26 * fly), row = (int) (-2 - 6 * arc(fly * 1.25f) + 13 * fly * fly);
-            gem(column, Math.max(-6, row), Math.floorMod(which, 4), fly > 0.8f ? 0.5f : 1);
+            gem(column, Math.max(-4, row), Math.floorMod(which, 4), fly > 0.8f ? 0.5f : 1);
         }
     }
 
@@ -468,8 +468,8 @@ final class EnchantText extends Letters {
         var near = during(p, 0.5f, 1.05f) ? near(swing - 4, 16) : NONE;
         word(near, i -> near.applyAsInt(i) > 35 ? 2 : near.applyAsInt(i) > 5 ? 1 : 0, NONE);
         if (!during(p, 0.5f, 1.05f)) return;
-        for (int row = -4; row <= 11; row++) {
-            float bend = (row - 3.5f) / 7.5f;
+        for (int row = -4; row <= 9; row++) {
+            float bend = (row - 2.5f) / 6.5f;
             int edge = (int) (swing - bend * bend * 9);
             int thick = Math.round(6 * (1 - bend * bend)) + 1;
             for (int k = 0; k < thick; k++) pixel(edge - k, row, k == 0 ? 0xFFFFFF : 0xD8E4F0, (k == 0 ? 1 : 0.6f * (1 - k / (float) thick)) * (1 - ramp(p, 0.85f, 1.05f)));
@@ -588,8 +588,8 @@ final class EnchantText extends Letters {
         if (at >= count) return;
         int column = middle(at);
         for (int i = 0; i < 4; i++) pixel((int) (column + (i - 1.5f) * (1 + hit * 5)), (int) (-1 - 3 * arc(hit) * rnd(i, at)), i % 2 == 0 ? 0xFFF4B0 : 0xC09050, 1 - hit * 0.5f);
-        if (hit < 0.5f) sprite(column - 5, -5, 1, "....a... .....a.. bbbbba.. .....a.. ....a...", 0x5CE8E0, 0x8A6238);
-        else sprite(column - 5, -6, 1, "..aaa. ....ba ...b.a ..b... .b....", 0x5CE8E0, 0x8A6238);
+        if (hit < 0.5f) sprite(column - 5, -3, 1, "....a... .....a.. bbbbba.. .....a.. ....a...", 0x5CE8E0, 0x8A6238);
+        else sprite(column - 5, -4, 1, "..aaa. ....ba ...b.a ..b... .b....", 0x5CE8E0, 0x8A6238);
     }
 
     // The letters roll through ores, and every find turns into three.
@@ -599,9 +599,9 @@ final class EnchantText extends Letters {
         float period = 1.7f, p = cycle(period);
         int turn = turn(period), kind = Math.floorMod(turn, 4), from = middle((int) (rnd(turn, 2) * count));
         word(near(cycle(1.7f) * 75 - 12, 9), NONE, i -> Math.abs(middle(i) - from) < 4 && during(p, 0.3f, 0.45f) ? -2 : 0);
-        if (during(p, 0.1f, 0.45f)) gem(from - 1, (int) (2 - 7 * ramp(p, 0.1f, 0.4f)), kind, 1);
+        if (during(p, 0.1f, 0.45f)) gem(from - 1, (int) (2 - 6 * ramp(p, 0.1f, 0.4f)), kind, 1);
         float fly = (p - 0.45f) / 0.9f;
-        if (fly > 0 && fly < 1) for (int k = -1; k <= 1; k++) gem((int) (from - 1 + k * 15 * ease(fly)), (int) (-5 + 15 * fly * fly - (k == 0 ? 0 : 2 * arc(fly))), kind, fly > 0.75f ? 0.5f : 1);
+        if (fly > 0 && fly < 1) for (int k = -1; k <= 1; k++) gem((int) (from - 1 + k * 15 * ease(fly)), (int) (-3 + 13 * fly * fly - (k == 0 ? 0 : arc(fly))), kind, fly > 0.75f ? 0.5f : 1);
     }
 
     private void gem(int column, int row, int kind, float alpha) {
@@ -672,8 +672,8 @@ final class EnchantText extends Letters {
         paint = i -> heat.applyAsInt(i) > 15 ? HOT : EMBER;
         word(i -> Math.abs(middle(i) - tip) < 6 ? 80 : 0, NONE, NONE);
         if (!during(p, 0.3f, 1)) return;
-        arrow(tip - 7, -5, 1, 1);
-        for (int k = 0; k < 10; k++) pixel(tip - 3 - k, -4 + (int) (rnd(k, frame) * 3) - 1, k < 3 ? 0xFFF080 : k < 6 ? 0xFF8A20 : 0xC4300F, 1 - k / 11f);
+        arrow(tip - 7, -4, 1, 1);
+        for (int k = 0; k < 10; k++) pixel(tip - 3 - k, -4 + (int) (rnd(k, frame) * 3), k < 3 ? 0xFFF080 : k < 6 ? 0xFF8A20 : 0xC4300F, 1 - k / 11f);
     }
 
     // Two lights follow each other around the word on an endless loop.
@@ -832,7 +832,7 @@ final class EnchantText extends Letters {
             float life = t * 0.8f + i / 2f;
             int turn = Mth.floor(life);
             float q = life - turn;
-            int column = (int) (rnd(turn, i + 2) * (width - 4)), row = (int) (rnd(turn, i + 7) * 3) - 5;
+            int column = (int) (rnd(turn, i + 2) * (width - 4)), row = (int) (rnd(turn, i + 7) * 2) - 4;
             // A four-leaf clover that opens and closes.
             if (q > 0.2f && q < 0.8f) sprite(column, row, 1, "ab.ab ba.ba ..c.. ab.ab ba.ba", 0x8CF070, 0x48B848, 0xE8FFB0);
             else sprite(column + 1, row + 1, 1, ".a. aba .a.", 0x48B848, 0xE8FFB0);
