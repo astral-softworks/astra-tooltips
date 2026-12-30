@@ -4,7 +4,9 @@ import dev.astra.tooltips.mixin.GraphicsAccessor;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -17,15 +19,14 @@ import java.util.List;
 /**
  * Shows up to three enchantments as one current of light that runs through the tooltip.
  * Each is a {@link Strand} with its own color and way of moving. They wind around each other, so any mix fits together.
- * Every vertex is kept inside the panel's outline.
+ * All of it is made of whole pixels and the game's own particles, and stays inside the panel's outline.
  */
 final class Effects {
 
     private static final int MOST = 3;
 
-    private final Mesh mesh;
-    private final float left;
-    private final float top;
+    private final Raster raster;
+    private final List<Sprite> sprites = new ArrayList<>();
     private final float w;
     private final float h;
     private final float radius;
@@ -35,16 +36,18 @@ final class Effects {
     private final float[][] places = new float[MOST][];
     private float ceiling;
 
-    private Effects(Mesh mesh, float left, float top, float w, float h, float radius, float t, float amount, List<Strand> strands) {
-        this.mesh = mesh;
-        this.left = left;
-        this.top = top;
+    private Effects(float w, float h, float radius, float t, float amount, List<Strand> strands) {
+        this.raster = new Raster(w, h, radius);
         this.w = w;
         this.h = h;
         this.radius = radius;
         this.t = t;
         this.amount = amount;
         this.strands = strands;
+    }
+
+    /** One of the game's particle textures, placed by its center. */
+    private record Sprite(Identifier texture, int size, int u, int v, int sheet, int x, int y, int color) {
     }
 
     /** The enchantments to show, highest level first. */
@@ -89,15 +92,29 @@ final class Effects {
         var area = new ScreenRectangle((int) left - 1, (int) top - 1, (int) (right - left) + 3, (int) (bottom - top) + 3);
         var mesh = new Mesh(graphics.pose(), area, Math.min(alpha * Math.min(config.amount, 1.3f), 1));
         float time = config.animation ? (now % 3_600_000) / 1000f : 0.6f;
-        var effects = new Effects(mesh, left, top, right - left, bottom - top, radius, time, config.amount, strands);
+        var effects = new Effects(right - left, bottom - top, radius, time, config.amount, strands);
         for (int k = 0; k < strands.size(); k++) {
             var spot = k < card.spots().size() ? card.spots().get(k) : null;
             effects.places[k] = spot == null ? null : new float[]{text + spot.x() - left, y + spot.y() - top, spot.size() / 2.4f};
         }
         effects.ceiling = Math.max(0, y + clear - top);
         effects.flow(config.animation ? age / 1000f : 9);
+        effects.raster.draw(mesh, left, top);
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
-        // Elements sharing a layer are reordered by render type, so the text needs a new one to stay on top.
+        // Elements sharing a layer are reordered by render type, so what follows needs a new one to stay on top.
+        graphics.nextStratum();
+        if (effects.sprites.isEmpty()) return;
+        graphics.enableScissor((int) Math.ceil(left), (int) Math.ceil(top), (int) right, (int) bottom);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(left, top);
+        for (var sprite : effects.sprites) {
+            int color = (int) ((sprite.color >>> 24) * Math.min(alpha * Math.min(config.amount, 1), 1)) << 24 | sprite.color & 0xFFFFFF;
+            if (color >>> 24 < 8) continue;
+            graphics.blit(RenderPipelines.GUI_TEXTURED, sprite.texture, sprite.x - sprite.size / 2, sprite.y - sprite.size / 2, sprite.u, sprite.v,
+                    sprite.size, sprite.size, sprite.sheet, sprite.sheet, color);
+        }
+        graphics.pose().popMatrix();
+        graphics.disableScissor();
         graphics.nextStratum();
     }
 
@@ -187,16 +204,14 @@ final class Effects {
 
     private void strand(Strand strand, int k, int count, int color, float strength, float age) {
         var nature = strand.nature();
-        int columns = Math.max(12, (int) Math.ceil(w / 3));
-        float reach = Mth.clamp(h * 0.34f, 9, 34) * nature.reach;
-        float[] line = new float[columns + 1], up = new float[columns + 1], down = new float[columns + 1];
-        int[] body = new int[columns + 1], core = new int[columns + 1], edge = new int[columns + 1];
-        for (int i = 0; i <= columns; i++) {
-            float x = w * i / columns;
+        float reach = Mth.clamp(h * 0.3f, 8, 28) * nature.reach;
+        int last = 0;
+        for (int column = 0; column < raster.width; column++) {
+            float x = column + 0.5f;
             float u = x / Math.max(w, 90);
-            line[i] = line(strand, k, count, x, t);
+            int y = Math.round(line(strand, k, count, x, t) - 0.5f);
             // The half of the winding that lies behind is dimmer.
-            float near = 0.72f + 0.28f * Mth.cos(phase(k, count, u, t));
+            float near = 0.7f + 0.3f * Mth.cos(phase(k, count, u, t));
             // Light that runs along the strand.
             float run = strand.run(u, t, k);
             float folds = 0.68f + 0.32f * Mth.sin(x * 0.13f - t * nature.speed * 3.1f + k) * Mth.sin(x * 0.047f + t * 0.8f);
@@ -217,40 +232,29 @@ final class Effects {
                 case BLADE -> 0.8f + 0.9f * bump((u - Mth.positiveModulo(t * 0.62f + k * 0.4f, 1.7f) + 0.2f) / 0.13f);
                 default -> 1;
             };
-            float length = reach * spread;
-            up[i] = nature.veil > 0 ? 3 : length;
-            down[i] = nature.veil < 0 ? 3 : length;
-            body[i] = argb(color, 0.42f * glow * folds * flare);
-            core[i] = argb(Painter.mix(color, strand.tip(), 0.35f + 0.65f * run), (0.2f + 0.36f * run) * glow * flare);
-            edge[i] = argb(color, 0);
-        }
-        for (int i = 0; i < columns; i++) {
-            float x0 = w * i / columns, x1 = w * (i + 1) / columns;
-            veil(x0, line[i], -up[i], body[i], x1, line[i + 1], -up[i + 1], body[i + 1]);
-            veil(x0, line[i], down[i], body[i], x1, line[i + 1], down[i + 1], body[i + 1]);
-            for (int side = -1; side <= 1; side += 2) {
-                quad(x0, line[i], core[i], x1, line[i + 1], core[i + 1], x1, line[i + 1] + 2.6f * side, edge[i + 1], x0, line[i] + 2.6f * side, edge[i]);
+            int length = Math.max(2, Math.round(reach * spread));
+            for (int i = 1; i <= length; i++) {
+                float fade = 0.32f * glow * folds * flare * Mth.square(1 - (i - 1) / (float) length);
+                if (nature.veil <= 0) raster.set(column, y - i, color, fade);
+                if (nature.veil >= 0) raster.set(column, y + i, color, fade);
             }
+            // The strand itself is one unbroken row of pixels.
+            int shade = Painter.mix(color, strand.tip(), 0.2f + 0.8f * run);
+            float bright = (0.3f + 0.45f * run) * glow * flare;
+            int step = column == 0 || y == last ? 0 : y > last ? 1 : -1;
+            for (int at = step == 0 ? y : last + step; ; at += step) {
+                raster.set(column, at, shade, bright);
+                if (at == y) break;
+            }
+            last = y;
         }
     }
 
-    // One slice of a strand's light, fading in a curve.
-    private void veil(float x0, float y0, float l0, int c0, float x1, float y1, float l1, int c1) {
-        for (int part = 0; part < 3; part++) {
-            float a = part / 3f, b = (part + 1) / 3f;
-            quad(x0, y0 + l0 * a, fade(c0, a), x1, y1 + l1 * a, fade(c1, a), x1, y1 + l1 * b, fade(c1, b), x0, y0 + l0 * b, fade(c0, b));
-        }
-    }
-
-    private static int fade(int color, float p) {
-        return (int) ((color >>> 24) * (1 - p) * (1 - p)) << 24 | color & 0xFFFFFF;
-    }
-
-    // Lights that come loose from a strand, are carried along and go their own way.
+    // Single pixels that come loose from a strand and are carried along. The game's particles stay with the scenes, clear of the text.
     private void sparks(Strand strand, int k, int count, float strength, float age) {
         var nature = strand.nature();
         int base = count(strands.size() == 1 ? 10 : strands.size() == 2 ? 7 : 5);
-        float life = nature == Strand.Nature.WIND || nature == Strand.Nature.BLADE ? 1.5f : 2.6f;
+        float life = nature == Strand.Nature.WIND || nature == Strand.Nature.BLADE ? 1.6f : 2.4f;
         for (int i = 0; i < base; i++) {
             float turns = t / life + (i + rnd(i, k)) / base;
             int turn = Mth.floor(turns);
@@ -259,52 +263,44 @@ final class Effects {
             float x = from + p * (10 + 26 * nature.speed);
             float y = line(strand, k, count, from, t - p * life) + nature.lift * ease(p) * Mth.clamp(h * 0.45f, 10, 38)
                     + Mth.sin(p * 8 + i * 2) * 2.5f * nature.swell;
-            float alpha = Mth.sin(p * Mth.PI) * strength * arrived(from, age);
-            if (nature == Strand.Nature.FORTUNE || nature == Strand.Nature.FROST) alpha *= 0.45f + 0.55f * Mth.square(Mth.sin(t * 5 + i * 1.7f));
-            if (alpha <= 0.02f) continue;
-            if (nature == Strand.Nature.WIND || nature == Strand.Nature.BLADE) {
-                float back = 9 * nature.speed;
-                quad(x - back, y - 0.2f, argb(strand.tip(), 0), x - back, y + 0.2f, argb(strand.tip(), 0),
-                        x, y + 0.5f, argb(strand.tip(), alpha * 0.7f), x, y - 0.5f, argb(strand.tip(), alpha * 0.7f));
-            }
-            disc(x, y, 3.4f, strand.color(), alpha * 0.45f);
-            float half = i % 3 == 0 ? 1 : 0.5f;
-            int core = argb(strand.tip(), alpha * 0.9f);
-            quad(x - half, y - half, core, x - half, y + half, core, x + half, y + half, core, x + half, y - half, core);
+            float alpha = (p < 0.1f || p > 0.85f ? 0.4f : 0.85f) * strength * arrived(from, age);
+            int size = i % 3 == 0 && p < 0.7f ? 2 : 1;
+            for (int a = 0; a < size; a++) for (int b = 0; b < size; b++) raster.set((int) x + a, (int) y + b, a + b == 0 ? strand.tip() : strand.color(), alpha);
         }
     }
 
-    // A glow along the inside of the border in which the colors follow each other round, shaded by distance so it has no inner edge.
+    void sprite(Spark spark, int pick, float p, float x, float y, Strand strand, float alpha) {
+        if (alpha <= 0.03f) return;
+        int color = switch (spark.tint()) {
+            case OWN -> 0xFFFFFF;
+            case STRAND -> pick % 2 == 0 ? strand.color() : strand.tip();
+            case PALE -> strand.tip();
+        };
+        int frame = Mth.clamp(spark.plays() ? (int) (p * spark.frames()) : Math.floorMod(pick, spark.frames()), 0, spark.frames() - 1);
+        int u = 0, v = 0;
+        if (spark.sheet() != spark.size()) {
+            int across = spark.sheet() / spark.size();
+            u = frame % across * spark.size();
+            v = frame / across * spark.size();
+        }
+        sprites.add(new Sprite(spark.texture(frame), spark.size(), u, v, spark.sheet(), Math.round(x), Math.round(y), (int) (Math.min(alpha, 1) * 255) << 24 | color));
+    }
+
+    void pixel(int x, int y, int color, float alpha) {
+        raster.set(x, y, color, alpha);
+    }
+
+    // A glow along the inside of the border in which the colors follow each other round.
     private void halo(float alpha, float depth) {
         float reach = depth * 1.6f;
-        int columns = Math.max(2, (int) Math.ceil(w / 3));
-        int rows = Math.max(2, (int) Math.ceil(h / 3));
-        int[] above = new int[columns + 1];
-        int[] below = new int[columns + 1];
-        for (int row = 0; row <= rows; row++) {
-            float y = h * row / rows;
-            for (int i = 0; i <= columns; i++) {
-                float x = w * i / columns;
-                float near = shade(x, y, reach);
-                below[i] = near <= 0 ? 0 : argb(around(x, y), alpha * near);
-            }
-            for (int i = 0; row > 0 && i < columns; i++) {
-                if ((above[i] | above[i + 1] | below[i] | below[i + 1]) >>> 24 == 0) continue;
-                float x0 = w * i / columns, x1 = w * (i + 1) / columns, y0 = h * (row - 1) / rows;
-                edgeQuad(x0, y0, above[i], x0, y, below[i], x1, y, below[i + 1], x1, y0, above[i + 1]);
-            }
-            int[] swap = above;
-            above = below;
-            below = swap;
-        }
-    }
-
-    private float shade(float x, float y, float reach) {
         // Rounder than the outline itself, so the glow has no corners inside it.
         float round = Math.min(Math.max(radius, reach), Math.min(w, h) / 2);
-        float qx = Math.abs(x - w / 2) - (w / 2 - round), qy = Math.abs(y - h / 2) - (h / 2 - round);
-        float inside = -(Mth.length(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - round);
-        return Mth.square(1 - Mth.clamp(inside / reach, 0, 1));
+        for (int y = 0; y < raster.height; y++) {
+            for (int x = 0; x < raster.width; x++) {
+                float near = 1 - Raster.distance(x + 0.5f, y + 0.5f, w, h, round) / reach;
+                if (near > 0) raster.set(x, y, around(x, y), alpha * Mth.square(Math.min(near, 1)));
+            }
+        }
     }
 
     private int around(float x, float y) {
@@ -317,61 +313,6 @@ final class Effects {
 
     private int strandColor(int k) {
         return k < strands.size() ? strands.get(k).color() : Painter.mix(strands.getFirst().color(), strands.getFirst().tip(), 0.5f);
-    }
-
-    void disc(float cx, float cy, float size, int color, float alpha) {
-        int core = argb(color, alpha);
-        int none = argb(color, 0);
-        int sides = size > 10 ? 32 : 12;
-        for (int i = 0; i < sides; i++) {
-            float a = i * Mth.TWO_PI / sides;
-            float b = (i + 1) * Mth.TWO_PI / sides;
-            quad(cx, cy, core, cx + Mth.cos(a) * size, cy + Mth.sin(a) * size, none,
-                    cx + Mth.cos(b) * size, cy + Mth.sin(b) * size, none, cx, cy, core);
-        }
-    }
-
-    // Anything outside the outline is pulled onto it and made invisible, so effects fade out at the border.
-    void quad(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2, float x3, float y3, int c3) {
-        float[] a = inside(x0, y0, c0), b = inside(x1, y1, c1), c = inside(x2, y2, c2), d = inside(x3, y3, c3);
-        put(a, b, c, d);
-    }
-
-    // For shapes that lie on the border itself: pulled inside, but keeping their brightness.
-    private void edgeQuad(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2, float x3, float y3, int c3) {
-        float[] a = inside(x0, y0, c0), b = inside(x1, y1, c1), c = inside(x2, y2, c2), d = inside(x3, y3, c3);
-        a[2] = Float.intBitsToFloat(c0);
-        b[2] = Float.intBitsToFloat(c1);
-        c[2] = Float.intBitsToFloat(c2);
-        d[2] = Float.intBitsToFloat(c3);
-        put(a, b, c, d);
-    }
-
-    private void put(float[] a, float[] b, float[] c, float[] d) {
-        mesh.quad(left + a[0], top + a[1], Float.floatToRawIntBits(a[2]), left + b[0], top + b[1], Float.floatToRawIntBits(b[2]),
-                left + c[0], top + c[1], Float.floatToRawIntBits(c[2]), left + d[0], top + d[1], Float.floatToRawIntBits(d[2]));
-    }
-
-    private float[] inside(float x, float y, int color) {
-        float px = Mth.clamp(x, 0, w);
-        float py = Mth.clamp(y, 0, h);
-        float cx = Mth.clamp(px, radius, Math.max(radius, w - radius));
-        float cy = Mth.clamp(py, radius, Math.max(radius, h - radius));
-        float dx = px - cx, dy = py - cy;
-        float away = Mth.sqrt(dx * dx + dy * dy);
-        if (away > radius) {
-            px = cx + dx / away * radius;
-            py = cy + dy / away * radius;
-        }
-        // How far inside the outline the point is, which also dims it near the walls.
-        float qx = Math.abs(x - w / 2) - (w / 2 - radius), qy = Math.abs(y - h / 2) - (h / 2 - radius);
-        float outside = Mth.length(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
-        int shade = (int) ((color >>> 24) * Mth.clamp(-outside / 7, 0, 1));
-        return new float[]{px, py, Float.intBitsToFloat(shade << 24 | color & 0xFFFFFF)};
-    }
-
-    static int argb(int color, float alpha) {
-        return (int) (Math.clamp(alpha, 0, 1) * 255) << 24 | color & 0xFFFFFF;
     }
 
     private static float smooth(float p) {

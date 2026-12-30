@@ -138,7 +138,7 @@ public final class Card implements ClientTooltipComponent {
     private List<Spot> findSpots(Font font) {
         int count = effects.size();
         if (count == 0) return List.of();
-        for (extra = 0; extra <= 28; extra += 4) {
+        for (extra = 0; extra <= (vanilla ? 48 : 28); extra += 4) {
             for (int size = 28; size >= 18; size -= 2) {
                 var found = place(font, size, count);
                 if (found.size() == count) return found;
@@ -156,9 +156,11 @@ public final class Card implements ClientTooltipComponent {
     private List<Spot> place(Font font, int size, int count) {
         int width = getWidth(font) - side;
         int top = vanilla ? (head > 0 ? head : -2) + 19 : clear;
+        // The tags below the lines count as one more line.
+        int room = window + (vanilla ? 11 : 0);
         var found = new ArrayList<Spot>();
         for (int column = 0; column < width && found.size() < count; column += 2) {
-            for (int from = -2; from <= window - size + 3 && found.size() < count; from++) {
+            for (int from = -3; from <= room - size + 3 && found.size() < count; from++) {
                 int taken = 0;
                 int line = 0;
                 for (var part : body) {
@@ -167,6 +169,7 @@ public final class Card implements ClientTooltipComponent {
                     if (overflow > 0 || line < from + size - 2 && next > from + 3) taken = Math.max(taken, part.getWidth(font));
                     line = next;
                 }
+                if (vanilla && window < from + size - 1) taken = Math.max(taken, tags(font));
                 float right = width + 3 - column - size / 2f;
                 float middle = top + from + size / 2f;
                 float edge = vanilla ? (width + taken) / 2f : taken;
