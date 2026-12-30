@@ -469,9 +469,9 @@ public final class Tooltips {
         boolean centered = theme == Theme.VANILLA;
         var window = Minecraft.getInstance().getWindow();
         boolean cozy = theme == Theme.COZY;
-        float nextX = fit(newX, newWidth, window.getGuiScaledWidth(), centered ? 13 : theme == Theme.ASTRA || cozy ? 10 : 7);
+        float nextX = fit(newX, newWidth, window.getGuiScaledWidth(), centered ? 13 : Painter.padX() + 3);
         // The buddy sits on top of the card, so it needs some room there.
-        float nextY = fit(newY, newHeight, window.getGuiScaledHeight(), cozy && Config.get().cozyBuddy != Cozy.Buddy.NONE ? 19 : 10);
+        float nextY = fit(newY, newHeight, window.getGuiScaledHeight(), cozy && Config.get().cozyBuddy != Cozy.Buddy.NONE ? Painter.padY() + 13 : Math.max(10, Painter.padY() + 6));
         float nextAnchor = centered ? nextX + newWidth / 2f : nextX;
         var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
         int nextHead = card == null ? 0 : card.head();
@@ -516,7 +516,7 @@ public final class Tooltips {
         if (!Config.get().animation) return;
         if (ripples.size() == RIPPLES) ripples.removeFirst();
         var card = content != null && content.lines().getFirst() instanceof Card v ? v : null;
-        ripples.add(new Ripple(time, 7 + (card == null ? 10 : card.focusX()), 6 + (card == null ? 10 : card.focusY()), color));
+        ripples.add(new Ripple(time, Painter.padX() + (card == null ? 10 : card.focusX()), Painter.padY() + (card == null ? 10 : card.focusY()), color));
     }
 
     private static float fit(float position, float size, int limit, int margin) {

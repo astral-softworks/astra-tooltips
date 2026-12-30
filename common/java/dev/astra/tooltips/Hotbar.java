@@ -58,7 +58,7 @@ public final class Hotbar {
         time = now;
         Hotbar.font = font;
         Hotbar.name = name;
-        bottom = y + 3;
+        bottom = y + 8 - Painter.padY();
         var before = lines;
         int beforeWidth = targetWidth, beforeHeight = targetHeight;
         boolean different = gap || !stack.is(last.getItem()) || !stack.getHoverName().equals(last.getHoverName());
@@ -90,7 +90,7 @@ public final class Hotbar {
             if (config.animation) {
                 if (LOOK.ripples.size() == 5) LOOK.ripples.removeFirst();
                 var card = lines.getFirst() instanceof Card v ? v : null;
-                LOOK.ripples.add(new Tooltips.Ripple(now, 7 + (card == null ? 10 : card.focusX()), 6 + (card == null ? 10 : card.focusY()), config.color(kind)));
+                LOOK.ripples.add(new Tooltips.Ripple(now, Painter.padX() + (card == null ? 10 : card.focusX()), Painter.padY() + (card == null ? 10 : card.focusY()), config.color(kind)));
             }
         }
         last = stack.copy();

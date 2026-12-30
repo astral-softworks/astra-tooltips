@@ -280,13 +280,15 @@ final class CozyArt {
         if (shape == null || width < 24 || height < 20) return;
         int count = Math.round(Mth.clamp(width * height / 1600f, 2, 6) * config.amount);
         int color = argb(config.color(Cozy.Part.BITS), (int) (105 * config.opacity));
-        int room = height - 14;
+        // Clear of the frame, and of the stitches if there are any.
+        int edge = config.cozyStitched ? 7 : 4;
+        int room = height - edge * 2 - 5;
         for (int i = 0; i < count; i++) {
             float time = config.animation ? now % 1_000_000 / (4200f + i % 3 * 900) : 0;
             float rise = (time + i * 0.37f) % 1;
             float sway = Mth.sin(rise * Mth.TWO_PI + i) * 3;
             int x = left + 8 + Math.floorMod(i * 47 + 11, width - 20);
-            picture(mesh, shape, Mth.clamp(x + Math.round(sway), left + 4, left + width - 9), top + 5 + Math.round((1 - rise) * room), color);
+            picture(mesh, shape, Mth.clamp(x + Math.round(sway), left + edge, left + width - edge - 5), top + edge + Math.round((1 - rise) * room), color);
         }
     }
 

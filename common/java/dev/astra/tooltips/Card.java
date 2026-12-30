@@ -3,6 +3,7 @@ package dev.astra.tooltips;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientBundleTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.component.DataComponents;
@@ -18,9 +19,10 @@ public final class Card implements ClientTooltipComponent {
 
     static final int BADGE = 24;
     private static final int SMALLEST = 40;
-    private static final int BAR = 8;
-    // Enhanced Vanilla: the title, the line under it and the type tag.
-    private static final int HEADING = 25;
+    // Enhanced Vanilla: the bar and the room under it.
+    private static final int BAR = 9;
+    // Enhanced Vanilla: the title, the line under it, the tags and the room under them.
+    private static final int HEADING = 27;
 
     private final ItemStack stack;
     private final ClientTooltipComponent title;
@@ -40,6 +42,7 @@ public final class Card implements ClientTooltipComponent {
     private final boolean vanilla;
     private final int head;
     private final int heading;
+    private final int lead;
     private final int content;
     private final int height;
     private final int window;
@@ -68,23 +71,29 @@ public final class Card implements ClientTooltipComponent {
         badge = config.theme == Theme.JADE ? 20 : BADGE;
         boolean bar = !astra && durability();
         // A bar sits with as much room above it as below.
-        gap = astra || bar ? 11 : 5;
+        gap = durability() ? 13 : astra ? 11 : config.theme == Theme.JADE ? 5 : 9;
+        // Enchantments carry empty rows above their letters. The first line moves up by them, to start where plain text does.
+        lead = !body.isEmpty() && body.getFirst().getHeight(font) == Letters.HEIGHT ? Letters.ABOVE : 0;
         label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
-        else if (durability()) content += gap / 2 + (bar ? 3 : 2);
+        else if (durability()) content += gap / 2 + 3;
+        content -= lead;
         for (var line : body) content += line.getHeight(font);
+        // A bundle ends in empty rows of its own.
+        int tail = !body.isEmpty() && body.getLast() instanceof ClientBundleTooltip ? 3 : 0;
+        content -= tail;
         // A line of text carries empty rows under its letters, which would make the bottom look deeper than the top.
         if (!body.isEmpty()) content -= 1;
         else if (bar && config.theme == Theme.BEDROCK) content += 1;
         // Tooltips keep to the frame alone unless the item is asked for. The hotbar card always shows it.
         head = !vanilla || !config.preview || models && !config.vanillaItem || solid && config.separate ? 0 : solid ? 40 : 22;
-        heading = type != null ? HEADING : durability() ? 14 : 9;
+        heading = type != null ? HEADING : durability() ? 15 : 9;
         if (vanilla) {
-            // The card ends right under the last thing on it: the type tag, the bar or the text.
+            // Keeps as much room under the last thing on the card as there is above the name.
             content = head + drop(head) + heading + (durability() ? BAR : 0);
-            if (body.isEmpty()) content += durability() ? 0 : 1;
-            else content += 2;
+            if (!body.isEmpty()) content += 2 - lead - tail;
+            else if (heading == 9) content += 1;
             for (var line : body) content += line.getHeight(font);
         }
 
@@ -98,7 +107,7 @@ public final class Card implements ClientTooltipComponent {
         boolean centered = config.theme == Theme.DUNGEONS || config.theme == Theme.BEDROCK;
         modelHeight = vanilla && !separate ? head : Math.clamp(content, SMALLEST, Preview.HEIGHT);
         modelWidth = vanilla && !separate ? head : Preview.WIDTH * modelHeight / Preview.HEIGHT | (separate && centered ? 1 : 0);
-        int padding = astra || vanilla ? 7 : 4;
+        int padding = Painter.padX();
         side = model && (separate || !vanilla) ? modelWidth + (separate ? padding * 2 + 7 : astra ? 4 : 2) : 0;
         split = separate ? side : 0;
         this.content = content;
@@ -208,7 +217,7 @@ public final class Card implements ClientTooltipComponent {
             int text = x + badge + space();
             int middle = y + badge / 2;
             title.extractText(graphics, font, text, label == null ? middle - 4 : middle - 9);
-            if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, 0.45f));
+            if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, Config.get().theme == Theme.BEDROCK && Kind.of(stack) == Kind.COMMON ? 0.8f : 0.45f));
         } else {
             title.extractText(graphics, font, x, y);
         }
@@ -220,7 +229,7 @@ public final class Card implements ClientTooltipComponent {
         } else {
             Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
         }
-        y += gap;
+        y += gap - lead;
         lines(graphics, font, x, y, width, false);
     }
 
@@ -289,7 +298,7 @@ public final class Card implements ClientTooltipComponent {
             Painter.durability(graphics, x, y, width, Kind.of(stack), Tooltips.color(), Tooltips.alpha());
             y += BAR;
         }
-        lines(graphics, font, x, y + 1, width, false);
+        lines(graphics, font, x, y - lead, width, false);
     }
 
     @Override
@@ -302,7 +311,7 @@ public final class Card implements ClientTooltipComponent {
             return;
         }
         if (icon) item(graphics, x + badge / 2f, y + badge / 2f, itemPop());
-        y += header(font) + gap;
+        y += header(font) + gap - lead;
         images(graphics, font, x, y, width - side, height, false);
     }
 
@@ -313,13 +322,13 @@ public final class Card implements ClientTooltipComponent {
             if (solid) Preview.draw(graphics, x + (width - shown) / 2, y, shown, shown, previewPop(), Util.getMillis());
             else item(graphics, x + width / 2f, y + shown / 2f, itemPop());
         }
-        y += shown + drop(shown) + heading + (durability() ? BAR : 0) + 1;
+        y += shown + drop(shown) + heading + (durability() ? BAR : 0) - lead;
         images(graphics, font, x, y, width, height, false);
     }
 
-    /** Keeps the name clear of the item above the card. */
+    /** Keeps the name clear of the item above the card, or of the ornament on its top edge. */
     private static int drop(int head) {
-        return head > 0 ? 2 : 0;
+        return head > 0 ? 4 : 2;
     }
 
     private int shownHead() {

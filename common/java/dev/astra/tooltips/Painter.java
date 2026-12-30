@@ -58,10 +58,26 @@ public final class Painter {
         bare = true;
     }
 
+    /** The room between the contents and the panel's sides. */
+    static int padX() {
+        var config = Config.get();
+        return switch (config.theme) {
+            case JADE -> 4;
+            // Stitches need a lane of their own.
+            case COZY -> config.cozyStitched ? 9 : 7;
+            default -> 7;
+        };
+    }
+
+    /** The same above and below. Enhanced Vanilla adds the rest itself. */
+    static int padY() {
+        return Config.get().theme == Theme.VANILLA ? 4 : padX();
+    }
+
     public static void draw(GuiGraphicsExtractor graphics, Kind kind, boolean foil, int color, int x, int y, float width, float height, int focusX, int focusY, float alpha, long now) {
         var config = Config.get();
-        int padX = config.theme == Theme.ASTRA || config.theme == Theme.VANILLA || config.theme == Theme.COZY ? 7 : 4;
-        int padY = config.theme == Theme.ASTRA || config.theme == Theme.COZY ? 6 : 4;
+        int padX = padX();
+        int padY = padY();
         var area = new ScreenRectangle(x - padX - MARGIN, y - padY - MARGIN, (int) width + padX * 2 + 1 + MARGIN * 2, (int) height + padY * 2 + 1 + MARGIN * 2);
         Mesh mesh = new Mesh(graphics.pose(), area, alpha);
         var painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
@@ -91,7 +107,7 @@ public final class Painter {
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         head = -1;
         bare = false;
-        ornaments(graphics, config, kind, color, x - 4, y - 4, x + width + 4, y + height + 4, alpha);
+        ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha);
     }
 
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {

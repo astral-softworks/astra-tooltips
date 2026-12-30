@@ -106,8 +106,11 @@ public final class SettingsScreen extends Screen {
             boolean foil = kind == Kind.ENCHANTED;
             Painter.shape(0);
             Painter.bare();
-            Painter.draw(graphics, kind, foil, Config.get().color(kind), start + 268, 32 + 24 * kind.ordinal(), 130, 11, 6, 4, 1f, Util.getMillis());
-            graphics.text(font, name(kind) + " item", start + 268, (Config.get().theme == Theme.VANILLA ? 34 : 32) + 24 * kind.ordinal(), 0xFFFFFFFF);
+            // Every theme gets the same small card, whatever its padding is, with room for ornaments in between.
+            int top = 28 + 25 * kind.ordinal();
+            int padX = Painter.padX(), padY = Painter.padY();
+            Painter.draw(graphics, kind, foil, Config.get().color(kind), start + 264 + padX, top + padY, 138 - padX * 2, 17 - padY * 2, 6, 4, 1f, Util.getMillis());
+            graphics.text(font, name(kind) + " item", start + 272, top + 5, 0xFFFFFFFF);
         }
     }
 
