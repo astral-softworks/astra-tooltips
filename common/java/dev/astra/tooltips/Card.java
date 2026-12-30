@@ -299,7 +299,9 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private float itemPop() {
-        return (Config.get().popup ? Tooltips.pop(0, 300) : Tooltips.still()) * Tooltips.turn();
+        if (!Config.get().popup) return Tooltips.still() * Tooltips.turn();
+        // The item on its way out only shrinks, the one coming in bounces into place.
+        return Tooltips.old() ? Tooltips.turn() : Tooltips.pop(0, 300);
     }
 
     private float previewPop() {

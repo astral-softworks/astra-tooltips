@@ -79,6 +79,7 @@ public final class Hotbar {
                 LOOK.pastHeight = beforeHeight;
                 LOOK.pastInk = LOOK.swap < 1 ? Tooltips.inkOf(LOOK.swap) : 1;
                 LOOK.swap = 0;
+                LOOK.changed = now + Tooltips.popDelay();
             }
             if (config.animation) {
                 if (LOOK.ripples.size() == 5) LOOK.ripples.removeFirst();

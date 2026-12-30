@@ -144,6 +144,15 @@ public final class Tooltips {
         return q * (2 - q);
     }
 
+    /** How long after a switch the new item takes its place and pops in, once the old one is gone. */
+    static long popDelay() {
+        return (long) (HALFWAY * SWAP);
+    }
+
+    static boolean old() {
+        return old;
+    }
+
     /** Items can't be see-through, so they turn into each other halfway. */
     static float turn() {
         if (swap >= 1) return 1;
@@ -445,6 +454,7 @@ public final class Tooltips {
             pastHead = head;
             pastInk = swap < 1 ? inkOf(swap) : 1;
             swap = 0;
+            changed = time + popDelay();
             solid = before.lines().getFirst() instanceof Card v && v.solid();
         }
         if (different || !visible) ripple();
