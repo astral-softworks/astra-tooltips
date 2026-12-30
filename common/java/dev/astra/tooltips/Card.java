@@ -198,7 +198,7 @@ public final class Card implements ClientTooltipComponent {
     private void lines(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, boolean centered) {
         float scroll = overflow > 0 ? Tooltips.scrolled() : 0;
         if (overflow > 0) {
-            graphics.enableScissor(x - 1, y, x + width + 1, y + window);
+            Mesh.clip(graphics, x - 1, y, x + width + 1, y + window);
             graphics.pose().pushMatrix();
             graphics.pose().translate(0, -scroll);
         }
@@ -211,7 +211,7 @@ public final class Card implements ClientTooltipComponent {
         }
         if (overflow <= 0) return;
         graphics.pose().popMatrix();
-        graphics.disableScissor();
+        Mesh.unclip(graphics);
         int thumb = Math.max(6, window * window / (window + overflow));
         int top = y + Math.round((window - thumb) * Math.clamp(scroll / overflow, 0, 1));
         graphics.fill(x + width + 1, y, x + width + 2, y + window, Tooltips.fade(0x30FFFFFF));
@@ -222,7 +222,7 @@ public final class Card implements ClientTooltipComponent {
         if (Tooltips.closing()) return;
         float scroll = overflow > 0 ? Tooltips.scrolled() : 0;
         if (overflow > 0) {
-            graphics.enableScissor(x - 1, y, x + width + 1, y + window);
+            Mesh.clip(graphics, x - 1, y, x + width + 1, y + window);
             graphics.pose().pushMatrix();
             graphics.pose().translate(0, -scroll);
         }
@@ -233,7 +233,7 @@ public final class Card implements ClientTooltipComponent {
         }
         if (overflow <= 0) return;
         graphics.pose().popMatrix();
-        graphics.disableScissor();
+        Mesh.unclip(graphics);
     }
 
     private int tags(Font font) {

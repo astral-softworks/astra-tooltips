@@ -2,10 +2,10 @@ package dev.astra.tooltips;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
-import org.joml.Vector2f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,23 +40,23 @@ class Letters {
     int[] lean = new int[4];
     int glow = 0xFFFFFF;
 
-    private final GuiGraphicsExtractor graphics;
-    private final Font font;
+    final Ink ink;
     private final List<FormattedCharSequence> letters = new ArrayList<>();
+    private final List<List<Ink.Glyph>> shapes = new ArrayList<>();
     private final List<Integer> starts = new ArrayList<>();
-    private final int x;
-    private final int y;
+    private final int left;
+    private final int right;
 
-    Letters(GuiGraphicsExtractor graphics, Font font, FormattedCharSequence text, int x, int y) {
-        this.graphics = graphics;
-        this.font = font;
-        this.x = x;
-        this.y = y;
+    Letters(Font font, FormattedCharSequence text, int left, int right) {
+        ink = new Ink(font);
+        this.left = left;
+        this.right = right;
         t = Config.get().animation ? (Util.getMillis() % 3_600_000) / 1000f : 0;
         int[] at = {0};
         text.accept((index, style, point) -> {
             var letter = FormattedCharSequence.codepoint(point, style);
             letters.add(letter);
+            shapes.add(Ink.glyphs(font, letter));
             starts.add(at[0]);
             at[0] += font.width(letter);
             return true;
@@ -69,6 +69,18 @@ class Letters {
     static void bounds(int left, int right) {
         leftEdge = left;
         rightEdge = right;
+    }
+
+    static int leftOf(int x) {
+        return leftEdge - x;
+    }
+
+    static int rightOf(int x) {
+        return rightEdge - x;
+    }
+
+    void place(GuiGraphicsExtractor graphics, int x, int y) {
+        ink.draw(graphics, x, y, new ScreenRectangle(left, -ABOVE, Math.max(1, right - left), HEIGHT));
     }
 
     int start(int i) {
@@ -94,7 +106,7 @@ class Letters {
                 int color = Painter.mix(paint.apply(i)[band], glow, Mth.clamp(lit.applyAsInt(i), 0, 100) / 100f);
                 letter(i, dx.applyAsInt(i) + lean[band], dy.applyAsInt(i), color, seen.applyAsInt(i) / 100f, false);
             }
-            graphics.disableScissor();
+            ink.pop();
         }
     }
 
@@ -103,7 +115,7 @@ class Letters {
         if (to <= from || bottom <= top) return;
         clip(from, top, to, bottom);
         for (int i = 0; i < count; i++) if (start(i) < to && end(i) > from) letter(i, 0, dy, color, 1, false);
-        graphics.disableScissor();
+        ink.pop();
     }
 
     void outline(IntUnaryOperator color, IntUnaryOperator offsetX, IntUnaryOperator offsetY) {
@@ -130,7 +142,7 @@ class Letters {
             if (up) clip(from, top(i) - tall, column, top(i));
             else clip(from, bottom(i), column, bottom(i) + tall);
             for (int far = tall; far > 0; far--) letter(i, 0, up ? -far : far, colors[Math.min(far, colors.length) - 1], 1, false);
-            graphics.disableScissor();
+            ink.pop();
         }
     }
 
@@ -163,9 +175,11 @@ class Letters {
 
     void letter(int i, int dx, int dy, int color, float alpha, boolean shadow) {
         if (alpha <= 0.03f) return;
-        var letter = letters.get(i);
-        FormattedCharSequence tinted = sink -> letter.accept((index, style, point) -> sink.accept(index, style.withColor(color & 0xFFFFFF), point));
-        graphics.text(font, tinted, x + start(i) + dx, y + dy, (int) (alpha * 255) << 24 | 0xFFFFFF, shadow);
+        int seen = (int) (Math.min(alpha, 1) * 255) << 24;
+        for (var glyph : shapes.get(i)) {
+            if (shadow) ink.glyph(glyph, start(i) + dx + 1, dy + 1, seen | color >> 2 & 0x3F3F3F);
+            ink.glyph(glyph, start(i) + dx, dy, seen | color & 0xFFFFFF);
+        }
     }
 
     // Only some rows of pixels of the word, which is how letters get more than one color.
@@ -173,28 +187,21 @@ class Letters {
     void rows(int from, int to, int dx, int offset, IntUnaryOperator color) {
         clip(-4, from, width + 5, to);
         letters(dx + offset, offset, color);
-        graphics.disableScissor();
+        ink.pop();
     }
 
     void unclip() {
-        graphics.disableScissor();
+        ink.pop();
     }
 
     void clip(int left, int top, int right, int bottom) {
-        // While a card changes size the game would round a row of one pixel down to nothing, so round its edges here.
-        var pose = graphics.pose();
-        var start = pose.transformPosition(x + left, y + top, new Vector2f());
-        var end = pose.transformPosition(x + right, y + bottom, new Vector2f());
-        pose.pushMatrix();
-        pose.identity();
-        graphics.enableScissor(Math.round(start.x), Math.round(start.y), Math.round(end.x), Math.round(end.y));
-        pose.popMatrix();
+        ink.push(left, top, right, bottom);
     }
 
     void pixel(int column, int row, int color, float alpha) {
-        if (alpha <= 0.03f || row < -ABOVE - 1 || row > 9 || x + column < leftEdge || x + column >= rightEdge) return;
+        if (alpha <= 0.03f || row < -ABOVE - 1 || row > 9 || column < left || column >= right) return;
         int shade = (int) (Mth.clamp(alpha, 0, 1) * 255) << 24 | color & 0xFFFFFF;
-        graphics.fill(x + column, y + row, x + column + 1, y + row + 1, Tooltips.fade(shade));
+        ink.pixel(column, row, shade);
     }
 
     /** Rows of letters, where each letter stands for one of the colors. */

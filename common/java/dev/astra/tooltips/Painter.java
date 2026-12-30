@@ -555,13 +555,13 @@ public final class Painter {
     }
 
     private void jade() {
-        int back = argb(0x131313, panel(179));
+        int back = argb(0x131313, panel(255));
         mesh.rect(left + 1, top, right - 1, top + 1, back);
         mesh.rect(left + 1, bottom - 1, right - 1, bottom, back);
         mesh.rect(left, top + 1, left + 1, bottom - 1, back);
         mesh.rect(right - 1, top + 1, right, bottom - 1, back);
         mesh.rect(left + 2, top + 2, right - 2, bottom - 2, back);
-        frame(argb(color, panel(179)), argb(mix(0, color, 0.643f), panel(179)));
+        frame(argb(color, panel(255)), argb(mix(0, color, 0.643f), panel(255)));
     }
 
     private void vanilla() {

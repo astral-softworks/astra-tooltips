@@ -6,12 +6,15 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.Holder;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
 /** Draws the name of an enchantment so that the letters show what it does. */
@@ -28,63 +31,107 @@ final class EnchantText extends Letters {
             {0xFFC0B0, 0xFF5A48, 0xE83020, 0xB01810},
             {0xC0D4FF, 0x6C94FF, 0x4870F0, 0x2C48C0}};
 
+    // The effects move by whole pixels, so there is no need to work them out again for every frame of a fast game.
+    private static final long INTERVAL = 25;
+    private static final Map<Key, Drawn> DRAWN = new HashMap<>();
+    private static long swept;
+
+    private record Key(String id, String text, int left, int right) {}
+
+    private static final class Drawn {
+
+        final EnchantText letters;
+        final long made;
+        final int fade;
+        long used;
+
+        Drawn(EnchantText letters, long made, int fade) {
+            this.letters = letters;
+            this.made = made;
+            this.fade = fade;
+        }
+    }
+
     private final EnchantColors colors;
 
-    private EnchantText(GuiGraphicsExtractor graphics, Font font, EnchantColors colors, FormattedCharSequence text, int x, int y) {
-        super(graphics, font, text, x, y);
+    private EnchantText(Font font, EnchantColors colors, FormattedCharSequence text, int left, int right) {
+        super(font, text, left, right);
         this.colors = colors;
         var shades = colors.shades();
         paint = i -> shades;
     }
 
     static void draw(GuiGraphicsExtractor graphics, Font font, String id, FormattedCharSequence text, int x, int y) {
-        var drawn = new EnchantText(graphics, font, EnchantColors.of(id), text, x, y);
-        if (drawn.count == 0) return;
+        long now = Util.getMillis();
+        if (now - swept > 2000) {
+            DRAWN.values().removeIf(entry -> now - entry.used > 1000);
+            swept = now;
+        }
+        var words = new StringBuilder();
+        text.accept((index, style, point) -> {
+            words.appendCodePoint(point);
+            return true;
+        });
+        int fade = Tooltips.fade(0xFF000000) >>> 24;
+        var key = new Key(id, words.toString(), leftOf(x), rightOf(x));
+        var entry = DRAWN.get(key);
+        if (entry == null || now - entry.made >= INTERVAL || now < entry.made || entry.fade != fade) {
+            var letters = new EnchantText(font, EnchantColors.of(id), text, leftOf(x), rightOf(x));
+            if (letters.count == 0) return;
+            letters.write(id);
+            entry = new Drawn(letters, now, fade);
+            DRAWN.put(key, entry);
+        }
+        entry.used = now;
+        entry.letters.place(graphics, x, y);
+    }
+
+    private void write(String id) {
         switch (id) {
-            case "protection" -> drawn.protection();
-            case "fire_protection" -> drawn.fireProtection();
-            case "blast_protection" -> drawn.blastProtection();
-            case "projectile_protection" -> drawn.projectileProtection();
-            case "thorns" -> drawn.thorns();
-            case "respiration" -> drawn.respiration();
-            case "aqua_affinity" -> drawn.aquaAffinity();
-            case "depth_strider" -> drawn.depthStrider();
-            case "frost_walker" -> drawn.frostWalker();
-            case "soul_speed" -> drawn.soulSpeed();
-            case "swift_sneak" -> drawn.swiftSneak();
-            case "feather_falling" -> drawn.featherFalling();
-            case "binding_curse" -> drawn.bindingCurse();
-            case "vanishing_curse" -> drawn.vanishingCurse();
-            case "sharpness" -> drawn.sharpness();
-            case "smite" -> drawn.smite();
-            case "bane_of_arthropods" -> drawn.baneOfArthropods();
-            case "knockback" -> drawn.knockback();
-            case "fire_aspect" -> drawn.fire();
-            case "looting" -> drawn.looting();
-            case "sweeping_edge" -> drawn.sweepingEdge();
-            case "density" -> drawn.density();
-            case "breach" -> drawn.breach();
-            case "wind_burst" -> drawn.windBurst();
-            case "lunge" -> drawn.lunge();
-            case "mending" -> drawn.mending();
-            case "unbreaking" -> drawn.unbreaking();
-            case "efficiency" -> drawn.efficiency();
-            case "fortune" -> drawn.fortune();
-            case "silk_touch" -> drawn.silkTouch();
-            case "power" -> drawn.power();
-            case "punch" -> drawn.punch();
-            case "flame" -> drawn.flame();
-            case "infinity" -> drawn.infinity();
-            case "multishot" -> drawn.multishot();
-            case "piercing" -> drawn.piercing();
-            case "quick_charge" -> drawn.quickCharge();
-            case "impaling" -> drawn.impaling();
-            case "loyalty" -> drawn.loyalty();
-            case "riptide" -> drawn.riptide();
-            case "channeling" -> drawn.channeling();
-            case "luck_of_the_sea" -> drawn.luckOfTheSea();
-            case "lure" -> drawn.lure();
-            default -> drawn.plain();
+            case "protection" -> protection();
+            case "fire_protection" -> fireProtection();
+            case "blast_protection" -> blastProtection();
+            case "projectile_protection" -> projectileProtection();
+            case "thorns" -> thorns();
+            case "respiration" -> respiration();
+            case "aqua_affinity" -> aquaAffinity();
+            case "depth_strider" -> depthStrider();
+            case "frost_walker" -> frostWalker();
+            case "soul_speed" -> soulSpeed();
+            case "swift_sneak" -> swiftSneak();
+            case "feather_falling" -> featherFalling();
+            case "binding_curse" -> bindingCurse();
+            case "vanishing_curse" -> vanishingCurse();
+            case "sharpness" -> sharpness();
+            case "smite" -> smite();
+            case "bane_of_arthropods" -> baneOfArthropods();
+            case "knockback" -> knockback();
+            case "fire_aspect" -> fire();
+            case "looting" -> looting();
+            case "sweeping_edge" -> sweepingEdge();
+            case "density" -> density();
+            case "breach" -> breach();
+            case "wind_burst" -> windBurst();
+            case "lunge" -> lunge();
+            case "mending" -> mending();
+            case "unbreaking" -> unbreaking();
+            case "efficiency" -> efficiency();
+            case "fortune" -> fortune();
+            case "silk_touch" -> silkTouch();
+            case "power" -> power();
+            case "punch" -> punch();
+            case "flame" -> flame();
+            case "infinity" -> infinity();
+            case "multishot" -> multishot();
+            case "piercing" -> piercing();
+            case "quick_charge" -> quickCharge();
+            case "impaling" -> impaling();
+            case "loyalty" -> loyalty();
+            case "riptide" -> riptide();
+            case "channeling" -> channeling();
+            case "luck_of_the_sea" -> luckOfTheSea();
+            case "lure" -> lure();
+            default -> plain();
         }
     }
 
