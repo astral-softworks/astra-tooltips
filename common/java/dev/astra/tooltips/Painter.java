@@ -107,6 +107,34 @@ public final class Painter {
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
+    /** A small pixel bar for the themes without a line of their own, green when new and red when nearly broken. */
+    public static void durability(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
+        var theme = Config.get().theme;
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
+        int frame = switch (theme) {
+            case BEDROCK -> mix(color, 0x100110, 0.45f);
+            case JADE -> 0x383838;
+            default -> 0x050405;
+        };
+        float level = Tooltips.level();
+        mesh.rect(x + 1, y, x + width - 1, y + 1, argb(frame, 255));
+        mesh.rect(x + 1, y + 4, x + width - 1, y + 5, argb(frame, 255));
+        mesh.rect(x, y + 1, x + 1, y + 4, argb(frame, 255));
+        mesh.rect(x + width - 1, y + 1, x + width, y + 4, argb(frame, 255));
+        mesh.rect(x + 1, y + 1, x + width - 1, y + 4, argb(0x201C22, 255));
+        // The same colors as the bar under a worn item in the inventory.
+        int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
+        int end = x + 1 + Math.max(1, Math.round((width - 2) * level));
+        mesh.rect(x + 1, y + 1, end, y + 2, argb(mix(fill, 0xFFFFFF, 0.4f), 255));
+        mesh.rect(x + 1, y + 2, end, y + 3, argb(fill, 255));
+        mesh.rect(x + 1, y + 3, end, y + 4, argb(mix(fill, 0x000000, 0.3f), 255));
+        // Dungeons splits its bar into blocks.
+        if (theme == Theme.DUNGEONS) {
+            for (int notch = x + 8; notch < x + width - 3; notch += 7) mesh.rect(notch, y + 1, notch + 1, y + 4, argb(frame, 255));
+        }
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
     public static void stage(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color, float alpha) {
         var theme = Config.get().theme;
         if (theme != Theme.DUNGEONS && theme != Theme.BEDROCK) return;

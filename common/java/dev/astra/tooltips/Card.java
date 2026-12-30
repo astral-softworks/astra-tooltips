@@ -17,6 +17,7 @@ public final class Card implements ClientTooltipComponent {
 
     static final int BADGE = 24;
     private static final int SMALLEST = 40;
+    private static final int BAR = 8;
 
     private final ItemStack stack;
     private final ClientTooltipComponent title;
@@ -58,15 +59,16 @@ public final class Card implements ClientTooltipComponent {
         icon = !vanilla && config.icon;
         boolean astra = config.theme == Theme.ASTRA || cozy;
         badge = config.theme == Theme.JADE ? 20 : BADGE;
-        gap = astra ? 11 : 5;
+        boolean bar = !astra && durability();
+        gap = astra ? 11 : bar ? 9 : 5;
         label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
-        else if (durability()) content += gap / 2 + 2;
+        else if (durability()) content += gap / 2 + (bar ? 3 : 2);
         for (var line : body) content += line.getHeight(font);
         head = !vanilla || !config.preview || solid && config.separate ? 0 : solid ? 40 : 22;
         if (vanilla) {
-            content = (head > 0 ? head : -2) + 20 + Tags.height() + (Painter.gem(Kind.of(stack)) ? 3 : 0);
+            content = (head > 0 ? head : -2) + 20 + (durability() ? BAR : 0) + Tags.height() + (Painter.gem(Kind.of(stack)) ? 3 : 0);
             for (var line : body) content += line.getHeight(font);
         }
 
@@ -100,6 +102,7 @@ public final class Card implements ClientTooltipComponent {
         var config = Config.get();
         if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
         boolean plain = !config.icon && !config.preview && config.theme != Theme.VANILLA && config.theme != Theme.COZY && config.hideRarity == Config.HideRarity.NOTHING
+                && !(config.theme != Theme.ASTRA && stack.isDamageableItem())
                 && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());
         if (plain && total(lines, font) <= limit(config)) return lines;
         return List.of(new Card(stack, List.copyOf(lines), font, config, models));
@@ -192,7 +195,12 @@ public final class Card implements ClientTooltipComponent {
         }
         if (body.isEmpty() && !durability()) return;
         y += header(font);
-        Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
+        var theme = Config.get().theme;
+        if (durability() && theme != Theme.ASTRA && theme != Theme.COZY) {
+            Painter.durability(graphics, x, y + gap / 2 - 2, width, Tooltips.color(), Tooltips.alpha());
+        } else {
+            Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
+        }
         y += gap;
         lines(graphics, font, x, y, width, false);
     }
@@ -247,6 +255,10 @@ public final class Card implements ClientTooltipComponent {
         y += shown > 0 ? shown : -2;
         title.extractText(graphics, font, x + (width - title.getWidth(font)) / 2, y + 4);
         y += 19;
+        if (durability()) {
+            Painter.durability(graphics, x + 4, y, width - 8, Tooltips.color(), Tooltips.alpha());
+            y += BAR;
+        }
         lines(graphics, font, x, y, width, true);
         y += window;
         int left = x + (width - tags(font)) / 2;
@@ -278,7 +290,7 @@ public final class Card implements ClientTooltipComponent {
             if (solid) Preview.draw(graphics, x + (width - shown) / 2, y, shown, shown, previewPop(), Util.getMillis());
             else item(graphics, x + width / 2, y + shown / 2, itemPop());
         }
-        y += (shown > 0 ? shown : -2) + 19;
+        y += (shown > 0 ? shown : -2) + 19 + (durability() ? BAR : 0);
         images(graphics, font, x, y, width, height, true);
     }
 
@@ -309,7 +321,8 @@ public final class Card implements ClientTooltipComponent {
 
     private boolean durability() {
         var theme = Config.get().theme;
-        return (theme == Theme.ASTRA || theme == Theme.COZY) && icon && stack.isDamageableItem();
+        // Astra and Cozy draw it as part of the header next to the icon, the others wherever the card has its divider.
+        return stack.isDamageableItem() && (icon || theme != Theme.ASTRA && theme != Theme.COZY);
     }
 
     private int space() {
