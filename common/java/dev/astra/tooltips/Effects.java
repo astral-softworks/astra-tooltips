@@ -11,12 +11,17 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Soft light effects for up to three enchantments, layered over the tooltip panel.
- * Every vertex goes through {@link #quad}, which keeps it inside the panel's outline.
+ * Shows up to three enchantments on the tooltip panel. They all share one build, a {@link Charm}, and take turns,
+ * so there is only ever one emblem and one color of light at a time.
+ * Every vertex is kept inside the panel's outline.
  */
 final class Effects {
 
     private static final int MOST = 3;
+    // One turn in seconds: the emblem arrives, acts on the beat and leaves.
+    private static final float TURN = 2.6f;
+    private static final float BEAT = 0.95f;
+    private static final float SWAP = 0.3f;
 
     private final Mesh mesh;
     private final float left;
@@ -26,6 +31,7 @@ final class Effects {
     private final float radius;
     private final float t;
     private final float amount;
+    private float level = 1;
 
     private Effects(Mesh mesh, float left, float top, float w, float h, float radius, float t, float amount) {
         this.mesh = mesh;
@@ -51,15 +57,10 @@ final class Effects {
     private record Found(String id, int level) {
     }
 
-    static void draw(GuiGraphicsExtractor graphics, List<String> ids, float x, float y, float width, float height, int head, float alpha, long age, long now) {
+    static void draw(GuiGraphicsExtractor graphics, Card card, float cardX, float x, float y, float width, float height, int head, float alpha, long age, long now) {
         var config = Config.get();
-        if (ids.isEmpty() || config.amount <= 0) return;
-        if (config.animation) {
-            float shown = Mth.clamp(age / 400f, 0, 1);
-            alpha *= shown * shown * (3 - 2 * shown);
-        }
-        alpha *= Math.min(config.amount, 1.3f) * (ids.size() == MOST ? 0.85f : 1);
-        if (alpha <= 0.02f) return;
+        var ids = card.effects();
+        if (ids.isEmpty() || config.amount <= 0 || alpha <= 0.02f) return;
 
         // The area inside each theme's border.
         boolean astra = config.theme == Theme.ASTRA;
@@ -74,495 +75,180 @@ final class Effects {
         float radius = astra ? Math.min(9, (bottom - top) / 2) : 1;
 
         var area = new ScreenRectangle((int) left - 1, (int) top - 1, (int) (right - left) + 3, (int) (bottom - top) + 3);
-        var mesh = new Mesh(graphics.pose(), area, Math.min(alpha, 1));
-        float time = config.animation ? (now % 3_600_000) / 1000f : 0.6f;
+        var mesh = new Mesh(graphics.pose(), area, Math.min(alpha * Math.min(config.amount, 1.3f), 1));
+        boolean moving = config.animation;
+        float time = moving ? (now % 3_600_000) / 1000f : 0.6f;
         var effects = new Effects(mesh, left, top, right - left, bottom - top, radius, time, config.amount);
-        for (var id : ids) effects.play(id);
+
+        float seconds = moving ? age / 1000f : BEAT + 0.8f;
+        int turn = (int) (seconds / TURN);
+        float at = seconds - turn * TURN;
+        boolean alone = ids.size() == 1;
+        // A single enchantment stays, several fade over into each other.
+        float in = alone && turn > 0 || !moving ? 1 : smooth(at / SWAP);
+        float out = alone || !moving ? 1 : smooth((TURN - at) / SWAP);
+        var charm = Charm.of(ids.get(turn % ids.size()));
+        var spot = card.spot();
+        float spotX = spot == null ? right - left : cardX + spot.x() - left;
+        float spotY = spot == null ? (bottom - top) / 2 : y + spot.y() - top;
+        // The border light stays on between turns and only changes color.
+        int next = Charm.of(ids.get((turn + 1) % ids.size())).color();
+        effects.level = turn > 0 ? 1 : in;
+        effects.border(Painter.mix(charm.color(), next, 1 - out), at);
+        effects.level = in * out;
+        effects.lights(charm, spotX, spotY, spot == null ? 0 : spot.size(), at, turn);
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
-        // Elements sharing a layer are reordered by render type, so the text needs a new one to stay on top.
+        // Elements sharing a layer are reordered by render type, so what follows needs a new one to stay on top.
         graphics.nextStratum();
-    }
+        if (spot == null) return;
 
-    private void play(String id) {
-        switch (id) {
-            case "sharpness" -> crits(0xF0FAFF, 0x90C8FF);
-            case "smite" -> {
-                topGlow(0xFFD860, 0.22f + 0.08f * Mth.sin(t * 1.7f), 0.5f);
-                drift(7, 3.2f, -1, 0, 0xFFE890, 2.2f, 0.75f, 1);
-            }
-            case "bane_of_arthropods" -> {
-                edge(4, 0.05f, 0.09f, 0xC0486C, 0.6f, 7);
-                drift(8, 4.5f, 0, 7, 0xC86080, 1.6f, 0.7f, 2);
-            }
-            case "efficiency" -> streaks(8, 1.3f, -1, 26, 0xFFE070, 0.55f, 3);
-            case "silk_touch" -> {
-                ribbon(0.3f, 7, 0.045f, 0.9f, 2, 0xFFFFFF, 0.3f);
-                ribbon(0.68f, 6, 0.06f, -0.7f, 2, 0xC8E8FF, 0.26f);
-            }
-            case "fortune" -> {
-                bottomGlow(0x30E890, 0.16f, 0.35f);
-                drift(9, 3f, -1, 2, 0x60FFA8, 2.2f, 0.75f, 4);
-            }
-            case "unbreaking" -> forge();
-            case "mending" -> gather(14, 2.4f, 0.5f, 0.5f, 0x90FF50, 2f, 0.8f);
-            case "looting" -> drift(10, 3f, 1, 2, 0xFFC830, 2.1f, 0.75f, 5);
-            case "fire_aspect" -> {
-                bottomGlow(0xFF5810, 0.42f + 0.08f * Mth.sin(t * 5) * Mth.sin(t * 2.3f), 0.45f);
-                drift(14, 2.2f, -1, 4, 0xFFA030, 1.6f, 0.85f, 6);
-            }
-            case "flame" -> {
-                bottomGlow(0xFF8020, 0.3f, 0.3f);
-                drift(12, 1.6f, -1, 9, 0xFFD050, 1.4f, 0.85f, 7);
-            }
-            case "knockback" -> {
-                for (int i = 0; i < 2; i++) {
-                    float p = cycle(2.2f, i * 0.12f);
-                    ring(0, h / 2, ease(p) * w * 1.1f, 9, 0xF0F4FF, (1 - p) * (1 - p) * 0.45f);
-                }
-            }
-            case "punch" -> {
-                float p = cycle(2f, 0);
-                ring(w / 2, h / 2, ease(p) * Math.max(w, h) * 0.65f, 11, 0xFFB070, (1 - p) * (1 - p) * 0.5f);
-                mote(w / 2, h / 2, 24, 0xFFB070, 0.2f * Math.max(0, 1 - p * 3));
-            }
-            case "sweeping_edge" -> sweep(2.4f, 0, 34, 0xFFFFFF, 0.3f);
-            case "power" -> {
-                float p = cycle(2.4f, 0);
-                if (p < 0.65f) gather(12, 2.4f * 0.65f, 0.82f, 0.5f, 0xFF80B0, 1.8f, 0.75f);
-                else {
-                    float out = (p - 0.65f) / 0.35f;
-                    ring(w * 0.82f, h / 2, ease(out) * w * 0.7f, 10, 0xFF90C0, (1 - out) * (1 - out) * 0.55f);
-                }
-            }
-            case "infinity" -> edge(1, 0.16f, 0.45f, 0xC8A0FF, 0.85f, 7);
-            case "multishot" -> {
-                float p = cycle(2f, 0);
-                for (int i = -1; i <= 1; i++) {
-                    float head = ease(p) * (w + 40) - 8;
-                    float cy = h / 2 + i * ease(p) * h * 0.38f;
-                    streak(head - 28, h / 2 + i * ease(Math.max(0, p - 0.12f)) * h * 0.38f, head, cy, 1.6f, 0xFFE0B0, (1 - p) * 0.7f);
-                }
-            }
-            case "piercing" -> {
-                float p = cycle(2.2f, 0);
-                if (p < 0.5f) {
-                    float head = p / 0.5f * (w + 90) - 10;
-                    streak(head - 70, h * 0.5f, head, h * 0.5f, 3.5f, 0x80F8F8, 0.45f);
-                    streak(head - 36, h * 0.5f, head, h * 0.5f, 1.2f, 0xFFFFFF, 0.7f);
-                }
-            }
-            case "quick_charge" -> {
-                float p = cycle(1.6f, 0);
-                float glow = Mth.sin(p * Mth.PI) * 0.85f;
-                light(0.625f + p * 0.3f, 0.12f, 0xFFC040, glow, 6);
-                light(0.625f - p * 0.3f, 0.12f, 0xFFC040, glow, 6);
-            }
-            case "channeling" -> {
-                float p = cycle(2.8f, 0);
-                if (p < 0.22f) {
-                    float fade = 1 - p / 0.22f;
-                    float a = fade * fade;
-                    topGlow(0x80B8FF, a * 0.5f, 0.9f);
-                    int strike = (int) (t / 2.8f);
-                    float px = w * (0.25f + 0.5f * rnd(strike, 16));
-                    float py = 0;
-                    for (int s = 1; s <= 6; s++) {
-                        float nx = px + (rnd(strike * 13 + s, 17) - 0.5f) * 18;
-                        float ny = s * h * 0.12f;
-                        streak(px, py, nx, ny, 3, 0x60A8FF, a * 0.55f, a * 0.55f);
-                        streak(px, py, nx, ny, 0.8f, 0xF0FAFF, a * 0.9f, a * 0.9f);
-                        px = nx;
-                        py = ny;
-                    }
-                }
-            }
-            case "impaling" -> {
-                bottomGlow(0x30C8B0, 0.2f, 0.3f);
-                for (int i = 0; i < count(6); i++) {
-                    float p = cycle(1.9f, rnd(i, 20));
-                    float cx = (i + 0.5f) * w / count(6);
-                    float head = h - ease(p) * h * 0.45f;
-                    streak(cx, head + 22, cx, head, 2.2f, 0x70F0D8, Mth.sin(p * Mth.PI) * 0.6f);
-                }
-            }
-            case "loyalty" -> {
-                float swing = 0.5f - 0.5f * Mth.cos(t * 1.5f);
-                light(0.1f + swing * 0.55f, 0.18f, 0x60F0E0, 0.8f, 7);
-                light(0.1f - swing * 0.35f, 0.18f, 0x60F0E0, 0.8f, 7);
-            }
-            case "riptide" -> {
-                for (float side : new float[]{5, w - 5}) {
-                    column(side, 4.5f, 0.11f, -4.5f, 3.5f, 0x50B0FF, 0.45f);
-                    column(side, 3, 0.16f, -6, 1.5f, 0xD0F0FF, 0.45f);
-                }
-            }
-            case "respiration" -> {
-                for (int i = 0; i < count(9); i++) {
-                    float p = cycle(3.6f, rnd(i, 18));
-                    float cx = rnd(i, 19) * w + Mth.sin(p * 9 + i) * 3;
-                    float cy = h - p * h;
-                    float size = 2 + rnd(i, 21) * 2.5f;
-                    ring(cx, cy, size, 1.2f, 0xC0ECFF, Mth.sin(p * Mth.PI) * 0.6f);
-                    mote(cx - size * 0.35f, cy - size * 0.35f, 1.2f, 0xFFFFFF, Mth.sin(p * Mth.PI) * 0.6f);
-                }
-            }
-            case "aqua_affinity" -> {
-                bottomGlow(0x2890F0, 0.3f, 0.35f);
-                ribbon(0.82f, 3, 0.07f, 2, 2.5f, 0x90D8FF, 0.45f);
-                ribbon(0.9f, 2.5f, 0.1f, -2.6f, 2, 0x60B8FF, 0.35f);
-            }
-            case "depth_strider" -> {
-                for (int i = 0; i < 3; i++) ribbon(0.93f - i * 0.11f, 2, 0.085f, 3.4f - i * 0.8f, 2, 0x48B0E8, 0.45f - i * 0.11f);
-            }
-            case "frost_walker" -> {
-                bottomGlow(0xA8E0FF, 0.34f, 0.28f);
-                edge(6, 0.015f, 0.05f, 0xE8F8FF, 0.6f, 5);
-                drift(14, 4.5f, 1, 5, 0xF0FAFF, 1.5f, 0.8f, 8);
-            }
-            case "feather_falling" -> {
-                for (int i = 0; i < count(6); i++) {
-                    float p = cycle(5f, rnd(i, 25));
-                    float sway = Mth.sin(p * 10 + i);
-                    float cx = rnd(i, 26) * w + sway * 9;
-                    float cy = p * (h + 8) - 4;
-                    float a = Mth.sin(p * Mth.PI) * 0.6f;
-                    streak(cx, cy, cx - 5, cy + sway * 3, 1.8f, 0xFFFFFF, a, 0);
-                    streak(cx, cy, cx + 5, cy - sway * 3, 1.8f, 0xFFFFFF, a, 0);
-                }
-            }
-            case "soul_speed" -> {
-                bottomGlow(0x20C0C8, 0.24f, 0.3f);
-                for (int i = 0; i < count(7); i++) {
-                    float p = cycle(2.6f, rnd(i, 27));
-                    float base = rnd(i, 28) * w;
-                    for (int s = 0; s < 7; s++) {
-                        float q = p - s * 0.028f;
-                        if (q < 0) break;
-                        mote(base + Mth.sin(q * 12 + i) * 4, h - q * h * 0.75f, 3 - s * 0.3f, 0x70F0F0, Mth.sin(p * Mth.PI) * (1 - s / 7f) * 0.4f);
-                    }
-                }
-            }
-            case "swift_sneak" -> {
-                edge(1, 0, 1, 0x010A0C, 0.6f + 0.15f * Mth.sin(t * 1.2f), 16);
-                drift(8, 4f, 0, 3, 0x30E8D8, 1.8f, 0.65f, 9);
-            }
-            case "thorns" -> {
-                edge(5, 0.035f, 0.07f, 0x70E050, 0.6f, 5);
-                edge(1, 0, 1, 0x388028, 0.3f, 4);
-            }
-            case "protection" -> ward();
-            case "fire_protection" -> {
-                topGlow(0xFFA850, 0.3f + 0.06f * Mth.sin(t * 2), 0.3f);
-                drift(10, 2.8f, 1, 5, 0xFF9840, 1.5f, 0.7f, 10);
-            }
-            case "blast_protection" -> {
-                edge(1, 0, 1, 0xC8B8A8, 0.22f, 5);
-                float p = cycle(2.6f, 0);
-                boolean far = (int) (t / 2.6f) % 2 == 0;
-                ring(far ? w : 0, h / 2, ease(p) * w * 0.55f, 9, 0xFFB060, (1 - p) * (1 - p) * 0.55f);
-            }
-            case "projectile_protection" -> {
-                for (int i = 0; i < count(6); i++) {
-                    float p = cycle(1.8f, i / 6f);
-                    boolean far = i % 2 == 0;
-                    float out = far ? 1 : -1;
-                    float cy = h * (0.12f + 0.76f * rnd(i, 36));
-                    float head = (far ? w : 0) - out * ease(p) * w * 0.22f;
-                    streak(head + out * 16, cy, head, cy, 1.4f, 0xE8D8B0, Mth.sin(p * Mth.PI) * 0.65f);
-                }
-            }
-            case "lure" -> {
-                for (int i = 0; i < 3; i++) {
-                    float p = cycle(2.7f, i / 3f);
-                    ring(w * 0.8f, h * 0.82f, p * 26, 1.6f, 0xA0D8FF, (1 - p) * 0.55f);
-                }
-                mote(w * 0.8f, h * 0.82f + Mth.sin(t * 2.4f) * 2, 3, 0xFF6050, 0.85f);
-            }
-            case "luck_of_the_sea" -> {
-                ribbon(0.86f, 3, 0.06f, 1.4f, 2.5f, 0x50D0C0, 0.4f);
-                for (int i = 0; i < count(6); i++) {
-                    float p = cycle(4.5f, i / 6f);
-                    float way = i % 2 == 0 ? 1 : -1;
-                    float cx = way > 0 ? p * (w + 24) - 12 : w + 12 - p * (w + 24);
-                    float cy = h * (0.25f + 0.68f * rnd(i, 37)) + Mth.sin(t * 2 + i * 2) * 3;
-                    int color = i % 3 == 1 ? 0xFFC070 : 0x70E8E0;
-                    streak(cx - way * 12, cy, cx, cy, 2.2f, color, Mth.sin(p * Mth.PI) * 0.65f);
-                    mote(cx, cy, 2.4f, color, Mth.sin(p * Mth.PI) * 0.75f);
-                }
-            }
-            case "density" -> {
-                float p = cycle(2.2f, 0);
-                float fall = Math.min(1, p / 0.35f);
-                if (p < 0.35f) streak(w * 0.8f, fall * fall * h - 30, w * 0.8f, fall * fall * h, 5, 0xB0A8D0, 0.65f);
-                else {
-                    float q = (p - 0.35f) / 0.65f;
-                    ring(w * 0.8f, h, ease(q) * w * 0.8f, 10, 0xC8C0E8, (1 - q) * (1 - q) * 0.55f);
-                    bottomGlow(0xA898D0, (1 - q) * (1 - q) * 0.4f, 0.4f);
-                }
-            }
-            case "breach" -> {
-                float p = cycle(2.6f, 0);
-                float a = (1 - p) * (1 - p) * 0.5f;
-                ring(0, 0, ease(p) * w * 0.7f, 8, 0xFFA060, a);
-                ring(w, h, ease(p) * w * 0.7f, 8, 0xFFA060, a);
-            }
-            case "wind_burst" -> {
-                for (int i = 0; i < count(5); i++) {
-                    float p = cycle(1.8f, i / 5f);
-                    float head = ease(p) * (w + 60) - 20;
-                    float cy = h * (0.14f + 0.18f * i);
-                    float a = Mth.sin(p * Mth.PI) * 0.5f;
-                    for (int s = 0; s < 8; s++) {
-                        float from = head - 40 + s * 5;
-                        float to = from + 5;
-                        streak(from, cy + Mth.sin(from * 0.07f + i) * 3, to, cy + Mth.sin(to * 0.07f + i) * 3, 1.6f, 0xE8FFFF, a * s / 8, a * (s + 1) / 8);
-                    }
-                }
-            }
-            case "lunge" -> {
-                float p = cycle(2f, 0);
-                float head = ease(Math.min(1, p * 1.6f)) * (w + 20) - 10;
-                float a = (1 - p) * (1 - p);
-                for (int i = -1; i <= 1; i++) streak(head - 46 + Math.abs(i) * 14, h * 0.6f + i * 5, head - Math.abs(i) * 8, h * 0.6f + i * 5, i == 0 ? 2.4f : 1.2f, 0xFFE8A8, a * (i == 0 ? 0.85f : 0.5f));
-                mote(head, h * 0.6f, 6, 0xFFF0C0, a * 0.6f);
-            }
-            case "binding_curse" -> bind(0xE8283C);
-            case "vanishing_curse" -> {
-                drift(12, 3f, -1, 5, 0xB858F0, 3.2f, 0.55f, 11);
-                drift(8, 2.4f, -1, 3, 0x100418, 4, 0.7f, 12);
-            }
-            // Enchantments added by other mods get lights in a color of their own.
-            default -> drift(10, 3.4f, -1, 4, Mth.hsvToRgb(Math.floorMod(id.hashCode(), 360) / 360f, 0.5f, 1), 2, 0.7f, 13);
+        float size = spot.size() / 16f * alpha * alpha;
+        if (moving) {
+            if (!alone || turn == 0) size *= arrive((at - 0.15f) / 0.3f, config.popup);
+            if (!alone) size *= smooth((TURN - 0.05f - at) / 0.2f);
         }
+        if (size > 0.05f) emblem(graphics, charm, cardX + spot.x(), y + spot.y(), size, at, time, moving);
     }
 
-    private static final String[] SHIELD = {
-            "ooooooooooo",
-            "oLLLLwmmmmo",
-            "oLLLLwmmmmo",
-            "oLLLLwmmmmo",
-            "owwwwwwwwwo",
-            "ommmmwddddo",
-            "ommmmwddddo",
-            "ommmmwddddo",
-            ".ommmwdddo.",
-            ".ommmwdddo.",
-            "..ommwddo..",
-            "...omwdo...",
-            "....ooo....",
-    };
-    private static final String[] ANVIL = {
-            "..ooooooooooo",
-            "oooLLLLLLLLLo",
-            ".oommmmmmmmmo",
-            "...ooommmoooo",
-            ".....ommmo...",
-            "....ommmmmo..",
-            "...oddddddddo",
-            "...oooooooooo",
-    };
-
-    // A shield on the right that takes a hit every so often and sends a flash round the border.
-    private void ward() {
-        float p = cycle(2.2f, 0);
-        float hit = Math.max(0, 1 - p / 0.35f);
-        float scale = Mth.clamp(h / 34, 1.5f, 3.5f) * (1 + 0.12f * hit * hit);
-        float x = w - 6 - SHIELD[0].length() * scale / 2;
-        float y = h / 2;
-        edge(1, 0, 1, 0x60A0FF, 0.45f + 0.45f * hit, 11);
-        disc(x, y, scale * 11, 0x70B0FF, 0.2f + 0.35f * hit);
-        art(SHIELD, x, y, scale, 0.6f + 0.35f * hit);
-        if (p < 0.6f) {
-            float out = p / 0.6f;
-            ring(x, y, scale * 5 + ease(out) * w * 0.8f, 9, 0xB0D8FF, (1 - out) * (1 - out) * 0.8f);
-        }
+    private static float arrive(float p, boolean pop) {
+        p = Mth.clamp(p, 0, 1) - 1;
+        return pop ? 1 + 2.7f * p * p * p + 1.7f * p * p : smooth(p + 1);
     }
 
-    // An anvil in the bottom corner, struck again and again with showers of sparks.
-    private void forge() {
-        float beat = 1.5f;
-        float p = cycle(beat, 0);
-        int strike = Mth.floor(t / beat);
-        float hit = Math.max(0, 1 - p / 0.25f);
-        float scale = Mth.clamp(h / 50, 1.3f, 2.5f);
-        float x = w - 6 - ANVIL[0].length() * scale / 2;
-        float y = h - 3 - ANVIL.length * scale / 2 + hit * hit * scale;
-        float top = y - ANVIL.length * scale / 2;
-        bottomGlow(0xFF9030, 0.12f + 0.3f * hit, 0.35f);
-        art(ANVIL, x, y, scale, 0.9f);
-        mote(x, top, 4 + 4 * hit, 0xFFD070, hit);
-        if (p < 0.75f) {
-            float age = p / 0.75f;
-            for (int i = 0; i < count(14); i++) {
-                float angle = Mth.PI * (1.05f + 0.9f * rnd(strike * 31 + i, 80));
-                float speed = 14 + 26 * rnd(strike * 31 + i, 81);
-                float px = x + Mth.cos(angle) * speed * age;
-                float py = top + Mth.sin(angle) * speed * age + 28 * age * age;
-                float size = age < 0.45f ? 2 : 1;
-                pixels(Mth.floor(px), Mth.floor(py), size, size, Painter.mix(0xFFF4C0, 0xFF6010, age), 1 - age * age);
+    private static void emblem(GuiGraphicsExtractor graphics, Charm charm, float x, float y, float size, float at, float time, boolean moving) {
+        float turn = 0, dx = 0, dy = 0, wide = 1, tall = 1;
+        if (moving) {
+            float before = at - BEAT;
+            // Rises to one just before the beat, and falls off after it.
+            float windup = before < 0 ? smooth(1 + before / 0.28f) : Math.max(0, 1 - before / 0.07f);
+            float hit = before < 0 ? 0 : (float) Math.exp(-before * 7);
+            float settle = before < 0 ? 0 : (float) (Math.exp(-before * 5) * Math.sin(before * 16));
+            dy = Mth.sin(time * 2.2f) * 0.5f;
+            switch (charm.move()) {
+                case STRIKE -> {
+                    dy -= windup * 4;
+                    wide += hit * 0.16f;
+                    tall -= hit * 0.18f;
+                    dy += hit * 1.2f;
+                }
+                case SWING -> turn = -windup * 0.45f + settle * 0.7f;
+                case FLOAT -> {
+                    dy = Mth.sin(time * 2.2f) * 1.3f - hit;
+                    turn = Mth.sin(time * 1.5f) * 0.12f;
+                    wide = tall = 1 + hit * 0.1f;
+                }
+                case SPIN -> turn = Mth.TWO_PI * smooth((before + 0.2f) / 0.6f);
+                case SHAKE -> {
+                    turn = windup * Mth.sin(time * 45) * 0.12f;
+                    wide = tall = 1 - windup * 0.06f + hit * 0.16f;
+                }
+                case DASH -> dx = -windup * 3 + settle * 4;
+                case PULSE -> wide = tall = 1 - windup * 0.07f + hit * 0.2f;
             }
         }
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        pose.translate(x + dx, y + dy);
+        pose.rotate(turn);
+        pose.scale(size * wide, size * tall);
+        charm.draw(graphics);
+        pose.popMatrix();
     }
 
-    // Pixel art from rows of letters: outline, light, middle, dark and white.
-    private void art(String[] rows, float cx, float cy, float scale, float alpha) {
-        boolean shield = rows == SHIELD;
-        float left = cx - rows[0].length() * scale / 2, top = cy - rows.length * scale / 2;
-        for (int row = 0; row < rows.length; row++) {
-            for (int column = 0; column < rows[row].length(); column++) {
-                int color = switch (rows[row].charAt(column)) {
-                    case 'o' -> shield ? 0x102040 : 0x101014;
-                    case 'L' -> shield ? 0x8CC4FF : 0xB8BCC8;
-                    case 'm' -> shield ? 0x4C84E0 : 0x70747F;
-                    case 'd' -> shield ? 0x2C58A8 : 0x484C55;
-                    case 'w' -> 0xE8F4FF;
-                    default -> -1;
-                };
-                if (color >= 0) pixels(left + column * scale, top + row * scale, scale, scale, color, alpha);
-            }
+    // The same for every enchantment: a tinted border, a glow behind the emblem and a ring on the beat.
+    private void border(int color, float at) {
+        halo(color, 0.3f + 0.3f * flash(at), 8);
+    }
+
+    private static float flash(float at) {
+        return at < BEAT ? 0 : (float) Math.exp((BEAT - at) * 4);
+    }
+
+    private void lights(Charm charm, float x, float y, float size, float at, int turn) {
+        int color = charm.color();
+        float since = at - BEAT;
+        if (size > 0) disc(x, y, size * 1.15f, color, 0.2f + 0.25f * flash(at));
+        if (since >= 0 && since < 0.8f && size > 0) {
+            float p = since / 0.8f;
+            ring(x, y, size * 0.4f + ease(p) * 34, 7, color, (1 - p) * (1 - p) * 0.55f);
         }
-    }
-
-    // Critical hit stars that pop up one after another.
-    private void crits(int color, int tip) {
-        for (int i = 0; i < count(7); i++) {
-            float turns = t / 1.3f + rnd(i, 70);
-            float p = turns - Mth.floor(turns);
-            if (p > 0.55f) continue;
-            int turn = Mth.floor(turns);
-            float x = Mth.floor(5 + rnd(i * 31 + turn, 71) * (w - 10));
-            float y = Mth.floor(5 + rnd(i * 31 + turn, 72) * (h - 10) - p * 6);
-            float alpha = p < 0.35f ? 0.9f : (0.55f - p) / 0.2f * 0.9f;
-            int size = p < 0.08f ? 1 : p < 0.3f ? 3 : 2;
-            pixels(x, y, 1, 1, 0xFFFFFF, alpha);
-            for (int step = 1; step <= size; step++) {
-                int shade = step == size ? tip : color;
-                if ((i & 1) == 0) {
-                    pixels(x - step, y, 1, 1, shade, alpha);
-                    pixels(x + step, y, 1, 1, shade, alpha);
-                    pixels(x, y - step, 1, 1, shade, alpha);
-                    pixels(x, y + step, 1, 1, shade, alpha);
-                } else {
-                    pixels(x - step, y - step, 1, 1, shade, alpha);
-                    pixels(x + step, y - step, 1, 1, shade, alpha);
-                    pixels(x - step, y + step, 1, 1, shade, alpha);
-                    pixels(x + step, y + step, 1, 1, shade, alpha);
-                }
+        switch (charm.air()) {
+            case RISE -> {
+                rise(h, h - Math.min(h, Math.max(14, h * 0.3f)), color, 0.22f);
+                drift(9, 2.6f, -1, 4, color, 1);
             }
-        }
-    }
-
-    // A hard edged square, cut to the outline.
-    private void pixels(float x, float y, float width, float height, int color, float alpha) {
-        if (alpha <= 0.01f) return;
-        int shade = argb(color, alpha);
-        edgeQuad(x, y, shade, x, y + height, shade, x + width, y + height, shade, x + width, y, shade);
-    }
-
-    // Two glowing chains across the panel that draw tight with a double pulse.
-    private void bind(int color) {
-        float beat = cycle(2.4f, 0);
-        float pulse = Math.min(1, (float) (Math.exp(-Mth.square((beat - 0.12f) / 0.07f)) + 0.7 * Math.exp(-Mth.square((beat - 0.34f) / 0.08f))));
-        float sag = 6 * (1 - pulse);
-        for (int chain = 0; chain < 2; chain++) {
-            float from = chain == 0 ? h * 0.18f : h * 0.82f;
-            float to = h - from;
-            float length = Mth.length(w, to - from);
-            int links = Math.max(4, (int) (length / 8));
-            float slide = cycle(5, chain * 0.5f) * 2;
-            for (int i = -2; i < links + 2; i++) {
-                float u = (i + slide) / links;
-                float bend = chain == 0 ? sag : -sag;
-                float x = u * w;
-                float y = Mth.lerp(u, from, to) + Mth.sin(Mth.clamp(u, 0, 1) * Mth.PI) * bend;
-                float dx = w / length, dy = (to - from + Mth.cos(Mth.clamp(u, 0, 1) * Mth.PI) * Mth.PI * bend) / length;
-                float norm = Mth.length(dx, dy);
-                dx /= norm;
-                dy /= norm;
-                float light = 0.4f + 0.35f * pulse;
-                disc(x, y, 7, color, 0.12f + 0.16f * pulse);
-                if ((i & 1) == 0) link(x, y, dx, dy, 6, 3.2f, 0xFF6A70, light);
-                else streak(x - dx * 4.5f, y - dy * 4.5f, x + dx * 4.5f, y + dy * 4.5f, 1.3f, 0xFFA0A4, light, light);
+            case FALL -> drift(9, 3.2f, 1, 5, color, 2);
+            case HOVER -> drift(9, 3.6f, 0, 6, color, 3);
+            case GATHER -> gather(10, x, y, color);
+            case BURST -> {
+                drift(5, 3.6f, 0, 5, color, 4);
+                if (since >= 0 && since < 1) burst(12, x, y, since, turn, color);
             }
-        }
-        edge(1, 0, 1, 0x70000C, 0.18f + 0.28f * pulse, 10);
-    }
-
-    // One oval chain link lying along a direction.
-    private void link(float cx, float cy, float dx, float dy, float length, float width, int color, float alpha) {
-        float lastX = cx + dx * length, lastY = cy + dy * length;
-        for (int i = 1; i <= 14; i++) {
-            float angle = i * Mth.TWO_PI / 14;
-            float along = Mth.cos(angle) * length, across = Mth.sin(angle) * width;
-            float x = cx + dx * along - dy * across, y = cy + dy * along + dx * across;
-            streak(lastX, lastY, x, y, 1.2f, color, alpha, alpha);
-            lastX = x;
-            lastY = y;
+            case GUST -> gust(6, color);
+            case WAVES -> {
+                ribbon(0.8f, 2.5f, 0.07f, 1.8f, color, 0.4f);
+                ribbon(0.9f, 2, 0.1f, -2.2f, color, 0.3f);
+                drift(5, 3.4f, -1, 4, color, 5);
+            }
         }
     }
 
     // Small lights that cross the panel downwards (way 1), upwards (way -1) or stay around (way 0).
-    private void drift(int base, float period, int way, float sway, int color, float size, float alpha, int seed) {
+    private void drift(int base, float period, int way, float sway, int color, int seed) {
         for (int i = 0; i < count(base); i++) {
             float turns = t / period + rnd(i, seed);
-            float p = turns - Mth.floor(turns);
             int turn = Mth.floor(turns);
+            float p = turns - turn;
             float cx = rnd(i * 31 + turn, seed + 40) * w + Mth.sin(p * 7 + i) * sway;
             float cy = way > 0 ? p * h : way < 0 ? h - p * h * (0.45f + 0.5f * rnd(i, seed + 80)) : rnd(i * 31 + turn, seed + 80) * h + Mth.sin(p * 5 + i * 2) * sway * 0.6f;
-            float fade = Mth.sin(p * Mth.PI);
-            mote(cx, cy, size * (0.7f + 0.6f * rnd(i, seed + 120)), color, fade * alpha);
+            spark(cx, cy, i, color, Mth.sin(p * Mth.PI));
         }
     }
 
-    // Small lights that are drawn in towards one point.
-    private void gather(int base, float period, float atX, float atY, int color, float size, float alpha) {
-        for (int i = 0; i < count(base); i++) {
-            float p = cycle(period, i / (float) count(base));
-            float angle = rnd(i, 60) * Mth.TWO_PI;
-            float reach = (1 - p * p) * (0.35f + 0.4f * rnd(i, 61));
-            float cx = w * atX + Mth.cos(angle) * w * reach;
-            float cy = h * atY + Mth.sin(angle) * h * reach;
-            mote(cx, cy, size, color, Mth.sin(p * Mth.PI) * alpha);
-        }
-    }
-
-    private void streaks(int base, float period, int way, float length, int color, float alpha, int seed) {
-        for (int i = 0; i < count(base); i++) {
-            float turns = t / period + rnd(i, seed);
+    // Small lights that are drawn in towards the emblem.
+    private void gather(int base, float x, float y, int color) {
+        int count = count(base);
+        for (int i = 0; i < count; i++) {
+            float turns = t / 2 + i / (float) count;
             float p = turns - Mth.floor(turns);
-            float cy = 3 + rnd(i * 31 + Mth.floor(turns), seed + 40) * (h - 6);
-            float head = way > 0 ? p * (w + length) : w - p * (w + length);
-            streak(head - way * length, cy, head, cy, 1.3f, color, Mth.sin(p * Mth.PI) * alpha);
+            float angle = rnd(i + Mth.floor(turns) * 17, 60) * Mth.TWO_PI;
+            float reach = (1 - p * p) * (0.4f + 0.4f * rnd(i, 61));
+            spark(x + Mth.cos(angle) * w * reach, y + Mth.sin(angle) * h * reach, i, color, Mth.sin(p * Mth.PI));
         }
     }
 
-    // A slanted band of light that passes over the panel, then rests.
-    private void sweep(float period, float delay, float width, int color, float alpha) {
-        float p = cycle(period, -delay);
-        if (p > 0.45f) return;
-        float slant = h * 0.45f;
-        float center = ease(p / 0.45f) * (w + slant + width * 2) - width;
-        int rows = Math.max(2, (int) (h / 4));
-        int core = argb(color, alpha);
-        for (int i = 0; i < rows; i++) {
-            float y0 = h * i / rows;
-            float y1 = h * (i + 1) / rows;
-            float x0 = center - slant * i / rows;
-            float x1 = center - slant * (i + 1) / rows;
-            for (int side = -1; side <= 1; side += 2) {
-                for (int part = 0; part < 3; part++) {
-                    float from = side * width / 2 * part / 3;
-                    float to = side * width / 2 * (part + 1) / 3;
-                    int near = argb(color, alpha * (1 - part / 3f));
-                    int far = part == 2 ? core & 0xFFFFFF : argb(color, alpha * (1 - (part + 1) / 3f));
-                    quad(x0 + from, y0, near, x1 + from, y1, near, x1 + to, y1, far, x0 + to, y0, far);
-                }
-            }
+    // Small lights thrown out from the emblem, falling as they go.
+    private void burst(int base, float x, float y, float age, int turn, int color) {
+        for (int i = 0; i < count(base); i++) {
+            float angle = rnd(turn * 31 + i, 62) * Mth.TWO_PI;
+            float reach = (14 + 26 * rnd(turn * 31 + i, 63)) * ease(age);
+            spark(x + Mth.cos(angle) * reach, y + Mth.sin(angle) * reach * 0.8f + 14 * age * age, i, color, 1 - age * age);
         }
+    }
+
+    // Streaks of light blowing across.
+    private void gust(int base, int color) {
+        for (int i = 0; i < count(base); i++) {
+            float turns = t / 1.7f + rnd(i, 64);
+            int turn = Mth.floor(turns);
+            float p = turns - turn;
+            float cy = 4 + rnd(i * 31 + turn, 65) * (h - 8);
+            float head = p * (w + 26);
+            streak(head - 24, cy, head, cy, 1.4f, color, Mth.sin(p * Mth.PI) * 0.6f);
+        }
+    }
+
+    // The one particle everything uses: a pixel with a soft glow around it.
+    private void spark(float cx, float cy, int i, int color, float alpha) {
+        if (alpha <= 0.02f) return;
+        disc(cx, cy, 3.6f, color, alpha * 0.4f);
+        float half = i % 3 == 0 ? 1 : 0.5f;
+        int core = argb(Painter.mix(color, 0xFFFFFF, 0.5f), alpha * 0.85f);
+        quad(cx - half, cy - half, core, cx - half, cy + half, core, cx + half, cy + half, core, cx + half, cy - half, core);
     }
 
     // A wavy ribbon across the panel, fading out at both ends.
-    private void ribbon(float at, float swell, float frequency, float speed, float thick, int color, float alpha) {
+    private void ribbon(float at, float swell, float frequency, float speed, int color, float alpha) {
         int parts = Math.max(8, (int) (w / 4));
         float lastX = 0, lastY = 0, lastLight = 0;
         for (int i = 0; i <= parts; i++) {
@@ -572,40 +258,13 @@ final class Effects {
             float light = alpha * Math.min(1, Math.min(u, 1 - u) * 5);
             if (i > 0) {
                 for (int side = -1; side <= 1; side += 2) {
-                    quad(lastX, lastY, argb(color, lastLight), x, y, argb(color, light), x, y + side * thick, argb(color, 0), lastX, lastY + side * thick, argb(color, 0));
+                    quad(lastX, lastY, argb(color, lastLight), x, y, argb(color, light), x, y + side * 2.4f, argb(color, 0), lastX, lastY + side * 2.4f, argb(color, 0));
                 }
             }
             lastX = x;
             lastY = y;
             lastLight = light;
         }
-    }
-
-    private void column(float at, float swell, float frequency, float speed, float thick, int color, float alpha) {
-        int parts = Math.max(8, (int) (h / 4));
-        float lastX = 0, lastY = 0, lastLight = 0;
-        for (int i = 0; i <= parts; i++) {
-            float u = i / (float) parts;
-            float y = u * h;
-            float x = at + Mth.sin(y * frequency + t * speed) * swell;
-            float light = alpha * Math.min(1, Math.min(u, 1 - u) * 5);
-            if (i > 0) {
-                for (int side = -1; side <= 1; side += 2) {
-                    quad(lastX, lastY, argb(color, lastLight), x, y, argb(color, light), x + side * thick, y, argb(color, 0), lastX + side * thick, lastY, argb(color, 0));
-                }
-            }
-            lastX = x;
-            lastY = y;
-            lastLight = light;
-        }
-    }
-
-    private void bottomGlow(int color, float alpha, float reach) {
-        rise(h, h - Math.min(h, Math.max(16, h * reach)), color, alpha);
-    }
-
-    private void topGlow(int color, float alpha, float reach) {
-        rise(0, Math.min(h, Math.max(16, h * reach)), color, alpha);
     }
 
     private void rise(float from, float to, int color, float alpha) {
@@ -624,20 +283,8 @@ final class Effects {
         }
     }
 
-    // Glows running around the inside of the border. A length of 1 lights the whole way round.
-    private void edge(int heads, float speed, float length, int color, float alpha, float depth) {
-        float[] at = new float[heads];
-        for (int i = 0; i < heads; i++) at[i] = t * speed + i / (float) heads;
-        halo(at, length, color, alpha, depth);
-    }
-
-    // One glow, placed by how far round the border it is, clockwise from the top left.
-    private void light(float at, float length, int color, float alpha, float depth) {
-        halo(new float[]{at}, length, color, alpha, depth);
-    }
-
-    private void halo(float[] heads, float length, int color, float alpha, float depth) {
-        if (alpha <= 0.01f) return;
+    // A glow along the inside of the border, shaded by distance so it has no inner edge.
+    private void halo(int color, float alpha, float depth) {
         float reach = depth * 1.6f;
         int columns = Math.max(2, (int) Math.ceil(w / 3));
         int rows = Math.max(2, (int) Math.ceil(h / 3));
@@ -645,7 +292,7 @@ final class Effects {
         int[] below = new int[columns + 1];
         for (int row = 0; row <= rows; row++) {
             float y = h * row / rows;
-            for (int i = 0; i <= columns; i++) below[i] = argb(color, alpha * shade(w * i / columns, y, heads, length, reach));
+            for (int i = 0; i <= columns; i++) below[i] = argb(color, alpha * shade(w * i / columns, y, reach));
             for (int i = 0; row > 0 && i < columns; i++) {
                 if ((above[i] | above[i + 1] | below[i] | below[i + 1]) >>> 24 == 0) continue;
                 float x0 = w * i / columns, x1 = w * (i + 1) / columns, y0 = h * (row - 1) / rows;
@@ -657,28 +304,12 @@ final class Effects {
         }
     }
 
-    private float shade(float x, float y, float[] heads, float length, float reach) {
+    private float shade(float x, float y, float reach) {
         // Rounder than the outline itself, so the glow has no corners inside it.
         float round = Math.min(Math.max(radius, reach), Math.min(w, h) / 2);
         float qx = Math.abs(x - w / 2) - (w / 2 - round), qy = Math.abs(y - h / 2) - (h / 2 - round);
         float inside = -(Mth.length(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - round);
-        float near = Mth.square(1 - Mth.clamp(inside / reach, 0, 1));
-        if (near <= 0 || length >= 1) return near;
-        float around = (float) (Mth.atan2((y - h / 2) / h, (x - w / 2) / w) / Mth.TWO_PI) + 0.375f;
-        float best = 0;
-        for (float head : heads) {
-            float away = around - head;
-            away = Math.abs(away - Math.round(away));
-            if (away < length / 2) best = Math.max(best, Mth.square(Mth.cos(away / length * Mth.PI)));
-        }
-        return near * best;
-    }
-
-    // A round, soft light with a brighter heart.
-    private void mote(float cx, float cy, float size, int color, float alpha) {
-        if (alpha <= 0.01f) return;
-        disc(cx, cy, size * 2.2f, color, alpha * 0.55f);
-        disc(cx, cy, size * 0.8f, Painter.mix(color, 0xFFFFFF, 0.35f), alpha);
+        return Mth.square(1 - Mth.clamp(inside / reach, 0, 1));
     }
 
     private void disc(float cx, float cy, float size, int color, float alpha) {
@@ -773,17 +404,17 @@ final class Effects {
         return new float[]{px, py, Float.intBitsToFloat(shade << 24 | color & 0xFFFFFF)};
     }
 
-    private static int argb(int color, float alpha) {
-        return (int) (Math.clamp(alpha, 0, 1) * 255) << 24 | color & 0xFFFFFF;
+    private int argb(int color, float alpha) {
+        return (int) (Math.clamp(alpha * level, 0, 1) * 255) << 24 | color & 0xFFFFFF;
+    }
+
+    private static float smooth(float p) {
+        p = Mth.clamp(p, 0, 1);
+        return p * p * (3 - 2 * p);
     }
 
     private static float ease(float p) {
         return 1 - (1 - p) * (1 - p);
-    }
-
-    private float cycle(float period, float offset) {
-        float p = t / period + offset;
-        return p - Mth.floor(p);
     }
 
     // Bigger panels get more lights, so they look as busy as small ones.
