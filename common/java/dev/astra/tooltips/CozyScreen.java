@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /** The Cozy theme's own settings, with a card that changes as you type. */
 public final class CozyScreen extends Screen {
@@ -46,7 +47,11 @@ public final class CozyScreen extends Screen {
                 .create(start, TOP + ROW * 3, 136, 20, Component.literal("Round corners"), (button, v) -> config.cozyRound = v));
         addRenderableWidget(CycleButton.onOffBuilder(config.cozyStitched)
                 .create(start, TOP + ROW * 4, 136, 20, Component.literal("Stitches"), (button, v) -> config.cozyStitched = v));
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start, TOP + ROW * 7, 136, 20).build());
+        toggle(5, "Shine", config.cozyShine, v -> config.cozyShine = v);
+        toggle(6, "Rarity ring", config.cozyRing, v -> config.cozyRing = v);
+        toggle(7, "Shadow", config.cozyShadow, v -> config.cozyShadow = v);
+        toggle(8, "Corner heart", config.cozyHeart, v -> config.cozyHeart = v);
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start, TOP + ROW * 9, 136, 20).build());
 
         for (var part : Cozy.Part.values()) {
             var box = new EditBox(font, start + 208, TOP + ROW * part.ordinal(), 54, 20, Component.literal(part.title));
@@ -57,6 +62,11 @@ public final class CozyScreen extends Screen {
             });
             addRenderableWidget(box);
         }
+    }
+
+    private void toggle(int row, String name, boolean value, Consumer<Boolean> change) {
+        addRenderableWidget(CycleButton.onOffBuilder(value)
+                .create(start, TOP + ROW * row, 136, 20, Component.literal(name), (button, v) -> change.accept(v)));
     }
 
     @Override

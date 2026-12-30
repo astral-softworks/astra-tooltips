@@ -70,7 +70,7 @@ public final class Painter {
             case BEDROCK -> painter.bedrock();
             case JADE -> painter.jade();
             case VANILLA -> painter.vanilla();
-            case COZY -> CozyArt.panel(mesh, config, x - padX, y - padY, Math.round(width) + padX * 2, Math.round(height) + padY * 2, bare, now);
+            case COZY -> CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, Math.round(width) + padX * 2, Math.round(height) + padY * 2, bare, now);
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         head = -1;

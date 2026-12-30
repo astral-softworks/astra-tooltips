@@ -44,6 +44,10 @@ public final class Config {
     public Cozy.Bits cozyFloaties = Cozy.Bits.NONE;
     public boolean cozyRound = true;
     public boolean cozyStitched = false;
+    public boolean cozyShine = false;
+    public boolean cozyRing = false;
+    public boolean cozyShadow = false;
+    public boolean cozyHeart = false;
     public Map<String, String> cozyColors = Cozy.Palette.COCOA.colors();
     public Map<String, String> colors = new LinkedHashMap<>();
 

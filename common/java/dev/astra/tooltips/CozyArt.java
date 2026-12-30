@@ -60,7 +60,7 @@ final class CozyArt {
 
     private CozyArt() {}
 
-    static void panel(Mesh mesh, Config config, int left, int top, int width, int height, boolean bare, long now) {
+    static void panel(Mesh mesh, Config config, Kind kind, int color, int left, int top, int width, int height, boolean bare, long now) {
         int alpha = Mth.clamp((int) (255 * config.opacity), 0, 255);
         int border = config.color(Cozy.Part.BORDER);
         int light = argb(Painter.mix(border, 0xFFFFFF, 0.3f), alpha);
@@ -71,6 +71,8 @@ final class CozyArt {
         var rim = outer.inner();
         var bevel = rim.inner();
         var back = bevel.inner();
+        if (config.cozyShadow) Shape.of(left + 1, top + 2, width, height, config.cozyRound ? ROUND : SQUARE).fill(mesh, argb(0x000000, alpha * 2 / 7));
+        if (config.cozyRing && kind != Kind.COMMON) outer.around(mesh, argb(color, alpha * 3 / 4));
         outer.edge(mesh, argb(config.color(Cozy.Part.OUTLINE), alpha));
         // Lit from the top, like the game's own windows.
         rim.edge(mesh, light, argb(border, alpha), shade);
@@ -78,7 +80,17 @@ final class CozyArt {
         back.fill(mesh, argb(config.color(Cozy.Part.BACKGROUND), alpha));
 
         floaties(mesh, config, left, top, width, height, now);
+        if (config.cozyShine) back.shine(mesh, argb(0xFFFFFF, (int) (28 * config.opacity)), config.animation ? now : 1100);
         if (config.cozyStitched) back.inner().stitch(mesh, argb(config.color(Cozy.Part.STITCHES), alpha));
+        // A button in the rarity color, pinned to the top left corner.
+        if (config.cozyHeart && width > 24) {
+            int outline = argb(config.color(Cozy.Part.OUTLINE), alpha);
+            picture(mesh, HEART, left + 3, top - 2, outline);
+            picture(mesh, HEART, left + 5, top - 2, outline);
+            picture(mesh, HEART, left + 4, top - 3, outline);
+            picture(mesh, HEART, left + 4, top - 1, outline);
+            picture(mesh, HEART, left + 4, top - 2, argb(color, alpha));
+        }
         if (!bare && width >= 40) buddy(mesh, config, left + width - 22, top - 9, now);
     }
 
@@ -167,6 +179,38 @@ final class CozyArt {
                 if (left - from[row] <= 1 && row > 1 && row < height - 2) color = sides;
                 mesh.rect(from[row], y + row, left, y + row + 1, color);
                 mesh.rect(right, y + row, to[row], y + row + 1, color);
+            }
+        }
+
+        /** A one pixel ring just outside this shape, fitted to it row by row. */
+        void around(Mesh mesh, int color) {
+            int height = from.length;
+            for (int row = -1; row <= height; row++) {
+                int left = Integer.MAX_VALUE;
+                int right = Integer.MIN_VALUE;
+                for (int near = Math.max(0, row - 1); near <= Math.min(height - 1, row + 1); near++) {
+                    int grow = near == row ? 1 : 0;
+                    left = Math.min(left, from[near] - grow);
+                    right = Math.max(right, to[near] + grow);
+                }
+                if (row < 0 || row == height) {
+                    mesh.rect(left, y + row, right, y + row + 1, color);
+                    continue;
+                }
+                mesh.rect(left, y + row, from[row], y + row + 1, color);
+                mesh.rect(to[row], y + row, right, y + row + 1, color);
+            }
+        }
+
+        /** A slanted band of light that crosses the shape every few seconds. */
+        void shine(Mesh mesh, int color, long now) {
+            if (from.length == 0) return;
+            int width = to[from.length / 2] - x;
+            int sweep = x + (int) (now % 3600 / 1700f * (width + from.length / 2f + 40)) - 20;
+            for (int row = 0; row < from.length; row++) {
+                int start = Math.max(from[row], sweep - row / 2);
+                int end = Math.min(to[row], sweep - row / 2 + 9);
+                if (end > start) mesh.rect(start, y + row, end, y + row + 1, color);
             }
         }
 
