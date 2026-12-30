@@ -88,7 +88,7 @@ public final class Hotbar {
         }
         last = stack.copy();
         LOOK.kind = kind;
-        LOOK.foil = stack.hasFoil();
+        LOOK.foil = Kind.foil(stack);
         LOOK.color = config.color(kind);
         LOOK.recolor = Math.min(1, LOOK.recolor + delta / 180);
 

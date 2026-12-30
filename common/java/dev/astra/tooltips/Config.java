@@ -41,9 +41,9 @@ public final class Config {
     public float amount = 1f;
     public int settingsKey = 297;
     public Cozy.Buddy cozyBuddy = Cozy.Buddy.CAT;
-    public Cozy.Bits cozyBits = Cozy.Bits.HEARTS;
+    public Cozy.Bits cozyFloaties = Cozy.Bits.NONE;
     public boolean cozyRound = true;
-    public boolean cozyStitches = true;
+    public boolean cozyStitched = false;
     public Map<String, String> cozyColors = Cozy.Palette.COCOA.colors();
     public Map<String, String> colors = new LinkedHashMap<>();
 
@@ -117,7 +117,7 @@ public final class Config {
         maxHeight = Math.clamp(maxHeight, 0.3f, 1f);
         if (hideRarity == null) hideRarity = HideRarity.NOTHING;
         if (cozyBuddy == null) cozyBuddy = Cozy.Buddy.CAT;
-        if (cozyBits == null) cozyBits = Cozy.Bits.HEARTS;
+        if (cozyFloaties == null) cozyFloaties = Cozy.Bits.NONE;
         if (cozyColors == null) cozyColors = new LinkedHashMap<>();
         Cozy.Palette.COCOA.colors().forEach(cozyColors::putIfAbsent);
         return this;

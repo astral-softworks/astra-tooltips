@@ -9,8 +9,9 @@ import net.minecraft.util.Mth;
 final class CozyArt {
 
     /** How far in each row of a rounded corner starts. */
-    private static final int[] ROUND = {5, 3, 2, 1, 1};
+    private static final int[] ROUND = {4, 2, 1, 1};
     private static final int[] SQUARE = {1};
+    private static final int[] SLOT = {2, 1};
 
     // K outline, B fur, L light fur, D shade, P blush, E eye
     private static final String[] CAT = {
@@ -59,106 +60,133 @@ final class CozyArt {
 
     private CozyArt() {}
 
-    static void panel(Mesh mesh, Config config, Kind kind, boolean foil, int color, int left, int top, int width, int height, boolean bare, long now) {
-        int[] steps = config.cozyRound ? ROUND : SQUARE;
+    static void panel(Mesh mesh, Config config, int left, int top, int width, int height, boolean bare, long now) {
         int alpha = Mth.clamp((int) (255 * config.opacity), 0, 255);
-        int solid = 0xFF;
-        int outline = config.color(Cozy.Part.OUTLINE);
         int border = config.color(Cozy.Part.BORDER);
-        int back = config.color(Cozy.Part.BACKGROUND);
+        int light = argb(Painter.mix(border, 0xFFFFFF, 0.3f), alpha);
+        int shade = argb(Painter.mix(border, 0x000000, 0.25f), alpha);
 
-        shape(mesh, steps, left + 1, top + 2, width, height, argb(0x000000, alpha * 2 / 7));
-        // A one pixel ring in the rarity color.
-        if (config.glow && kind != Kind.COMMON) {
-            ring(mesh, steps, left - 1, top - 1, width + 2, height + 2, argb(color, alpha * 3 / 4));
-        }
-        ring(mesh, steps, left, top, width, height, argb(outline, solid * alpha / 255));
-        ring(mesh, steps, left + 1, top + 1, width - 2, height - 2, argb(Painter.mix(border, 0xFFFFFF, 0.28f), alpha));
-        ring(mesh, steps, left + 2, top + 2, width - 4, height - 4, argb(border, alpha));
-        shape(mesh, steps, left + 3, top + 3, width - 6, height - 6, argb(back, alpha));
+        // Each layer is cut one pixel out of the one around it, so they always fit each other.
+        var outer = Shape.of(left, top, width, height, config.cozyRound ? ROUND : SQUARE);
+        var rim = outer.inner();
+        var bevel = rim.inner();
+        var back = bevel.inner();
+        outer.edge(mesh, argb(config.color(Cozy.Part.OUTLINE), alpha));
+        // Lit from the top, like the game's own windows.
+        rim.edge(mesh, light, argb(border, alpha), shade);
+        bevel.edge(mesh, argb(border, alpha));
+        back.fill(mesh, argb(config.color(Cozy.Part.BACKGROUND), alpha));
 
         floaties(mesh, config, left, top, width, height, now);
-        if (foil && config.shimmer) shimmer(mesh, config, steps, left + 3, top + 3, width - 6, height - 6, now);
-        if (config.cozyStitches) stitches(mesh, left + 4, top + 4, width - 8, height - 8, config.cozyRound ? 3 : 1, argb(config.color(Cozy.Part.STITCHES), alpha));
-
-        // A heart button in the rarity color, pinned to the top left corner.
-        if (width > 24) {
-            picture(mesh, HEART, left + 4, top - 2, argb(outline, alpha), 1);
-            picture(mesh, HEART, left + 4, top - 2, argb(color, alpha), 0);
-        }
+        if (config.cozyStitched) back.inner().stitch(mesh, argb(config.color(Cozy.Part.STITCHES), alpha));
         if (!bare && width >= 40) buddy(mesh, config, left + width - 22, top - 9, now);
     }
 
     static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
         var config = Config.get();
-        int[] steps = config.cozyRound ? ROUND : SQUARE;
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, Card.BADGE, Card.BADGE), alpha);
-        int back = Painter.mix(config.color(Cozy.Part.BACKGROUND), 0xFFFFFF, 0.09f);
-        shape(mesh, steps, x, y, Card.BADGE, Card.BADGE, argb(config.color(Cozy.Part.OUTLINE), 255));
-        shape(mesh, steps, x + 1, y + 1, Card.BADGE - 2, Card.BADGE - 2, argb(Painter.mix(color, config.color(Cozy.Part.BORDER), 0.35f), 255));
-        shape(mesh, steps, x + 2, y + 2, Card.BADGE - 4, Card.BADGE - 4, argb(back, 255));
+        int back = config.color(Cozy.Part.BACKGROUND);
+        var outer = Shape.of(x, y, Card.BADGE, Card.BADGE, config.cozyRound ? SLOT : SQUARE);
+        var rim = outer.inner();
+        outer.edge(mesh, argb(config.color(Cozy.Part.OUTLINE), 255));
+        // The rim takes the rarity color.
+        rim.edge(mesh, argb(color, 255));
+        rim.inner().fill(mesh, argb(Painter.mix(back, 0xFFFFFF, 0.08f), 255));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
-    /** A sewn line. On items that wear out, the stitches also show how much is left. */
+    /** A sewn line, or a durability bar on items that have taken damage. */
     static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, float alpha) {
         var config = Config.get();
-        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 1, width, 3), alpha);
-        int thread = config.color(Cozy.Part.STITCHES);
-        boolean wears = Tooltips.swing() > 0.5f;
-        int fill = config.color(Cozy.Part.BITS);
-        int end = x + Math.round(width * Tooltips.level());
-        for (int i = x; i < x + width; i += 5) {
-            int stop = Math.min(i + 3, x + width);
-            mesh.rect(i, y, stop, y + 1, argb(thread, 255));
-            if (wears && i < end) mesh.rect(i, y - 1, Math.min(stop, end), y + 1, argb(fill, 255));
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 2, width, 5), alpha);
+        float level = Tooltips.level();
+        if (Tooltips.swing() > 0.5f && level < 0.995f) {
+            var frame = Shape.of(x, y - 2, width, 5, SQUARE);
+            frame.edge(mesh, argb(config.color(Cozy.Part.OUTLINE), 255));
+            mesh.rect(x + 1, y - 1, x + width - 1, y + 2, argb(Painter.mix(config.color(Cozy.Part.BACKGROUND), 0x000000, 0.35f), 255));
+            int color = config.color(Cozy.Part.DURABILITY);
+            // Turns red as the item gets close to breaking.
+            color = Painter.mix(0xE8564A, color, (level - 0.2f) * 2.5f);
+            int end = x + 1 + Math.max(1, Math.round((width - 2) * level));
+            mesh.rect(x + 1, y - 1, end, y, argb(Painter.mix(color, 0xFFFFFF, 0.35f), 255));
+            mesh.rect(x + 1, y, end, y + 2, argb(color, 255));
+        } else {
+            mesh.rect(x, y, x + width, y + 1, argb(config.color(Cozy.Part.STITCHES), 255));
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
-    private static int inset(int[] steps, int row, int height) {
-        int edge = Math.min(row, height - 1 - row);
-        return edge < steps.length ? steps[edge] : 0;
-    }
+    /** A pixel shape that is a span in every row. */
+    private record Shape(int x, int y, int[] from, int[] to) {
 
-    private static void shape(Mesh mesh, int[] steps, int x, int y, int width, int height, int color) {
-        for (int row = 0; row < height; row++) {
-            int in = inset(steps, row, height);
-            mesh.rect(x + in, y + row, x + width - in, y + row + 1, color);
-        }
-    }
-
-    /** The one pixel edge of a shape, without anything inside it, so see-through colors don't stack up. */
-    private static void ring(Mesh mesh, int[] steps, int x, int y, int width, int height, int color) {
-        for (int row = 0; row < height; row++) {
-            int in = inset(steps, row, height);
-            if (row == 0 || row == height - 1) {
-                mesh.rect(x + in, y + row, x + width - in, y + row + 1, color);
-                continue;
+        static Shape of(int x, int y, int width, int height, int[] steps) {
+            var from = new int[height];
+            var to = new int[height];
+            for (int row = 0; row < height; row++) {
+                int edge = Math.min(row, height - 1 - row);
+                int in = edge < steps.length ? steps[edge] : 0;
+                from[row] = x + in;
+                to[row] = x + width - in;
             }
-            int above = inset(steps, row - 1, height);
-            int below = inset(steps, row + 1, height);
-            int run = Math.max(1, Math.max(above, below) - in);
-            mesh.rect(x + in, y + row, x + in + run, y + row + 1, color);
-            mesh.rect(x + width - in - run, y + row, x + width - in, y + row + 1, color);
+            return new Shape(x, y, from, to);
         }
-    }
 
-    private static void stitches(Mesh mesh, int x, int y, int width, int height, int corner, int color) {
-        for (int i = corner; i < width - corner; i += 4) {
-            int end = x + Math.min(i + 2, width - corner);
-            mesh.rect(x + i, y, end, y + 1, color);
-            mesh.rect(x + i, y + height - 1, end, y + height, color);
+        /** This shape without its one pixel edge. */
+        Shape inner() {
+            int height = Math.max(0, from.length - 2);
+            var left = new int[height];
+            var right = new int[height];
+            for (int row = 0; row < height; row++) {
+                left[row] = Math.max(from[row + 1] + 1, Math.max(from[row], from[row + 2]));
+                right[row] = Math.min(to[row + 1] - 1, Math.min(to[row], to[row + 2]));
+            }
+            return new Shape(x, y + 1, left, right);
         }
-        for (int i = corner + 1; i < height - corner - 1; i += 4) {
-            int end = y + Math.min(i + 2, height - corner - 1);
-            mesh.rect(x, y + i, x + 1, end, color);
-            mesh.rect(x + width - 1, y + i, x + width, end, color);
+
+        void fill(Mesh mesh, int color) {
+            for (int row = 0; row < from.length; row++) mesh.rect(from[row], y + row, to[row], y + row + 1, color);
+        }
+
+        void edge(Mesh mesh, int color) {
+            edge(mesh, color, color, color);
+        }
+
+        /** Only the edge, so see-through colors don't stack up. */
+        void edge(Mesh mesh, int top, int sides, int bottom) {
+            var inner = inner();
+            int height = from.length;
+            for (int row = 0; row < height; row++) {
+                int color = row < height / 2 ? top : bottom;
+                if (row == 0 || row == height - 1) {
+                    mesh.rect(from[row], y + row, to[row], y + row + 1, color);
+                    continue;
+                }
+                int left = inner.from[row - 1];
+                int right = inner.to[row - 1];
+                // Straight sides keep their own color, the corner steps go with the top or the bottom.
+                if (left - from[row] <= 1 && row > 1 && row < height - 2) color = sides;
+                mesh.rect(from[row], y + row, left, y + row + 1, color);
+                mesh.rect(right, y + row, to[row], y + row + 1, color);
+            }
+        }
+
+        /** The edge as a dashed thread that follows the corners. */
+        void stitch(Mesh mesh, int color) {
+            var inner = inner();
+            int height = from.length;
+            for (int row = 0; row < height; row++) {
+                for (int column = from[row]; column < to[row]; column++) {
+                    boolean flat = row == 0 || row == height - 1;
+                    if (!flat && column >= inner.from[row - 1] && column < inner.to[row - 1]) continue;
+                    int along = flat ? column - x : row;
+                    if (along % 4 < 2) mesh.rect(column, y + row, column + 1, y + row + 1, color);
+                }
+            }
         }
     }
 
     private static void floaties(Mesh mesh, Config config, int left, int top, int width, int height, long now) {
-        var shape = switch (config.cozyBits) {
+        var shape = switch (config.cozyFloaties) {
             case HEARTS -> HEART;
             case STARS -> STAR;
             case LEAVES -> LEAF;
@@ -173,30 +201,14 @@ final class CozyArt {
             float rise = (time + i * 0.37f) % 1;
             float sway = Mth.sin(rise * Mth.TWO_PI + i) * 3;
             int x = left + 8 + Math.floorMod(i * 47 + 11, width - 20);
-            picture(mesh, shape, Mth.clamp(x + Math.round(sway), left + 4, left + width - 9), top + 5 + Math.round((1 - rise) * room), color, 0);
+            picture(mesh, shape, Mth.clamp(x + Math.round(sway), left + 4, left + width - 9), top + 5 + Math.round((1 - rise) * room), color);
         }
     }
 
-    private static void shimmer(Mesh mesh, Config config, int[] steps, int x, int y, int width, int height, long now) {
-        int color = argb(0xFFFFFF, (int) (28 * Math.min(config.amount, 2) * config.opacity));
-        int sweep = (int) (now % 3600 / 1700f * (width + height / 2f + 40)) - 20;
-        for (int row = 0; row < height; row++) {
-            int in = inset(steps, row, height);
-            int from = Math.max(x + in, x + sweep - row / 2);
-            int to = Math.min(x + width - in, x + sweep - row / 2 + 9);
-            if (to > from) mesh.rect(from, y + row, to, y + row + 1, color);
-        }
-    }
-
-    /** Draws a small shape, or with grow 1 the outline around it. */
-    private static void picture(Mesh mesh, String[] rows, int x, int y, int color, int grow) {
+    private static void picture(Mesh mesh, String[] rows, int x, int y, int color) {
         for (int row = 0; row < rows.length; row++) {
             for (int column = 0; column < rows[row].length(); column++) {
-                if (rows[row].charAt(column) != '#') continue;
-                mesh.rect(x + column - grow, y + row, x + column + 1 + grow, y + row + 1, color);
-                if (grow == 0) continue;
-                mesh.rect(x + column, y + row - grow, x + column + 1, y + row, color);
-                mesh.rect(x + column, y + row + 1, x + column + 1, y + row + 1 + grow, color);
+                if (rows[row].charAt(column) == '#') mesh.rect(x + column, y + row, x + column + 1, y + row + 1, color);
             }
         }
     }

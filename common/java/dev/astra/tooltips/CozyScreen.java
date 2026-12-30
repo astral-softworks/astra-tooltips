@@ -39,13 +39,13 @@ public final class CozyScreen extends Screen {
         addRenderableWidget(CycleButton.<Cozy.Buddy>builder(v -> Component.literal(v.title), config.cozyBuddy)
                 .withValues(Cozy.Buddy.values())
                 .create(start, TOP + ROW, 136, 20, Component.literal("Buddy"), (button, v) -> config.cozyBuddy = v));
-        addRenderableWidget(CycleButton.<Cozy.Bits>builder(v -> Component.literal(v.title), config.cozyBits)
+        addRenderableWidget(CycleButton.<Cozy.Bits>builder(v -> Component.literal(v.title), config.cozyFloaties)
                 .withValues(Cozy.Bits.values())
-                .create(start, TOP + ROW * 2, 136, 20, Component.literal("Floaties"), (button, v) -> config.cozyBits = v));
+                .create(start, TOP + ROW * 2, 136, 20, Component.literal("Floaties"), (button, v) -> config.cozyFloaties = v));
         addRenderableWidget(CycleButton.onOffBuilder(config.cozyRound)
                 .create(start, TOP + ROW * 3, 136, 20, Component.literal("Round corners"), (button, v) -> config.cozyRound = v));
-        addRenderableWidget(CycleButton.onOffBuilder(config.cozyStitches)
-                .create(start, TOP + ROW * 4, 136, 20, Component.literal("Stitches"), (button, v) -> config.cozyStitches = v));
+        addRenderableWidget(CycleButton.onOffBuilder(config.cozyStitched)
+                .create(start, TOP + ROW * 4, 136, 20, Component.literal("Stitches"), (button, v) -> config.cozyStitched = v));
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, v -> onClose()).bounds(start, TOP + ROW * 7, 136, 20).build());
 
         for (var part : Cozy.Part.values()) {

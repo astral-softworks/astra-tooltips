@@ -26,12 +26,17 @@ public enum Kind {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    /** Some plain items, like end crystals, glint without being anything special. Those get no enchanted effects. */
+    public static boolean foil(ItemStack stack) {
+        return stack.hasFoil() && of(stack) != COMMON;
+    }
+
     public static Kind of(ItemStack stack) {
         if (stack.isEmpty()) return COMMON;
         var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
         if (enchantments.keySet().stream().anyMatch(v -> v.is(EnchantmentTags.CURSE))) return CURSED;
         return switch (stack.getRarity()) {
-            case COMMON -> stack.hasFoil() ? ENCHANTED : COMMON;
+            case COMMON -> enchantments.isEmpty() ? COMMON : ENCHANTED;
             case UNCOMMON -> UNCOMMON;
             case RARE -> RARE;
             case EPIC -> Config.get().theme == Theme.VANILLA && stack.hasFoil() ? ENCHANTED : EPIC;

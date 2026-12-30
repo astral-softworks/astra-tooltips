@@ -221,7 +221,7 @@ public final class Tooltips {
             var stack = pending;
             var kind = Kind.of(stack);
             Painter.bare();
-            Painter.draw(graphics, kind, stack.hasFoil(), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, 1, now);
+            Painter.draw(graphics, kind, Kind.foil(stack), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, 1, now);
             return;
         }
 
@@ -427,7 +427,7 @@ public final class Tooltips {
             last = stack.copy();
             scrollTarget = 0;
             kind = Kind.of(stack);
-            foil = stack.hasFoil();
+            foil = Kind.foil(stack);
         }
         color = Config.get().color(kind);
         if (!visible) {

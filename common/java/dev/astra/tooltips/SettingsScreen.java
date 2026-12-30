@@ -40,14 +40,14 @@ public final class SettingsScreen extends Screen {
         addRenderableWidget(CycleButton.onOffBuilder(config.enchantEffects)
                 .create(4, 2, 130, 20, Component.literal("Enchant effects"), (button, v) -> config.enchantEffects = v));
         toggle(1, "Animation", config.animation, v -> config.animation = v);
-        toggle(2, "Glow", config.glow, v -> config.glow = v);
+        toggle(2, "Glow", config.glow, v -> config.glow = v).active = config.theme != Theme.COZY;
         if (config.theme == Theme.COZY) {
             addRenderableWidget(Button.builder(Component.literal("Customize cozy..."), v -> minecraft.setScreen(new CozyScreen(this)))
                     .bounds(start, y + ROW * 3, 126, 20).build());
         } else if (config.theme == Theme.ASTRA) toggle(3, "Wavy line", config.wavy, v -> config.wavy = v);
         else toggle(3, "Sparkles", config.sparkles, v -> config.sparkles = v);
         toggle(4, "Light rays", config.rays, v -> config.rays = v).active = config.theme != Theme.ASTRA && config.theme != Theme.VANILLA && config.theme != Theme.COZY;
-        toggle(5, "Shimmer", config.shimmer, v -> config.shimmer = v);
+        toggle(5, "Shimmer", config.shimmer, v -> config.shimmer = v).active = config.theme != Theme.COZY;
         addRenderableWidget(new Slider(start, y + ROW * 6, "Opacity", config.opacity, 0.2f, 1f, v -> config.opacity = v));
         addRenderableWidget(new Slider(start, y + ROW * 7, "Effects", config.amount, 0f, 2f, v -> config.amount = v));
 

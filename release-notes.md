@@ -1,4 +1,5 @@
-- New Cozy theme: a warm stitched pixel card with a buddy on top, four palettes, and every card color changeable in game or in the config file
+- New Cozy theme: a warm pixel card with a buddy on top, four palettes, and every card color changeable in game or in the config file
+- Plain items that only glint, like end crystals, no longer get enchanted effects
 - New Enhanced Vanilla theme with a rarity banner, the item or 3D model on top, coloured enchantment levels and rarity and type tags (hold Shift for stats)
 - Redesigned Astra theme, with a durability line that can be wavy or straight
 - New preview settings: 3D, 3D in its own box, 2D or off, plus a preview pop toggle
