@@ -8,4 +8,4 @@
 - 3D preview for the end crystal
 - Better ripple and light effects on big tooltips
 - Smoother gliding between items, and Pop animation now turns off the item icon pop too
-- Enchantments flow through the tooltip as strands of light that act out what they do (hits glance off Protection, Breach shatters armor), up to three woven together, and each name colored like its strand, with an Enchant effects switch to turn them off
+- Enchantment names act out what they do, letter by letter in real pixels: Fire Aspect burns, Sharpness gets sliced, Protection shrugs off a hit. All 43 vanilla enchantments have their own animation, and enchantments from other mods get a color of their own, with an Enchant effects switch to turn them off

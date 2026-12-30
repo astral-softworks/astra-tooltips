@@ -56,7 +56,8 @@ public final class Card implements ClientTooltipComponent {
         icon = !vanilla && config.icon;
         boolean astra = config.theme == Theme.ASTRA;
         badge = astra ? BADGE : 20;
-        gap = astra ? 11 : 5;
+        // The effects of the letters need some room under the line.
+        gap = astra ? !body.isEmpty() && Tags.animated(body.getFirst()) ? 14 : 11 : 5;
         label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
@@ -186,7 +187,7 @@ public final class Card implements ClientTooltipComponent {
         }
         if (body.isEmpty() && !durability()) return;
         y += header(font);
-        Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
+        Painter.divider(graphics, x, y + (gap > 5 ? 5 : gap / 2), width, Tooltips.color(), Tooltips.alpha());
         y += gap;
         lines(graphics, font, x, y, width, false);
     }
@@ -198,6 +199,8 @@ public final class Card implements ClientTooltipComponent {
             graphics.pose().pushMatrix();
             graphics.pose().translate(0, -scroll);
         }
+        int room = Config.get().theme == Theme.ASTRA || vanilla ? 6 : 2;
+        Letters.bounds(x - room, x + width + room);
         int line = y;
         for (var part : body) {
             part.extractText(graphics, font, centered ? x + (width - part.getWidth(font)) / 2 : x, line);

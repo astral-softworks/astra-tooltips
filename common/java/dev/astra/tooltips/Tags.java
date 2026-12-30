@@ -65,6 +65,10 @@ final class Tags {
         return result;
     }
 
+    static boolean animated(ClientTooltipComponent line) {
+        return line instanceof Styled;
+    }
+
     static Component rarity(ItemStack stack, Kind kind) {
         String name = switch (kind) {
             case CURSED -> "cursed";
@@ -177,7 +181,7 @@ final class Tags {
 
         @Override
         public int getHeight(Font font) {
-            return 10;
+            return 11;
         }
 
         @Override
@@ -199,7 +203,7 @@ final class Tags {
 
         @Override
         public int getHeight(Font font) {
-            return 11;
+            return id == null ? 11 : 12;
         }
 
         @Override

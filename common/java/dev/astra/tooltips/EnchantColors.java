@@ -10,6 +10,11 @@ record EnchantColors(int color, int tip, float speed) {
         return Painter.mix(Painter.mix(color, tip, 0.35f), tip, 0.75f * run * run);
     }
 
+    /** The colors of a letter from top to bottom. */
+    int[] shades() {
+        return new int[] {Painter.mix(tip, 0xFFFFFF, 0.45f), Painter.mix(tip, color, 0.25f), Painter.mix(tip, color, 0.7f), Painter.mix(color, 0x000000, 0.1f)};
+    }
+
     static EnchantColors of(String id) {
         return switch (id) {
             case "protection" -> new EnchantColors(0x4C8CFF, 0xB8DCFF, 0.5f);
