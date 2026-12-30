@@ -9,7 +9,7 @@ import net.minecraft.util.Mth;
 final class CozyArt {
 
     /** How far in each row of a rounded corner starts. */
-    private static final int[] ROUND = {4, 2, 1, 1};
+    private static final int[] ROUND = {3, 2, 1};
     private static final int[] SQUARE = {1};
     private static final int[] SLOT = {2, 1};
 
@@ -210,17 +210,16 @@ final class CozyArt {
             var inner = inner();
             int height = from.length;
             for (int row = 0; row < height; row++) {
-                int color = row < height / 2 ? top : bottom;
                 if (row == 0 || row == height - 1) {
+                    int color = row == 0 ? top : bottom;
                     mesh.rect(from[row], y + row, to[row], y + row + 1, color);
                     continue;
                 }
                 int left = inner.from[row - 1];
                 int right = inner.to[row - 1];
-                // Straight sides keep their own color, the corner steps go with the top or the bottom.
-                if (left - from[row] <= 1 && row > 1 && row < height - 2) color = sides;
-                mesh.rect(from[row], y + row, left, y + row + 1, color);
-                mesh.rect(right, y + row, to[row], y + row + 1, color);
+                // Corner steps keep the side color, so the lit and shaded edges stay one clean line each.
+                mesh.rect(from[row], y + row, left, y + row + 1, sides);
+                mesh.rect(right, y + row, to[row], y + row + 1, sides);
             }
         }
 

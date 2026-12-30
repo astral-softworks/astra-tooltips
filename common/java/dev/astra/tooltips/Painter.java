@@ -81,7 +81,7 @@ public final class Painter {
                 mesh = new Mesh(graphics.pose(), area, alpha);
                 graphics.pose().popMatrix();
                 var cozy = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
-                cozy.round = config.cozyRound ? 4 : 1;
+                cozy.round = config.cozyRound ? 3 : 1;
                 cozy.halo();
                 CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, across, down, bare, now, () -> cozy.lights(2, true));
                 cozy.sparkles();
