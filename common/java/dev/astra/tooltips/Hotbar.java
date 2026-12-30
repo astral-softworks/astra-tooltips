@@ -73,8 +73,9 @@ public final class Hotbar {
             until = now + LINGER;
             holding = true;
         }
-        boolean more = until != 0, toggled = more != expanded;
-        layout(stack, more);
+        // The extra lines only show while Shift is down.
+        boolean toggled = holding != expanded;
+        layout(stack, holding);
 
         var kind = Kind.of(stack);
         if (different) {
@@ -147,12 +148,12 @@ public final class Hotbar {
         if ((pressed || holding) && same && !LOOK.leaving) {
             until = now + LINGER;
             holding = true;
-            if (!expanded) {
-                layout(last, true);
-                fromWidth = shownWidth;
-                fromHeight = shownHeight;
-                resized = config.animation ? now : 0;
-            }
+        }
+        if (same && holding != expanded) {
+            layout(last, holding);
+            fromWidth = shownWidth;
+            fromHeight = shownHeight;
+            resized = config.animation ? now : 0;
         }
         boolean kept = same && now < until;
         if (kept) shown = config.animation ? Math.min(1, shown + Math.min(delta, 40) / 130) : 1;

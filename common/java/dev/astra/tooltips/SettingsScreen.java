@@ -100,7 +100,7 @@ public final class SettingsScreen extends TabbedScreen {
         var config = Config.get();
         var page = new Page("General");
         page.add(onOff("Custom tooltips", config.enabled, "Off shows the game's own tooltips.", v -> config.enabled = v));
-        page.add(enabled(onOff("Hotbar card", config.hotbar, "A card above the hotbar when you switch items; press Shift for more.", v -> config.hotbar = v)));
+        page.add(enabled(onOff("Hotbar card", config.hotbar, "A card above the hotbar when you switch items; hold Shift for more.", v -> config.hotbar = v)));
         page.add(enabled(slider("Max height", config.maxHeight, 0.3f, 1f, "How much of the screen's height a card may take before you have to scroll it.", v -> config.maxHeight = v)));
         boolean jade = config.theme == Theme.JADE;
         page.add(when(cycle("Rarity label", config.hideRarity, List.of(Config.HideRarity.values()), v -> v.title,
