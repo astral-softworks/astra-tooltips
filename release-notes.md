@@ -11,4 +11,4 @@
 - draw your own buddy! there's a little pixel editor in the Cozy settings
 - new Extras tab in settings to turn these off
 - plays nicely with JEI, Jade, AppleSkin, Shulker Box Tooltip, Enchantment Descriptions and Legendary Tooltips
-- redone waves that fit cards of any size, and sparkles made from the game's own particle art
+- the waves are gone! cards now have snow, motes or embers drifting behind the text with a matching trim, and sparkles use the game's own particle art

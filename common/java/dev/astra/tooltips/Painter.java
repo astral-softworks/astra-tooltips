@@ -115,6 +115,12 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
+        if (!plain && config.has(Effect.WAVES) && kind != Kind.COMMON) {
+            var edge = new Mesh(graphics.pose(), area, alpha);
+            boolean crested = config.theme == Theme.DUNGEONS || config.theme == Theme.BEDROCK;
+            Backdrop.trim(edge, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, crested ? 19 : 0, (int) (190 * config.opacity()));
+            ((GraphicsAccessor) graphics).astra$state().addGuiElement(edge);
+        }
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
     }
 
@@ -1013,7 +1019,7 @@ public final class Painter {
         right -= frame;
         bottom -= frame;
         round = Math.max(0, round - frame);
-        waves();
+        backdrop();
         rim();
         // With Astra's glow on, shimmer shows as the glow coming alive instead.
         if (config.theme != Theme.ASTRA || !config.has(Effect.GLOW)) shimmer();
@@ -1114,57 +1120,11 @@ public final class Painter {
         };
     }
 
-    /**
-     * Two calm waves along the bottom, the one behind slower and in a neighbouring color. Their length, height and
-     * depth all follow the card's, so a small card gets small waves and not a slice of big ones.
-     */
-    private void waves() {
+    /** Pixel art drifting behind the text, on items above common. */
+    private void backdrop() {
         if (!config.has(Effect.WAVES) || kind == Kind.COMMON) return;
         float time = config.animation ? now % 6283185 / 1000f : 0;
-        float width = right - left;
-        float height = bottom - top;
-        float swell = Mth.clamp(height * 0.07f, 1.8f, 5);
-        float level = Mth.clamp(height * 0.24f, 7, 28);
-        float length = Mth.clamp(width * 0.75f, 60, 140);
-        float strength = Math.min(config.amount, 1.6f);
-        wave(level * 1.3f, swell * 0.8f, length * 1.3f, time * 0.9f + 2.4f, accent(), 46 * strength, 100 * strength);
-        wave(level, swell, length, time * 1.4f, rich(), 70 * strength, 190 * strength);
-    }
-
-    private void wave(float level, float swell, float length, float phase, int tint, float body, float crest) {
-        float width = right - left;
-        int columns = Math.max(12, (int) (width / 2));
-        float x0 = 0, y0 = 0, floor0 = 0;
-        for (int i = 0; i <= columns; i++) {
-            float at = width * i / columns;
-            float angle = at / length * Mth.TWO_PI + phase;
-            // A second ripple on top keeps the crests from all looking the same.
-            float y = bottom - level - swell * (Mth.sin(angle) + 0.25f * Mth.sin(angle * 2.3f + phase * 0.6f));
-            // The floor follows the card's round corners.
-            float edge = Math.max(0, round - Math.min(at, width - at));
-            float floor = bottom - (round - Mth.sqrt(Math.max(0, round * round - edge * edge)));
-            float x = left + at;
-            y = Math.min(y, floor - 1);
-            if (i > 0) {
-                int none = argb(tint, 0), line = argb(mix(tint, 0xFFFFFF, 0.3f), panel((int) crest));
-                int deep = argb(tint, panel((int) body)), low = argb(tint, panel((int) (body * 0.3f)));
-                mesh.quad(x0, y0 - 1, none, x0, y0, line, x, y, line, x, y - 1, none);
-                mesh.quad(x0, y0, line, x0, y0 + 1, deep, x, y + 1, deep, x, y, line);
-                mesh.quad(x0, y0 + 1, deep, x0, floor0, low, x, floor, low, x, y + 1, deep);
-            }
-            x0 = x;
-            y0 = y;
-            floor0 = floor;
-        }
-    }
-
-    /** The second color of the waves, a neighbour that suits the first: gold turns to ember, pink to orange and blue to violet. */
-    private int accent() {
-        int deep = deepen(color);
-        int r = deep >> 16 & 255, g = deep >> 8 & 255, b = deep & 255;
-        if (r >= b && g > b) return rotate(deep, -24);
-        if (r >= g && b > g) return rotate(deep, b >= r * 0.6f ? 85 : 40);
-        return rotate(deep, 50);
+        Backdrop.drift(mesh, kind, foil, color, left, top, right, bottom, focusX, focusY, round, config.amount, config.opacity(), time);
     }
 
     private void glow(float strength, float reach) {
@@ -1267,7 +1227,7 @@ public final class Painter {
         return (int) (alpha * config.opacity());
     }
 
-    private static int argb(int rgb, int alpha) {
+    static int argb(int rgb, int alpha) {
         return Mth.clamp(alpha, 0, 255) << 24 | rgb & 0xFFFFFF;
     }
 
