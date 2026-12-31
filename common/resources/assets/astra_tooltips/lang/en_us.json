@@ -11,5 +11,10 @@
   "astra_tooltips.type.block": "Block",
   "astra_tooltips.type.item": "Item",
   "astra_tooltips.rarity.legendary": "Legendary",
-  "astra_tooltips.first_find": "First find!"
+  "astra_tooltips.first_find": "First find!",
+  "astra_tooltips.compare.against": "Compared to %s",
+  "astra_tooltips.compare.used": "In use",
+  "astra_tooltips.compare.mining": "Mining Speed",
+  "astra_tooltips.compare.durability": "Durability",
+  "astra_tooltips.compare.same": "Same stats"
 }

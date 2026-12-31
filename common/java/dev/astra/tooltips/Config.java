@@ -37,6 +37,7 @@ public final class Config {
     public java.util.List<String> cozyDrawing;
     public java.util.Map<String, String> cozyPaints;
     public boolean reveal = true;
+    public boolean compare = true;
     public boolean hotbar = true;
     public HideRarity hideRarity = HideRarity.NOTHING;
     public float maxHeight = 0.5f;

@@ -17,7 +17,7 @@ final class Burst {
 
     private Burst() {}
 
-    static void draw(GuiGraphicsExtractor graphics, float left, float top, float right, float bottom, int color, long age, float alpha) {
+    static void draw(GuiGraphicsExtractor graphics, float left, float top, float right, float bottom, int color, long age, float alpha, boolean tag) {
         if (age < 0 || age > TAG) return;
         graphics.nextStratum();
         var area = new ScreenRectangle((int) left - REACH, (int) top - REACH, (int) (right - left) + REACH * 2 + 1, (int) (bottom - top) + REACH * 2 + 1);
@@ -42,14 +42,14 @@ final class Burst {
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
 
         float in = Mth.clamp((age - 120) / 260f, 0, 1);
-        if (in <= 0) return;
+        if (in <= 0 || !tag) return;
         // Drops onto the top edge with a small bounce.
         float back = in - 1;
         float settle = 1 + 2.9f * back * back * back + 1.9f * back * back;
         var label = Component.translatable("astra_tooltips.first_find");
         graphics.pose().pushMatrix();
         graphics.pose().translate(0, -(1 - settle) * -8);
-        Tags.draw(graphics, Minecraft.getInstance().font, label, (int) left + 5, (int) top - 6, Painter.mix(color, 0x000000, 0.12f), null);
+        Tags.draw(graphics, Minecraft.getInstance().font, label, (int) left + 5, Math.max(1, (int) top - 6), Painter.mix(color, 0x000000, 0.12f), null);
         graphics.pose().popMatrix();
     }
 

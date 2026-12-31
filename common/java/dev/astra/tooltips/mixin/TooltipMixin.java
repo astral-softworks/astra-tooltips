@@ -1,6 +1,7 @@
 package dev.astra.tooltips.mixin;
 
 import dev.astra.tooltips.Card;
+import dev.astra.tooltips.Compare;
 import dev.astra.tooltips.Config;
 import dev.astra.tooltips.Tooltips;
 import net.minecraft.client.gui.Font;
@@ -41,7 +42,7 @@ public abstract class TooltipMixin {
             Tooltips.queue((Tooltips.Content) null);
             return;
         }
-        if (style == null) astra$lines = Card.wrap(Tooltips.stack(), lines, font);
+        if (style == null) astra$lines = Card.wrap(Tooltips.stack(), Compare.add(Tooltips.stack(), lines), font);
         var content = style == null ? new Tooltips.Content(font, astra$lines, x, y, positioner) : null;
         Tooltips.queue(content);
     }

@@ -142,7 +142,7 @@ final class CozyArt {
             picture(mesh, HEART, left + 4, top - 1, outline);
             picture(mesh, HEART, left + 4, top - 2, argb(color, alpha));
         }
-        if (!bare && width >= 40) buddy(mesh, config, left + width - 22, top, now);
+        if (!bare && width >= 40 && !Tooltips.quiet()) buddy(mesh, config, left + width - 22, top, now);
     }
 
     static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {

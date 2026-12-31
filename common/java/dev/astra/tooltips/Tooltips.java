@@ -83,6 +83,7 @@ public final class Tooltips {
     private static long changed;
     // When a first find was first looked at, or zero for an item seen before.
     private static long revealed;
+    private static boolean quiet;
 
     private static boolean shown;
     private static boolean closing;
@@ -92,6 +93,9 @@ public final class Tooltips {
     private static boolean clipped;
     // The card as last drawn, frame included.
     private static float boxLeft, boxTop, boxRight, boxBottom;
+    // What a first find lights up: the panel with the text, and the item's own where it stands apart.
+    private static float[] greeted = new float[4];
+    private static float[] stage;
 
     /** The settings keep the game's own tooltips for their options, so none passes for an item's. */
     public static boolean plain() {
@@ -120,6 +124,25 @@ public final class Tooltips {
         return mine.lines().getFirst() instanceof Card ? mine.lines() : lines;
     }
 
+    /** The panels as they are drawn, so that nothing lands in the room between or beside them. */
+    private static void greeting(Card card, float width, float height) {
+        greeted = new float[]{boxLeft, boxTop, boxRight, boxBottom};
+        stage = null;
+        if (card == null) return;
+        if (card.split() > 0) {
+            // The same measures as in panels().
+            float box = height - (Tooltips.height - card.modelHeight());
+            float body = height - (Tooltips.height - card.content());
+            int lift = Config.get().theme == Theme.VANILLA ? 3 : 0;
+            stage = new float[]{boxLeft, boxTop - lift, boxLeft + card.modelWidth() + 2 * Painter.padX(), boxTop + box + 2 * Painter.padY()};
+            greeted[0] += card.split();
+            greeted[3] = boxTop + body + 2 * Painter.padY();
+        } else {
+            // Enhanced Vanilla carries the item on a tab above the card.
+            greeted[1] += Math.max(0, card.head() + headShift - 4);
+        }
+    }
+
     public static void begin() {
         depth++;
     }
@@ -128,15 +151,20 @@ public final class Tooltips {
         // A bundle draws its selected item's name as a tooltip inside its own.
         if (--depth > 0) return;
         themed = false;
+        boolean card = pushed && content != null;
         if (pushed) graphics.pose().popMatrix();
         if (clipped) Mesh.unclip(graphics);
         if (pushed) {
             // Over the card and its contents, and free to reach past them.
-            if (revealed != 0 && !closing) Burst.draw(graphics, boxLeft, boxTop, boxRight, boxBottom, color(), time - revealed, alpha);
+            if (revealed != 0 && !closing) {
+                if (stage != null) Burst.draw(graphics, stage[0], stage[1], stage[2], stage[3], color(), time - revealed, alpha, false);
+                Burst.draw(graphics, greeted[0], greeted[1], greeted[2], greeted[3], color(), time - revealed, alpha, true);
+            }
             graphics.pose().popMatrix();
         }
         clipped = false;
         pushed = false;
+        if (card) Compare.draw(graphics, content.font(), hovered(), Math.round(boxLeft), Math.round(boxTop), Math.round(boxRight), Math.round(boxBottom), alpha, changed, closing);
     }
 
     /** Whether the tooltip being drawn has one of our cards behind it. */
@@ -199,6 +227,11 @@ public final class Tooltips {
 
     public static int color() {
         return Painter.mix(oldColor, color, recolor);
+    }
+
+    /** Whether the card being drawn is the second one, beside a tooltip. */
+    static boolean quiet() {
+        return quiet;
     }
 
     static Iterable<Ripple> ripples() {
@@ -327,6 +360,7 @@ public final class Tooltips {
         boxTop = y - Painter.padY();
         boxRight = x + lead + currentWidth + Painter.padX();
         boxBottom = y + currentHeight + Painter.padY();
+        greeting(card, currentWidth, currentHeight);
         graphics.pose().pushMatrix();
         graphics.pose().translate(lead, 0);
         panels(graphics, card, kind, foil, x, y, currentWidth, currentHeight, height, alpha, now);
@@ -374,7 +408,7 @@ public final class Tooltips {
     }
 
     private static void panels(GuiGraphicsExtractor graphics, Card card, Kind kind, boolean foil, int x, int y, float width, float height, int full, float alpha, long now) {
-        if (card != null) {
+        if (card != null && !quiet) {
             Reactions.look(card.stack(), Math.max(0, age()));
         }
         int focusX = card == null ? 10 : card.focusX();
@@ -401,6 +435,8 @@ public final class Tooltips {
         Kind kind = Kind.COMMON;
         boolean foil;
         boolean leaving;
+        // A second card beside a tooltip, which the buddy takes no notice of.
+        boolean quiet;
         int color;
         int oldColor;
         float recolor = 1;
@@ -426,6 +462,7 @@ public final class Tooltips {
         float savedInk = ink, savedSwap = swap, savedPast = pastInk;
         long savedReveal = revealed;
         revealed = 0;
+        quiet = look.quiet;
         headShift = 0;
         pastGap = 0;
         swap = look.swap;
@@ -464,6 +501,7 @@ public final class Tooltips {
         layer(graphics, lines, font, x, y, width, height, (centered ? center - width / 2f : left) - x, top - y, false);
         if (resizing) Mesh.unclip(graphics);
 
+        quiet = false;
         revealed = savedReveal;
         ripples = saved;
         color = savedColor;
