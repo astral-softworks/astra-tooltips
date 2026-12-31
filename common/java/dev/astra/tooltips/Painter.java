@@ -947,15 +947,9 @@ public final class Painter {
             {"............K.", ".......K...KLK", "...K..KLK..KLL", "..KLKKCCLKKCLC", "..KCCLLCCLLLCG", "KKKKCCCCCCCGGG", "...KDDCDDCCCGC", "....KKKKKDDDDD", ".........KKKKK"},
             {"K.............", "KLK......KKKKK", ".KCK....KLLLLL", ".KCCKKKKLCCCCC", "..KCCCCCLCKKCC", "KKKKKKCCCCKKCC", "......KKKCCCKC", "........KKCKCK", "..........K.K."},
     };
-    // Smaller ones for the bottom edge, with the line through their third row.
-    private static final String[][] FEET = {
-            {".........", "........K", "KKKKKKKCG", "........K", "........."},
-            {".........", "...KKKKKK", "KKKCLCKCG", "...KKKKDD", "......KKK"},
-            {"..KKK....", "..KLLKKKK", "KKKCCCLCG", "..KDDKKDD", "..KKK..KK"},
-            {".........", ".KK.KKKKK", "KKCCCCLCG", ".KKCKCKDC", "..K.K.KKK"},
-            {"...K...KK", "KKCLKKKLL", "KKKCCCCGG", "..KKDCCDD", "....KKKKK"},
-            {".........", ".KKKKKKKK", "KKKCKCCCC", "..K.KKKKC", ".......KK"},
-    };
+    // Smaller ones for the bottom edge, with the line through their third row. No outline: under the card it reads as a stray second border.
+    private static final String[] STUD = {".....", "....L", "..CCG", "....D", "....."};
+    private static final String[] GEM = {"....L", "...CL", "CCCCG", "...DD", "....D"};
 
     private void vanilla() {
         // Which of the drawn ornaments to wear; the two highest rungs share the grandest.
@@ -970,8 +964,8 @@ public final class Painter {
         halo();
 
         int dark = mix(0x1B1C24, color, tier == 0 ? 0.03f : 0.09f);
-        int upper = argb(dark, panel(240));
-        int lower = argb(mix(dark, color, tier == 0 ? 0.02f : 0.14f), panel(240));
+        int upper = argb(dark, panel(252));
+        int lower = argb(mix(dark, color, tier == 0 ? 0.02f : 0.14f), panel(252));
         int rim = argb(0x08070B, panel(235));
         mesh.rect(left, top - 1, right, top, rim);
         mesh.rect(left, bottom, right, bottom + 1, rim);
@@ -1007,7 +1001,7 @@ public final class Painter {
         }
         if (bare || right - left < 40) return;
         if (head <= 0) stamp(CRESTS[tier], center, top - 4);
-        stamp(FEET[tier], center, bottom - 4);
+        stamp(tier < 2 ? STUD : GEM, center, bottom - 4);
     }
 
     private void stamp(String[] rows, float center, float y) {

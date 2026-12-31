@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.entity.EndCrystalRenderer;
 import net.minecraft.client.renderer.entity.state.EndCrystalRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
@@ -54,6 +55,7 @@ public final class Preview {
         float fit = Math.min(boxHeight * 0.87f / height, boxWidth * 0.9f / length);
         if (last.is(Items.DRAGON_HEAD)) fit *= 0.68f;
         if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;
+        if (last.has(DataComponents.GLIDER)) fit *= 0.82f;
         if (boxWidth == boxHeight) fit *= entity.getType() == EntityType.HORSE ? 0.7f : 0.86f;
         if (entity instanceof EndCrystal) fit = Math.min(boxWidth, boxHeight) * 0.45f;
         // A card drawn smaller, like the sample in the settings, takes its model with it.
@@ -64,9 +66,16 @@ public final class Preview {
         state.outlineColor = 0;
         if (state instanceof EndCrystalRenderState crystal) crystal.ageInTicks = now % 6283000 / 50f;
         if (state instanceof LivingEntityRenderState living) {
-            living.bodyRot = 180 + 35 * Mth.sin(now % 6283000 / 1000f) + (Config.get().popup ? (1 - Math.min(pop, 1)) * 200 : 0);
+            // An elytra hangs at the back, so its stand is turned away to show the wings.
+            living.bodyRot = (last.has(DataComponents.GLIDER) ? 0 : 180) + 35 * Mth.sin(now % 6283000 / 1000f) + (Config.get().popup ? (1 - Math.min(pop, 1)) * 200 : 0);
             living.yRot = 0;
             living.xRot = 0;
+        }
+        // Folded, the wings are one dark slab. Half open, with a slow beat, they read as an elytra.
+        if (state instanceof HumanoidRenderState worn && last.has(DataComponents.GLIDER)) {
+            worn.elytraRotX = 0.3f;
+            worn.elytraRotY = 0;
+            worn.elytraRotZ = -1.05f + 0.12f * Mth.sin(now % 6283000 / 450f);
         }
         var tilt = new Quaternionf().rotateX(-0.2f);
         var rotation = new Quaternionf().rotateZ(Mth.PI).mul(tilt);

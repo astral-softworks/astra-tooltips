@@ -17,7 +17,7 @@ final class Burst {
 
     private Burst() {}
 
-    static void draw(GuiGraphicsExtractor graphics, float left, float top, float right, float bottom, int color, long age, float alpha, boolean tag) {
+    static void draw(GuiGraphicsExtractor graphics, float left, float top, float right, float bottom, int color, long age, float alpha, boolean tag, float above) {
         if (age < 0 || age > TAG) return;
         graphics.nextStratum();
         var area = new ScreenRectangle((int) left - REACH, (int) top - REACH, (int) (right - left) + REACH * 2 + 1, (int) (bottom - top) + REACH * 2 + 1);
@@ -49,7 +49,11 @@ final class Burst {
         var label = Component.translatable("astra_tooltips.first_find");
         graphics.pose().pushMatrix();
         graphics.pose().translate(0, -(1 - settle) * -8);
-        Tags.draw(graphics, Minecraft.getInstance().font, label, (int) left + 5, Math.max(1, (int) top - 6), Painter.mix(color, 0x000000, 0.12f), null);
+        // A caption of its own, clear of the card and whatever stands on top of it. With no room up there, it goes below.
+        var font = Minecraft.getInstance().font;
+        int x = Math.round((left + right - Tags.width(font, label, null)) / 2);
+        int y = above >= 16 ? (int) above - 15 : (int) bottom + 6;
+        Tags.draw(graphics, font, label, x, y, Painter.mix(color, 0x000000, 0.12f), null);
         graphics.pose().popMatrix();
     }
 

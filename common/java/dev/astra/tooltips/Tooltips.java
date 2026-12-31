@@ -96,6 +96,8 @@ public final class Tooltips {
     // What a first find lights up: the panel with the text, and the item's own where it stands apart.
     private static float[] greeted = new float[4];
     private static float[] stage;
+    // The very top of the card, item tab included.
+    private static float greetedTop;
 
     /** The settings keep the game's own tooltips for their options, so none passes for an item's. */
     public static boolean plain() {
@@ -127,6 +129,7 @@ public final class Tooltips {
     /** The panels as they are drawn, so that nothing lands in the room between or beside them. */
     private static void greeting(Card card, float width, float height) {
         greeted = new float[]{boxLeft, boxTop, boxRight, boxBottom};
+        greetedTop = boxTop;
         stage = null;
         if (card == null) return;
         if (card.split() > 0) {
@@ -140,6 +143,8 @@ public final class Tooltips {
         } else {
             // Enhanced Vanilla carries the item on a tab above the card.
             greeted[1] += Math.max(0, card.head() + headShift - 4);
+            // The tab starts a little under the box, so the caption can sit closer to it.
+            if (card.head() > 0) greetedTop += 4;
         }
     }
 
@@ -157,8 +162,8 @@ public final class Tooltips {
         if (pushed) {
             // Over the card and its contents, and free to reach past them.
             if (revealed != 0 && !closing) {
-                if (stage != null) Burst.draw(graphics, stage[0], stage[1], stage[2], stage[3], color(), time - revealed, alpha, false);
-                Burst.draw(graphics, greeted[0], greeted[1], greeted[2], greeted[3], color(), time - revealed, alpha, true);
+                if (stage != null) Burst.draw(graphics, stage[0], stage[1], stage[2], stage[3], color(), time - revealed, alpha, false, 0);
+                Burst.draw(graphics, greeted[0], greeted[1], greeted[2], greeted[3], color(), time - revealed, alpha, true, greetedTop);
             }
             graphics.pose().popMatrix();
         }
