@@ -17,14 +17,14 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
@@ -82,14 +82,21 @@ public final class LootBeam {
                 RenderSetup.builder(behindPipeline).withTexture("Sampler0", v).sortOnUpload().createRenderSetup()));
     }
 
-    /** Whether the eyes have a clear line to the item. Then no block may cut into its light. */
+    /**
+     * Whether nothing but trees, plants and the like stand between the eyes and the item. Then none of them may
+     * cut into its light. Walls and hills still hide it.
+     */
     public static boolean seen(ItemEntity item) {
         var eye = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        var level = item.level();
         for (double up = 0.2; up <= 0.8; up += 0.3) {
             var to = item.position().add(0, up, 0);
-            if (to.distanceToSqr(eye) > 48 * 48) return false;
-            var hit = item.level().clip(new ClipContext(eye, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, item));
-            if (hit.getType() == HitResult.Type.MISS) return true;
+            if (to.distanceToSqr(eye) > GONE * GONE) return false;
+            boolean hidden = BlockGetter.traverseBlocks(eye, to, level, (world, at) -> {
+                var block = world.getBlockState(at);
+                return block.isSolidRender() && !block.is(BlockTags.LOGS) ? Boolean.TRUE : null;
+            }, world -> Boolean.FALSE);
+            if (!hidden) return true;
         }
         return false;
     }
@@ -194,6 +201,7 @@ public final class LootBeam {
             blade(at, buffer, height * 0.8f, 0.045f, bright, near);
         });
         if (seen) collector.submitCustomGeometry(pose, behind(STREAK), (at, buffer) -> {
+            above(at, buffer, height * 0.75f, 0.34f * pulse, color, 0.45f * near);
             above(at, buffer, height, 0.13f * pulse, color, near);
             above(at, buffer, height * 0.8f, 0.045f, bright, near);
         });
