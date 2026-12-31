@@ -7,14 +7,13 @@ import net.minecraft.util.Mth;
 
 /**
  * What grows on a card, made of the game's own block and particle textures: snow and icicles on cold items, fire
- * behind fiery ones, water, falling leaves, portal dust and souls. A resource pack restyles
+ * behind fiery ones, bubbles and drips, falling leaves, portal dust and souls. A resource pack restyles
  * these along with the game.
  */
 final class Scenery {
     private static final Identifier SNOW = block("snow");
     private static final Identifier ICE = block("packed_ice");
     private static final Identifier FIRE = block("fire_0");
-    private static final Identifier WATER = block("water_still");
     private static final Identifier BUBBLE = particle("bubble");
     private static final Identifier DRIP = particle("drip_hang");
     private static final Identifier DROP = particle("drip_fall");
@@ -120,24 +119,18 @@ final class Scenery {
     }
 
     private static void water(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        int frame = (int) (time * 10) % 32;
-        // The surface of the water along the top.
-        for (int x = left + 1; x < right - 1; x += 16) {
-            int wide = Math.min(16, right - 1 - x);
-            blit(graphics, WATER, x, top - 1, 0, frame * 16, wide, 4, 16, 512, WATER_BLUE, alpha);
-        }
         int count = count(left, top, right, bottom, 900);
         for (int i = 0; i < count; i++) {
             float way = way(i, time, 6, bottom - top);
             int x = drift(i, left, right, time, 2), y = bottom - 8 - (int) (way * (bottom - top - 10));
-            sprite(graphics, BUBBLE, x - 4, y, 8, 0xFFFFFF, edges(way) * alpha * 0.8f);
+            sprite(graphics, BUBBLE, x - 4, y, 8, 0xFFFFFF, edges(way) * alpha * 0.6f);
         }
         // Drips gather under the card and let go.
         for (int x = left + 7, i = 0; x < right - 7; i++) {
             float fall = (time * 0.55f + noise(i, 3)) % 1;
             if (fall < 0.6f) sprite(graphics, DRIP, x - 3, bottom - 1, 8, WATER_BLUE, alpha);
             else sprite(graphics, DROP, x - 3, bottom - 1 + (int) ((fall - 0.6f) * 30), 8, WATER_BLUE, alpha * (1 - fall) * 2.5f);
-            x += 14 + (int) (noise(i, 4) * 12);
+            x += 30 + (int) (noise(i, 4) * 26);
         }
     }
 
