@@ -112,6 +112,14 @@ public final class Tooltips {
         return true;
     }
 
+    /** The card that was asked for here, whatever another mod has since put in its place. */
+    public static List<ClientTooltipComponent> keep(List<ClientTooltipComponent> lines, int x, int y, ClientTooltipPositioner positioner) {
+        var mine = closing ? content : queued;
+        // NeoForge's fade out goes through one tooltip method into the other.
+        if (depth > (closing ? 2 : 1) || mine == null || mine.x() != x || mine.y() != y || mine.positioner() != positioner) return lines;
+        return mine.lines().getFirst() instanceof Card ? mine.lines() : lines;
+    }
+
     public static void begin() {
         depth++;
     }

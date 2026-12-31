@@ -51,6 +51,17 @@ public abstract class TooltipMixin {
         return astra$lines == null ? lines : astra$lines;
     }
 
+    // Some mods swap the lines of an item's tooltip as it is drawn, which would throw the card away.
+    // This runs after them, at the first thing the game does with the lines.
+    // The second is where NeoForge draws.
+    @ModifyVariable(method = {
+            "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
+            "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Lnet/minecraft/world/item/ItemStack;)V"},
+            at = @At(value = "INVOKE", target = "Ljava/util/List;size()I", ordinal = 0), argsOnly = true)
+    private List<ClientTooltipComponent> astra$keep(List<ClientTooltipComponent> lines, Font font, List<ClientTooltipComponent> original, int x, int y, ClientTooltipPositioner positioner, Identifier style) {
+        return style == null ? Tooltips.keep(lines, x, y, positioner) : lines;
+    }
+
     @Inject(method = "tooltip*", at = @At("HEAD"))
     private void astra$begin(CallbackInfo info) {
         Tooltips.begin();

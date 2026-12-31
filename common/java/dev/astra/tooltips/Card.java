@@ -24,6 +24,10 @@ public final class Card implements ClientTooltipComponent {
     // Enhanced Vanilla: the title, the line under it, the tags and the room under them.
     private static final int HEADING = 27;
 
+    // Legendary Tooltips centres the name with spaces for its own frame.
+    private static final boolean CENTRED_ELSEWHERE =
+            Card.class.getClassLoader().getResource("com/anthonyhilyard/legendarytooltips/LegendaryTooltips.class") != null;
+
     private final ItemStack stack;
     private final ClientTooltipComponent title;
     private final List<ClientTooltipComponent> body;
@@ -66,7 +70,7 @@ public final class Card implements ClientTooltipComponent {
         int tint = ink;
         title = vanilla || cozy
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(tint)).getVisualOrderText())
-                : lines.getFirst();
+                : CENTRED_ELSEWHERE ? ClientTooltipComponent.create(stack.getStyledHoverName().getVisualOrderText()) : lines.getFirst();
         var view = config.view();
         solid = models && (view == Config.View.MODEL || view == Config.View.SPLIT) && Preview.has(stack);
         icon = !vanilla && config.icon;
@@ -131,6 +135,8 @@ public final class Card implements ClientTooltipComponent {
     static List<ClientTooltipComponent> wrap(ItemStack stack, List<ClientTooltipComponent> lines, Font font, boolean models, boolean brief) {
         var config = Config.get();
         if (stack.isEmpty() || lines.getFirst() instanceof Card) return lines;
+        // Legendary Tooltips puts its own model and spacing among the lines, which would pass for the name.
+        if (lines.stream().anyMatch(Card::foreign)) lines = lines.stream().filter(line -> !foreign(line)).toList();
         boolean plain = !config.icon && config.view() == Config.View.OFF && config.theme != Theme.VANILLA && config.theme != Theme.COZY && config.hideRarity == Config.HideRarity.NOTHING
                 && !(config.theme != Theme.ASTRA && stack.isDamageableItem())
                 && !(config.statIcons && stack.has(DataComponents.ATTRIBUTE_MODIFIERS) && !stack.get(DataComponents.ATTRIBUTE_MODIFIERS).modifiers().isEmpty())
@@ -138,6 +144,10 @@ public final class Card implements ClientTooltipComponent {
                 && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());
         if (plain && total(lines, font) <= limit(config)) return lines;
         return List.of(new Card(stack, List.copyOf(lines), font, config, models, brief));
+    }
+
+    private static boolean foreign(ClientTooltipComponent line) {
+        return line.getClass().getName().startsWith("com.anthonyhilyard.legendarytooltips.");
     }
 
     private static int total(List<ClientTooltipComponent> lines, Font font) {

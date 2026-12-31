@@ -10,7 +10,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(TooltipRenderUtil.class)
+// Ahead of mods that paint the background themselves, which would leave the card without ours.
+@Mixin(value = TooltipRenderUtil.class, priority = 500)
 public abstract class BackgroundMixin {
 
     @Inject(method = "extractTooltipBackground", at = @At("HEAD"), cancellable = true)

@@ -23,18 +23,34 @@ final class Contents {
 
     private static final int CELL = 18;
 
+    // Where another mod already shows one of these, ours steps aside so it isn't on the card twice.
+    private static final boolean BOXES_SHOWN = present("com/misterpemodder/shulkerboxtooltip/ShulkerBoxTooltipClient");
+    private static final boolean FOOD_SHOWN = present("squeek/appleskin/client/TooltipOverlayHandler");
+
     private Contents() {}
+
+    private static boolean present(String type) {
+        return Contents.class.getClassLoader().getResource(type + ".class") != null;
+    }
 
     static boolean has(ItemStack stack) {
         var config = Config.get();
-        return config.foodInfo && stack.has(DataComponents.FOOD) || config.containers && !items(stack).isEmpty();
+        return food(config) && stack.has(DataComponents.FOOD) || boxes(config) && !items(stack).isEmpty();
+    }
+
+    private static boolean boxes(Config config) {
+        return config.containers && !BOXES_SHOWN;
+    }
+
+    private static boolean food(Config config) {
+        return config.foodInfo && !FOOD_SHOWN;
     }
 
     static List<ClientTooltipComponent> add(ItemStack stack, List<ClientTooltipComponent> lines) {
         var config = Config.get();
         var result = new ArrayList<>(lines);
         var items = items(stack);
-        if (config.containers && !items.isEmpty()) {
+        if (boxes(config) && !items.isEmpty()) {
             listed(stack, items, result);
             boolean shulker = stack.getItem() instanceof BlockItem block && block.getBlock() instanceof ShulkerBoxBlock;
             var slots = new ArrayList<>(items);
@@ -42,7 +58,7 @@ final class Contents {
             result.add(0, new Grid(List.copyOf(slots.subList(0, Math.min(54, slots.size())))));
         }
         var food = stack.get(DataComponents.FOOD);
-        if (config.foodInfo && food != null) result.add(0, new Food(food));
+        if (food(config) && food != null) result.add(0, new Food(food));
         return result;
     }
 
