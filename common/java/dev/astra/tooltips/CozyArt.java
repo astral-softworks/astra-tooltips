@@ -95,6 +95,27 @@ final class CozyArt {
             ".KKK.......KKK.",
     };
 
+    private static final String[] WING_UP = {
+            "KK.......",
+            "KLLK.....",
+            "KLLLKK...",
+            ".KMLLLKK.",
+            ".KMMMLLLK",
+            "..KDMMMMK",
+            "...KKDMMK",
+            ".....KKDK",
+    };
+    private static final String[] WING_DOWN = {
+            ".........",
+            ".........",
+            "....KKKKK",
+            "..KKLLLLK",
+            ".KLLLMMMK",
+            "KLMMMMMMK",
+            "KMDKMDKDK",
+            "KDK.KK.KK",
+    };
+
     private static final String[] HELMET = {
             "..KKKKKKK..",
             ".KMLLMMMMK.",
@@ -110,7 +131,7 @@ final class CozyArt {
 
     private CozyArt() {}
 
-    static void panel(Mesh mesh, Config config, Kind kind, int color, int left, int top, int width, int height, boolean bare, long now, Runnable lights) {
+    static void panel(Mesh mesh, Config config, Kind kind, int color, int left, int top, int width, int height, boolean bare, boolean winged, long now, Runnable lights) {
         int alpha = Mth.clamp((int) (255 * config.opacity()), 0, 255);
         int border = config.color(Cozy.Part.BORDER);
         int light = argb(Painter.mix(border, 0xFFFFFF, 0.3f), alpha);
@@ -142,7 +163,7 @@ final class CozyArt {
             picture(mesh, HEART, left + 4, top - 1, outline);
             picture(mesh, HEART, left + 4, top - 2, argb(color, alpha));
         }
-        if (!bare && width >= 40 && !Tooltips.quiet()) buddy(mesh, config, left + width - 22, top, now);
+        if (!bare && width >= 40 && !Tooltips.quiet()) buddy(mesh, config, left + width - 22, top, winged, now);
     }
 
     static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
@@ -435,11 +456,12 @@ final class CozyArt {
         };
     }
 
-    private static void buddy(Mesh mesh, Config config, int x, int top, long now) {
+    private static void buddy(Mesh mesh, Config config, int x, int top, boolean winged, long now) {
         var rows = config.cozyBuddy == Cozy.Buddy.CUSTOM ? drawing(config) : rows(config.cozyBuddy);
         if (rows == null) return;
         // The last two rows are the paws, which hang over the rim. Wider buddies stay centred on the same spot.
         int y = top - (rows.length - 2);
+        int middle = x;
         x -= (rows[0].length() - 15) / 2;
         var feeling = Reactions.feeling();
         var mood = feeling.mood();
@@ -455,6 +477,11 @@ final class CozyArt {
         }
         // Sniffing is a quick double bob.
         if (mood == Reactions.Mood.SNIFF && !feeling.asleep() && beat % 1300 < 600 && beat % 300 < 150) y++;
+        // Behind the buddy, so only what sticks out past it shows. Asleep, they rest.
+        if (winged) {
+            boolean down = feeling.asleep() || beat % 700 >= 350;
+            wings(mesh, config, down ? WING_DOWN : WING_UP, middle, y + 1 + duck, top);
+        }
         for (int row = 0; row < rows.length; row++) {
             boolean paws = row >= rows.length - 2;
             int py = y + row + (paws ? 0 : duck);
@@ -471,7 +498,8 @@ final class CozyArt {
                 if (color >= 0) mesh.rect(x + column, py, x + column + 1, py + 1, argb(color, 255));
             }
         }
-        if (feeling.helmet() >= 0) helmet(mesh, config, x + (rows[0].length() - HELMET[0].length()) / 2, y + duck + crown(config.cozyBuddy, rows) - 1, feeling.helmet());
+        // Wings are its dress-up for an elytra, with its face left showing.
+        if (feeling.helmet() >= 0 && !winged) helmet(mesh, config, x + (rows[0].length() - HELMET[0].length()) / 2, y + duck + crown(config.cozyBuddy, rows) - 1, feeling.helmet());
         if (mood == Reactions.Mood.CRY) tears(mesh, rows, x, y, beat);
         if (mood == Reactions.Mood.HIDE) picture(mesh, BANG, x - 4, top - 9, argb(0xFF6B5E, 255));
         if (feeling.asleep()) {
@@ -482,6 +510,26 @@ final class CozyArt {
         } else if (mood == Reactions.Mood.SNIFF) {
             float rise = beat % 1600 / 1600f;
             picture(mesh, HEART, x - 6, top - 7 - Math.round(rise * 6), argb(config.color(Cozy.Part.BLUSH), (int) (255 * (1 - rise * rise))));
+        }
+    }
+
+    /** A pair to go with an elytra: the left one as drawn, the right one mirrored. */
+    private static void wings(Mesh mesh, Config config, String[] rows, int x, int y, int top) {
+        for (int row = 0; row < rows.length && y + row < top; row++) {
+            int width = rows[row].length();
+            for (int column = 0; column < width; column++) {
+                int color = switch (rows[row].charAt(column)) {
+                    case 'K' -> config.color(Cozy.Part.OUTLINE);
+                    case 'L' -> 0xC9C6E8;
+                    case 'M' -> 0x9C98C4;
+                    case 'D' -> 0x6E6A98;
+                    default -> -1;
+                };
+                if (color < 0) continue;
+                int left = x + 3 - width + column, right = x + 12 + width - 1 - column;
+                mesh.rect(left, y + row, left + 1, y + row + 1, argb(color, 255));
+                mesh.rect(right, y + row, right + 1, y + row + 1, argb(color, 255));
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 package dev.astra.tooltips;
 
 import dev.astra.tooltips.mixin.GraphicsAccessor;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -68,11 +69,14 @@ public final class Painter {
     private static Element element = Element.NONE;
     // Three stars put on a bigger show.
     private static int stars;
+    // Something that glides gives the Cozy buddy wings.
+    private static boolean winged;
 
     /** Says what the next panel is about, which shapes it. */
     static void about(ItemStack stack) {
         element = Element.of(stack);
         stars = Kind.stars(stack);
+        winged = stack.has(DataComponents.GLIDER);
     }
 
     /** The room between the contents and the panel's sides. */
@@ -120,7 +124,7 @@ public final class Painter {
                 var cozy = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
                 cozy.round = config.cozyRound ? 3 : 1;
                 cozy.halo();
-                CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, across, down, bare, now, () -> cozy.lights(2));
+                CozyArt.panel(mesh, config, kind, color, x - padX, y - padY, across, down, bare, winged, now, () -> cozy.lights(2));
                 painter = cozy;
             }
         }
@@ -134,6 +138,7 @@ public final class Painter {
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         element = Element.NONE;
         stars = 0;
+        winged = false;
     }
 
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
