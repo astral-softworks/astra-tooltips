@@ -212,12 +212,12 @@ public final class BuddyScreen extends Screen {
         graphics.centeredText(font, title, width / 2, 10, 0xFFFFFFFF);
         int wide = CozyArt.DRAWING_WIDTH * cell, tall = CozyArt.DRAWING_HEIGHT * cell;
         // What shows between the cells is the grid.
-        graphics.fill(left - 1, top - 1, left + wide + 1, top + tall + 1, 0xFF82828E);
+        graphics.fill(left - 1, top - 1, left + wide + 1, top + tall + 1, 0xFF4E4E57);
         for (int row = 0; row < CozyArt.DRAWING_HEIGHT; row++) {
             for (int column = 0; column < CozyArt.DRAWING_WIDTH; column++) {
                 int x = left + column * cell, y = top + row * cell;
                 int color = CozyArt.color(config, rows[row].charAt(column));
-                graphics.fill(x, y, x + cell - 1, y + cell - 1, color >= 0 ? 0xFF000000 | color : (row + column) % 2 == 0 ? 0xFF34343C : 0xFF2A2A31);
+                graphics.fill(x, y, x + cell - 1, y + cell - 1, color >= 0 ? 0xFF000000 | color : (row + column) % 2 == 0 ? 0xFF92929C : 0xFF83838D);
             }
         }
         // The last two rows hang over the card's edge.
