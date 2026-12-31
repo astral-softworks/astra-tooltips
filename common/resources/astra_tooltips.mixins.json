@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.astra.tooltips.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["BackgroundMixin", "BundleMixin", "ChatScreenMixin", "ContainerScreenAccessor", "ContainerScreenMixin", "GraphicsAccessor", "HotbarMixin", "ItemBeamMixin", "ItemBeamStateMixin", "LegendaryDecorMixin", "LootCardMixin", "ScreenMixin", "TextTooltipAccessor", "TooltipMixin"],
+  "client": ["BackgroundMixin", "BeamCullMixin", "BundleMixin", "ChatScreenMixin", "ContainerScreenAccessor", "ContainerScreenMixin", "GraphicsAccessor", "HotbarMixin", "ItemBeamMixin", "ItemBeamStateMixin", "LegendaryDecorMixin", "LootCardMixin", "ScreenMixin", "TextTooltipAccessor", "TooltipMixin"],
   "injectors": { "defaultRequire": 1 }
 }

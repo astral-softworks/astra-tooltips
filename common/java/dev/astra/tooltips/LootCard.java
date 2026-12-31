@@ -25,6 +25,8 @@ public final class LootCard {
     private static final double RANGE = 16;
     // How far off the item the crosshair may be, in blocks.
     private static final double AIM = 0.45;
+    // Clear space between the card and the item under it, in screen units.
+    private static final int GAP = 18;
     private static final float IN = 140;
     private static final float OUT = 160;
 
@@ -145,7 +147,7 @@ public final class LootCard {
         float across = (width + 2 * Painter.padX()) * scale, down = (height + 2 * Painter.padY()) * scale;
         // Stays on the screen when the item is close or near an edge.
         x = Mth.clamp(x, across / 2 + 2, Math.max(across / 2 + 2, graphics.guiWidth() - across / 2 - 2));
-        float bottom = Mth.clamp(y, down + 2, Math.max(down + 2, graphics.guiHeight() - 2));
+        float bottom = Mth.clamp(y - GAP, down + 2, Math.max(down + 2, graphics.guiHeight() - 2));
 
         var kind = Kind.of(stack);
         var look = card.look;
