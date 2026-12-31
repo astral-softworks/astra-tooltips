@@ -11,4 +11,4 @@
 - draw your own buddy! there's a little pixel editor in the Cozy settings
 - new Extras tab in settings to turn these off
 - plays nicely with JEI, Jade, AppleSkin, Shulker Box Tooltip, Enchantment Descriptions and Legendary Tooltips
-- the waves are gone! cards now show what an item is: icicles and snow for cold things, flames for fire, bubbles, leaves, fangs and more, and sparkles use the game's own particle art
+- the waves are gone! items now show what they are with minecraft's own art: snow and icicles for cold things, real fire for fiery ones, water, grass and vines, portals, cobwebs, and sparkles use the game's particles

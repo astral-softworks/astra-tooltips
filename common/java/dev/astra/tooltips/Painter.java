@@ -67,11 +67,6 @@ public final class Painter {
 
     private static Element element = Element.NONE;
 
-    /** Whether the panel's element is drawn from painted textures. */
-    private static boolean painted(Config config) {
-        return config.theme == Theme.ASTRA && element == Element.FROST;
-    }
-
     /** Says what the next panel is about, which shapes it. */
     static void about(ItemStack stack) {
         element = Element.of(stack);
@@ -97,6 +92,10 @@ public final class Painter {
         var config = Config.get();
         int padX = padX();
         int padY = padY();
+        // Items made of something in particular are dressed up in the game's own art, on the themes made of pixels.
+        boolean scenery = config.has(Effect.WAVES) && config.theme != Theme.ASTRA && config.theme != Theme.JADE;
+        float seconds = config.animation ? now % 6283185 / 1000f : 0;
+        if (!bare && scenery) Scenery.behind(graphics, element, x - padX, y - padY, x + width + padX, alpha * config.opacity(), seconds);
         var area = new ScreenRectangle(x - padX - MARGIN, y - padY - MARGIN, (int) width + padX * 2 + 1 + MARGIN * 2, (int) height + padY * 2 + 1 + MARGIN * 2);
         Mesh mesh = new Mesh(graphics.pose(), area, alpha);
         var painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
@@ -128,16 +127,7 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
-        if (!plain && config.has(Effect.WAVES) && painted(config)) {
-            Frost.draw(graphics, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), config.animation ? now % 6283185 / 1000f : 0);
-        } else if (!plain && config.has(Effect.WAVES) && (element != Element.NONE || kind != Kind.COMMON)) {
-            var edge = new Mesh(graphics.pose(), area, alpha);
-            boolean smooth = config.theme == Theme.ASTRA;
-            boolean crested = config.theme == Theme.DUNGEONS || config.theme == Theme.BEDROCK;
-            Backdrop.trim(edge, smooth, element, element.color == 0 ? color : element.color, x - padX, y - padY, x + width + padX, y + height + padY,
-                    crested ? 19 : 0, config.theme == Theme.BEDROCK ? 19 : 0, smooth ? Math.min(10, (height + padY * 2) / 2) : 0, (int) (200 * config.opacity()), config.animation ? now % 6283185 / 1000f : 0);
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(edge);
-        }
+        if (!plain && scenery) Scenery.over(graphics, element, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         element = Element.NONE;
     }
@@ -507,7 +497,7 @@ public final class Painter {
         float open = Mth.sin(phase * Mth.PI);
         if (Config.get().theme == Theme.ASTRA) {
             var mesh = new Mesh(graphics.pose(), new ScreenRectangle((int) x - 8, (int) y - 8, 17, 17), alpha);
-            Backdrop.star(mesh, x, y, (2.5f + 3.5f * size) * open, mix(color, 0xFFFFFF, 0.65f), (int) (255 * Math.min(1, open * 2)));
+            Glow.star(mesh, x, y, (2.5f + 3.5f * size) * open, mix(color, 0xFFFFFF, 0.65f), (int) (255 * Math.min(1, open * 2)));
             ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
             return;
         }
@@ -885,7 +875,7 @@ public final class Painter {
             int y = (int) Mth.clamp(focusY + Mth.sin(angle) * reach, Math.min(top + 3, focusY - 16), bottom - 4);
             float fade = Mth.sin(phase * Mth.PI);
             if (config.theme == Theme.ASTRA) {
-                Backdrop.star(mesh, x + 0.5f, y + 0.5f, 1.5f + 2.5f * fade, mix(color, 0xFFFFFF, 0.6f), (int) (255 * fade));
+                Glow.star(mesh, x + 0.5f, y + 0.5f, 1.5f + 2.5f * fade, mix(color, 0xFFFFFF, 0.6f), (int) (255 * fade));
                 continue;
             }
             int arm = argb(mix(color, 0xFFFFFF, 0.45f), (int) (150 * fade));
@@ -1061,7 +1051,6 @@ public final class Painter {
         right -= frame;
         bottom -= frame;
         round = Math.max(0, round - frame);
-        backdrop();
         rim();
         // With Astra's glow on, shimmer shows as the glow coming alive instead.
         if (config.theme != Theme.ASTRA || !config.has(Effect.GLOW)) shimmer();
@@ -1161,14 +1150,6 @@ public final class Painter {
             case 2 -> bottom - depth;
             default -> Mth.lerp(along, bottom - depth, top + depth);
         };
-    }
-
-    /** Shapes drifting behind the text, on anything above common or made of something in particular. */
-    private void backdrop() {
-        if (!config.has(Effect.WAVES) || element == Element.NONE && kind == Kind.COMMON || painted(config)) return;
-        float time = config.animation ? now % 6283185 / 1000f : 0;
-        int tint = element.color == 0 ? color : element.color;
-        Backdrop.drift(mesh, config.theme == Theme.ASTRA, element, tint, left, top, right, bottom, round, config.amount, config.opacity(), time);
     }
 
     private void glow(float strength, float reach) {

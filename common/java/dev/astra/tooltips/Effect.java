@@ -16,6 +16,8 @@ public enum Effect {
 
     boolean builtInto(Theme theme) {
         boolean ornate = theme == Theme.DUNGEONS || theme == Theme.BEDROCK;
+        // The item scenery is Minecraft art, so it goes with the themes that look like the game.
+        if (this == WAVES) return ornate || theme == Theme.VANILLA;
         return ornate || theme == Theme.ASTRA;
     }
 }

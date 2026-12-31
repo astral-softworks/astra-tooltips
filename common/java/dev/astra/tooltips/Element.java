@@ -8,26 +8,19 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import java.util.Set;
 
 /**
- * What an item is made of, or what it does. Rarity decides a card's color and this decides its shapes: icicles
+ * What an item is made of, or what it does. Rarity decides a card's color and this decides what grows on it: icicles
  * for the cold, flames for fire and so on. Items are told apart by the words of their id, which covers most
  * modded ones too.
  */
 enum Element {
-    NONE(0),
-    FROST(0xBFE9FF),
-    FIRE(0xFF9A3C),
-    WATER(0x63B8FF),
-    NATURE(0x8FDB6B),
-    ENDER(0xC986FF),
-    CURSE(0xFF5F5F),
-    MAGIC(0);
-
-    /** The color of its shapes, or zero to take the card's. */
-    final int color;
-
-    Element(int color) {
-        this.color = color;
-    }
+    NONE,
+    FROST,
+    FIRE,
+    WATER,
+    NATURE,
+    ENDER,
+    CURSE,
+    MAGIC;
 
     private static final Set<String> CURSE_WORDS = Set.of("wither");
     private static final Set<String> ENDER_WORDS = Set.of("ender", "end", "dragon", "chorus", "shulker", "elytra", "purpur", "void");

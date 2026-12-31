@@ -67,7 +67,7 @@ public final class SettingsScreen extends TabbedScreen {
         page.add(when(onOff("Pop", config.popup, "The item flips and bounces into place when its card appears. Needs Animation.", v -> config.popup = v),
                 () -> config.enabled && config.animation));
         page.add(effect("Glow", Effect.GLOW, "Colored light along the inside of the card's frame."));
-        page.add(effect("Particles", Effect.WAVES, "Shapes that show what the item is: icicles for cold, flames for fire and so on."));
+        page.add(effect("Item effects", Effect.WAVES, "Snow on cold items, flames on fiery ones and so on, in the game's own art."));
         page.add(effect("Sparkles", Effect.SPARKLES, "Glitter around the card and the item of items above common, more the rarer they are."));
         page.add(effect("Light rays", Effect.RAYS, "Soft beams behind rare, epic and enchanted items, with a flash as the card opens."));
         page.add(effect("Shimmer", Effect.SHIMMER, config.theme == Theme.ASTRA
