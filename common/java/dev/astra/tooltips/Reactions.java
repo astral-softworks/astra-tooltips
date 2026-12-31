@@ -11,7 +11,7 @@ final class Reactions {
     // How long one item has to be looked at before the buddy nods off.
     private static final long DOZE = 8000;
 
-    enum Mood { IDLE, SNIFF, HIDE, CRY }
+    enum Mood { IDLE, SNIFF, YUCK, HIDE, CRY }
 
     record Feeling(Mood mood, int helmet, boolean asleep, long age) {}
 
@@ -35,6 +35,7 @@ final class Reactions {
         var mood = Mood.IDLE;
         if (stack.isDamageableItem() && stack.getMaxDamage() - stack.getDamageValue() <= stack.getMaxDamage() * 0.15f) mood = Mood.CRY;
         else if (id.contains("tnt") || id.equals("creeper_head") || id.equals("end_crystal") || id.equals("fire_charge")) mood = Mood.HIDE;
+        else if (id.equals("rotten_flesh") || id.equals("spider_eye") || id.equals("poisonous_potato") || id.equals("pufferfish")) mood = Mood.YUCK;
         else if (stack.has(DataComponents.FOOD)) mood = Mood.SNIFF;
         var worn = stack.get(DataComponents.EQUIPPABLE);
         boolean armor = stack.isDamageableItem() && worn != null && worn.slot().getType() == EquipmentSlot.Type.HUMANOID_ARMOR;

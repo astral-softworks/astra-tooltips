@@ -124,6 +124,7 @@ final class CozyArt {
             "K.........K",
     };
     private static final String[] SNORE = {"###", ".#.", "###"};
+    private static final String[] STINK = {".#", "#.", ".#", "#."};
     private static final String[] BANG = {"##", "##", "##", "..", "##"};
     private static final String[] HEART = {".#.#.", "#####", "#####", ".###.", "..#.."};
     private static final String[] STAR = {"..#..", "..#..", "#####", "..#..", "..#.."};
@@ -467,7 +468,7 @@ final class CozyArt {
         var mood = feeling.mood();
         long beat = config.animation ? now : 0;
         // Eyes stay shut while asleep or crying, and otherwise blink every few seconds.
-        boolean blink = feeling.asleep() || mood == Reactions.Mood.CRY || config.animation && now % 3800 < 150;
+        boolean blink = feeling.asleep() || mood == Reactions.Mood.CRY || mood == Reactions.Mood.YUCK || config.animation && now % 3800 < 150;
         int eyes = eyes(rows);
         int duck = 0;
         if (mood == Reactions.Mood.HIDE) {
@@ -475,6 +476,8 @@ final class CozyArt {
             duck = Math.round(Math.max(0, rows.length - 4 - eyes) * (config.animation ? Mth.clamp(feeling.age() / 220f, 0, 1) : 1));
             if (beat / 90 % 2 == 1) x++;
         }
+        // Food gone bad: eyes shut, and a shake of the head now and then.
+        if (mood == Reactions.Mood.YUCK && beat % 1600 < 560) x += beat % 1600 / 140 % 2 == 0 ? -1 : 1;
         // Sniffing is a quick double bob.
         if (mood == Reactions.Mood.SNIFF && !feeling.asleep() && beat % 1300 < 600 && beat % 300 < 150) y++;
         // Behind the buddy, so only what sticks out past it shows. Asleep, they rest.
@@ -506,6 +509,12 @@ final class CozyArt {
             for (int i = 0; i < 2; i++) {
                 float rise = (beat % 2400 / 2400f + i * 0.5f) % 1;
                 picture(mesh, SNORE, x - 3 - Math.round(rise * 5), y + 3 - Math.round(rise * 9), argb(config.color(Cozy.Part.TITLE), (int) (255 * (1 - rise * rise))));
+            }
+        } else if (mood == Reactions.Mood.YUCK) {
+            // A green whiff drifting off where a happy buddy would have a heart.
+            for (int i = 0; i < 2; i++) {
+                float rise = (beat % 1800 / 1800f + i * 0.5f) % 1;
+                picture(mesh, STINK, x - 4 - i * 3, top - 5 - Math.round(rise * 8), argb(0x8DBB4A, (int) (255 * (1 - rise * rise))));
             }
         } else if (mood == Reactions.Mood.SNIFF) {
             float rise = beat % 1600 / 1600f;
