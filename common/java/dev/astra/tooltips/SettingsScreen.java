@@ -104,7 +104,7 @@ public final class SettingsScreen extends TabbedScreen {
                 () -> config.enabled && config.theme == Theme.COZY && config.cozyBuddy != Cozy.Buddy.NONE));
         page.add(enabled(onOff("Box preview", config.containers, "Shows what is inside shulker boxes and other containers you carry.", v -> config.containers = v)));
         page.add(enabled(onOff("Loot beams", config.lootBeams, "A beam over rare, epic, enchanted and cursed items lying around. Aim at one to see its card.", v -> config.lootBeams = v)));
-        if (JadePanel.PRESENT) page.add(enabled(onOff("Jade box", config.jadeLook, "Jade's box for what you look at gets your theme's panel.", v -> config.jadeLook = v)));
+        if (JadePanel.PRESENT) page.add(enabled(onOff("Jade box", config.jadeLook, "Jade's box gets your theme's panel, and steps aside for the card on a dropped item.", v -> config.jadeLook = v)));
         page.add(enabled(onOff("Gear compare", config.compare, "Shows the armor or tool you are using beside the one you hover, and what differs.", v -> config.compare = v)));
         page.add(enabled(onOff("Food info", config.foodInfo, "Hunger and saturation as icons on anything you can eat.", v -> config.foodInfo = v)));
         page.add(when(onOff("First-find burst", config.reveal, "The first time you look at a rare item, its card lights up and throws sparks. Needs Animation.", v -> config.reveal = v),

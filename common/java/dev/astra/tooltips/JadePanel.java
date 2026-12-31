@@ -25,6 +25,12 @@ public final class JadePanel {
 
     private JadePanel() {}
 
+    /** Whether Jade should stay away: the item you are aiming at already has a card of its own. */
+    public static boolean hidden() {
+        var config = Config.get();
+        return config.enabled && config.jadeLook && LootCard.showing();
+    }
+
     /** Returns whether the panel was drawn in place of Jade's. */
     public static boolean draw(GuiGraphicsExtractor graphics, Object element, float x, float y, float width, float height, float alpha) {
         var config = Config.get();

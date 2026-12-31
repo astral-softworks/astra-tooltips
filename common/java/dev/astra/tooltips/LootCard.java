@@ -48,6 +48,11 @@ public final class LootCard {
 
     private LootCard() {}
 
+    /** Whether an item on the ground has its card up. */
+    static boolean showing() {
+        return !CARDS.isEmpty();
+    }
+
     public static void draw(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         var minecraft = Minecraft.getInstance();
         var config = Config.get();

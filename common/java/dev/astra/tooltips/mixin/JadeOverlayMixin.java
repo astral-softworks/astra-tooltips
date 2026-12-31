@@ -13,9 +13,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "snownee.jade.overlay.OverlayRenderer", remap = false)
 public abstract class JadeOverlayMixin {
 
-    @Inject(method = "renderOverlay", at = @At("HEAD"), require = 0)
+    @Inject(method = "renderOverlay", at = @At("HEAD"), cancellable = true, require = 0)
     private static void astra$open(@Coerce Object box, net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY,
                                    float partial, CallbackInfo info) {
+        if (JadePanel.hidden()) {
+            info.cancel();
+            return;
+        }
         JadePanel.box = box;
     }
 
