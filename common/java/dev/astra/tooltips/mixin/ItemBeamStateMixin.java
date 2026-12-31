@@ -12,13 +12,22 @@ public abstract class ItemBeamStateMixin implements LootBeam.Holder {
     @Unique
     private Kind astra$kind;
 
+    @Unique
+    private boolean astra$runes;
+
+    @Override
+    public boolean astra$runes() {
+        return astra$runes;
+    }
+
     @Override
     public Kind astra$kind() {
         return astra$kind;
     }
 
     @Override
-    public void astra$beam(Kind kind) {
+    public void astra$beam(Kind kind, boolean runes) {
         astra$kind = kind;
+        astra$runes = runes;
     }
 }
