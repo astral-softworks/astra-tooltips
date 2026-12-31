@@ -1,0 +1,21 @@
+package dev.astra.tooltips.mixin;
+
+import dev.astra.tooltips.JadePanel;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Pseudo
+@Mixin(targets = "snownee.jade.api.ui.BoxStyle", remap = false)
+public abstract class JadeBoxMixin {
+
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true, require = 0)
+    private void astra$panel(GuiGraphicsExtractor graphics, @Coerce Object element, float x, float y, float width, float height,
+                             float alpha, CallbackInfo info) {
+        if (JadePanel.draw(graphics, element, x, y, width, height, alpha)) info.cancel();
+    }
+}

@@ -39,6 +39,7 @@ public final class Config {
     public boolean reveal = true;
     public boolean compare = true;
     public boolean lootBeams = true;
+    public boolean jadeLook = true;
     public boolean hotbar = true;
     public HideRarity hideRarity = HideRarity.NOTHING;
     public float maxHeight = 0.5f;

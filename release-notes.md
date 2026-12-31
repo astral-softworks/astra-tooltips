@@ -2,6 +2,7 @@
 
 - your buddy reacts to things now! it sniffs your food, hides from TNT, wears a tiny helmet for armor, cries when a tool is about to break and dozes off if you stare too long
 - first time you look at a rare item in a world its card lights up with a burst of sparks
+- if you have Jade, its box matches your theme
 - loot beams! rare items on the ground shoot a beam, aim at one to see its card
 - hover armor or a tool to see it beside the one you are using, with what is better and worse
 - copy your look as a code and send it to a friend
