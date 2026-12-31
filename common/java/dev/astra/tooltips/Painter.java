@@ -66,10 +66,13 @@ public final class Painter {
     }
 
     private static Element element = Element.NONE;
+    // Three stars put on a bigger show.
+    private static int stars;
 
     /** Says what the next panel is about, which shapes it. */
     static void about(ItemStack stack) {
         element = Element.of(stack);
+        stars = Kind.stars(stack);
     }
 
     /** The room between the contents and the panel's sides. */
@@ -130,6 +133,7 @@ public final class Painter {
         if (!plain && scenery) Scenery.over(graphics, element, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         element = Element.NONE;
+        stars = 0;
     }
 
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
@@ -149,6 +153,7 @@ public final class Painter {
         painter.twinkles();
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         element = Element.NONE;
+        stars = 0;
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
@@ -456,7 +461,7 @@ public final class Painter {
 
     private static int glints(Config config, Kind kind, boolean foil) {
         if (!config.has(Effect.SPARKLES) || kind.sparkles == 0 || config.amount <= 0) return 0;
-        return Math.max(3, Math.round((foil ? Math.max(kind.sparkles, 8) : kind.sparkles) * 0.45f * config.amount));
+        return Math.max(3, Math.round((foil ? Math.max(kind.sparkles, 8) : kind.sparkles) * (stars == 3 ? 0.75f : 0.45f) * config.amount));
     }
 
     /**
@@ -868,7 +873,7 @@ public final class Painter {
     /** Little stars that come and go around the item. */
     private void twinkles() {
         if (!config.has(Effect.SPARKLES) || kind.rays == 0) return;
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < (stars == 3 ? 12 : 7); i++) {
             float time = noise(i, 32);
             if (config.animation) time += now % 100000000 / (900 + noise(i, 31) * 900);
             long cycle = (long) time;
@@ -1198,8 +1203,9 @@ public final class Painter {
             mesh.quad(focusX + ax * core * 0.5f, focusY + ay * core * 0.5f, half, focusX + ax * core, focusY + ay * core, argb(light, 0),
                     focusX + bx * core, focusY + by * core, argb(light, 0), focusX + bx * core * 0.5f, focusY + by * core * 0.5f, half);
         }
-        for (int i = 0; i < kind.rays; i++) {
-            float angle = time * 0.22f + i * Mth.TWO_PI / kind.rays + 0.45f * Mth.sin(time * 0.35f + i * 2.4f);
+        int beams = kind.rays + (stars == 3 ? 4 : 0);
+        for (int i = 0; i < beams; i++) {
+            float angle = time * 0.22f + i * Mth.TWO_PI / beams + 0.45f * Mth.sin(time * 0.35f + i * 2.4f);
             float shine = 0.55f + 0.45f * Mth.sin(time * (0.6f + noise(i, 2) * 0.5f) + i * 1.9f);
             float dx = Mth.cos(angle);
             float dy = Mth.sin(angle);

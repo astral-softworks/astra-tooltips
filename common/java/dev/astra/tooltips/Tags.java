@@ -126,8 +126,29 @@ final class Tags {
     }
 
     static int width(Font font, Component label, String icon) {
+        return width(font, label, icon, 0);
+    }
+
+    static int width(Font font, Component label, String icon, int stars) {
         var text = label.getString().toUpperCase(Locale.ROOT);
-        return (pixel(text) ? measure(text) + 6 : font.width(label) + 4) + (icon == null ? 0 : 7);
+        return (pixel(text) ? measure(text) + 6 : font.width(label) + 4) + (icon == null ? 0 : 7) + starsWidth(stars);
+    }
+
+    /** The room a row of enchantment stars takes. */
+    static int starsWidth(int stars) {
+        return stars == 0 ? 0 : stars * 6 + 2;
+    }
+
+    /** A row of little gold stars, five units high, with their shadow. */
+    static void stars(GuiGraphicsExtractor graphics, int stars, int x, int y) {
+        stars(graphics, stars, x, y, 0xFFD75E);
+    }
+
+    private static void stars(GuiGraphicsExtractor graphics, int stars, int x, int y, int color) {
+        for (int i = 0; i < stars; i++) {
+            picture(graphics, STAR, x + i * 6, y + 1, 0x3A2600);
+            picture(graphics, STAR, x + i * 6, y, color);
+        }
     }
 
     private static String glyph(char letter) {
@@ -141,9 +162,13 @@ final class Tags {
     }
 
     static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color, String icon) {
+        draw(graphics, font, label, x, y, color, icon, 0);
+    }
+
+    static void draw(GuiGraphicsExtractor graphics, Font font, Component label, int x, int y, int color, String icon, int stars) {
         var text = label.getString().toUpperCase(Locale.ROOT);
         boolean pixel = pixel(text);
-        int width = width(font, label, icon);
+        int width = width(font, label, icon, stars);
         int start = icon == null ? 0 : 7;
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
@@ -162,6 +187,7 @@ final class Tags {
             letters(graphics, text, start + 3, 3, Painter.mix(color, 0x000000, 0.5f));
             letters(graphics, text, start + 3, 2, 0xFFFFFF);
         }
+        stars(graphics, stars, width - starsWidth(stars) - 1, 2, 0xFFF4B8);
         graphics.pose().popMatrix();
     }
 

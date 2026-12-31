@@ -35,6 +35,7 @@ public final class Card implements ClientTooltipComponent {
     private final ClientTooltipComponent title;
     private final List<ClientTooltipComponent> body;
     private final Component label;
+    private final int stars;
     private final Component rarity;
     private final Component type;
     private final boolean icon;
@@ -86,6 +87,7 @@ public final class Card implements ClientTooltipComponent {
         gap = durability() ? 13 : astra ? 11 : config.theme == Theme.JADE ? 5 : 9;
         // Enchantments carry empty rows above their letters. The first line moves up by them, to start where plain text does.
         lead = !body.isEmpty() && body.getFirst().getHeight(font) == Letters.HEIGHT ? Letters.ABOVE : 0;
+        stars = hidden ? 0 : Kind.stars(stack);
         label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + Kind.of(stack).id());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
@@ -220,7 +222,7 @@ public final class Card implements ClientTooltipComponent {
     public int getWidth(Font font) {
         int width = title.getWidth(font);
         if (icon) {
-            if (label != null) width = Math.max(width, font.width(label));
+            if (label != null) width = Math.max(width, font.width(label) + Tags.starsWidth(stars));
             // Jade has no slot, so its item needs no more room on the left than the name gets on the right.
             width += badge + space() + (Config.get().theme == Theme.JADE ? 2 : 0);
         }
@@ -245,12 +247,14 @@ public final class Card implements ClientTooltipComponent {
             Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
             if (side == 0 && !Tooltips.old()) {
                 int room = Painter.padX();
+                Painter.about(stack);
                 Painter.shine(graphics, Kind.of(stack), Tooltips.color(), x + badge / 2f, y + badge / 2f, x - room, y - room, x + width + room, y + content + room, Tooltips.alpha(), Tooltips.now());
             }
             int text = x + badge + space();
             int middle = y + badge / 2;
             title.extractText(graphics, font, text, label == null ? middle - 4 : middle - 9);
             if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, Config.get().theme == Theme.BEDROCK && Kind.of(stack) == Kind.COMMON ? 0.8f : 0.45f));
+            if (label != null) Tags.stars(graphics, stars, text + font.width(label) + 3, middle + 2);
         } else {
             title.extractText(graphics, font, x, y);
         }
@@ -309,7 +313,7 @@ public final class Card implements ClientTooltipComponent {
 
     /** The room the rarity tag takes in front of the type tag. */
     private int badge(Font font) {
-        return rarity == null ? 0 : Tags.width(font, rarity, Tags.rarityIcon(Kind.of(stack))) + 4;
+        return rarity == null ? 0 : Tags.width(font, rarity, Tags.rarityIcon(Kind.of(stack)), stars) + 4;
     }
 
     private int tags(Font font) {
@@ -323,7 +327,7 @@ public final class Card implements ClientTooltipComponent {
         if (type != null) {
             // Both tags share one row, centered under the name.
             int left = x + (width - tags(font)) / 2;
-            if (rarity != null) Tags.draw(graphics, font, rarity, left, y + 14, kind(Tooltips.color()), Tags.rarityIcon(Kind.of(stack)));
+            if (rarity != null) Tags.draw(graphics, font, rarity, left, y + 14, kind(Tooltips.color()), Tags.rarityIcon(Kind.of(stack)), stars);
             Tags.draw(graphics, font, type, left + badge(font), y + 14, Tags.typeColor(type), Tags.typeIcon(type));
         }
         y += heading;

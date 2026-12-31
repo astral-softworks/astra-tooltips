@@ -47,15 +47,27 @@ public enum Kind {
     public static Kind of(ItemStack stack) {
         if (stack.isEmpty()) return COMMON;
         var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
-        // Each enchantment counts by how close it is to its highest level.
-        float strength = 0;
-        for (var entry : enchantments.entrySet()) {
-            if (entry.getKey().is(EnchantmentTags.CURSE)) return CURSED;
-            strength += Math.min(1, entry.getIntValue() / (float) entry.getKey().value().getMaxLevel());
-        }
+        if (enchantments.keySet().stream().anyMatch(v -> v.is(EnchantmentTags.CURSE))) return CURSED;
+        var strength = strength(stack);
         var made = material(stack);
         var lifted = strength >= 4 ? EPIC : strength >= 2 ? RARE : strength > 0 ? UNCOMMON : COMMON;
         return made.ordinal() >= lifted.ordinal() ? made : lifted;
+    }
+
+    /** One to three stars for how good an item's enchantments are, whatever its rank. Curses earn none. */
+    public static int stars(ItemStack stack) {
+        var strength = strength(stack);
+        return strength >= 4 ? 3 : strength >= 2 ? 2 : strength > 0 ? 1 : 0;
+    }
+
+    // Each enchantment counts by how close it is to its highest level.
+    private static float strength(ItemStack stack) {
+        float strength = 0;
+        for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet()) {
+            if (entry.getKey().is(EnchantmentTags.CURSE)) continue;
+            strength += Math.min(1, entry.getIntValue() / (float) entry.getKey().value().getMaxLevel());
+        }
+        return strength;
     }
 
     /** The rung an item stands on before any enchanting. */
