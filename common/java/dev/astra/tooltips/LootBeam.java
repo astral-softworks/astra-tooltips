@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -12,12 +11,13 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
- * The loot beam over a rare item lying around: a square pillar of light in the color of its rarity, a patch of
- * lit pixels under it and a few of the game's own particles climbing it. Each rarity has its own.
+ * The loot beam over a rare item lying around: a tapered streak of light in the color of its rarity, a soft pool
+ * under it with a ring around it, and fine sparks rising off the pool. The rarer the item, the taller and busier.
  */
 public final class LootBeam {
 
@@ -25,37 +25,22 @@ public final class LootBeam {
     public interface Holder {
         Kind astra$kind();
 
-        /** Whether the item carries enchantments, which circle it as enchanting table letters. */
-        boolean astra$runes();
-
-        void astra$beam(Kind kind, boolean runes);
+        void astra$beam(Kind kind);
     }
 
     private static final float FOOT = 0.03f;
     // How long the beam takes to show up when an item drops, in ticks.
     private static final float FADE = 12;
 
-    private static final Identifier WHITE = Identifier.fromNamespaceAndPath("astra_tooltips", "textures/white.png");
-    private static final Identifier[] SPARKLES = frames("glitter_", 8);
-    private static final Identifier[] GLYPHS = letters();
-    private static final Identifier[] SKULLS = {particle("raid_omen")};
+    private static final Identifier STREAK = texture("streak");
+    private static final Identifier GLOW = texture("glow");
+    private static final Identifier RING = texture("ring");
+    private static final Identifier SPARK = texture("spark");
 
     private LootBeam() {}
 
-    private static Identifier particle(String name) {
-        return Identifier.withDefaultNamespace("textures/particle/" + name + ".png");
-    }
-
-    private static Identifier[] frames(String name, int count) {
-        var frames = new Identifier[count];
-        for (int i = 0; i < count; i++) frames[i] = particle(name + i);
-        return frames;
-    }
-
-    private static Identifier[] letters() {
-        var letters = new Identifier[26];
-        for (int i = 0; i < 26; i++) letters[i] = particle("sga_" + (char) ('a' + i));
-        return letters;
+    private static Identifier texture(String name) {
+        return Identifier.fromNamespaceAndPath("astra_tooltips", "textures/loot/" + name + ".png");
     }
 
     /** Whether an item is worth a beam. */
@@ -70,104 +55,127 @@ public final class LootBeam {
         return config.enabled && config.lootBeams && rare(stack) ? Kind.of(stack) : null;
     }
 
-    public static boolean runes(ItemStack stack) {
-        return !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty();
-    }
-
-    private static float height(Kind kind) {
-        return switch (kind) {
-            case EPIC -> 3.6f;
-            case ENCHANTED, CURSED -> 3.0f;
-            default -> 2.6f;
-        };
-    }
-
-    public static void submit(PoseStack pose, SubmitNodeCollector collector, Kind kind, boolean runes, float age, float phase,
-                              double distanceSquared, Quaternionf camera) {
+    public static void submit(PoseStack pose, SubmitNodeCollector collector, Kind kind, float age, float phase,
+                              Vec3 toEyes, Quaternionf camera) {
         var config = Config.get();
         int color = config.color(kind) & 0xFFFFFF;
-        int bright = Painter.mix(color, 0xFFFFFF, 0.55f);
+        int hot = Painter.mix(color, 0xFFFFFF, 0.75f);
         // Thins out right in front of the eyes, where it would be in the way.
-        float near = Mth.clamp(((float) Math.sqrt(distanceSquared) - 0.6f) / 2f, 0.3f, 1);
+        float near = Mth.clamp(((float) toEyes.length() - 0.6f) / 2f, 0.3f, 1);
         boolean moving = config.animation;
         float time = moving ? age + phase * 20 : 30;
         // A new drop's beam simply fades in.
         if (moving) near *= Mth.clamp(age / FADE, 0, 1);
-        float height = height(kind);
 
-        pillar(pose, collector, color, bright, height, near, time);
-        ground(pose, collector, color, near);
+        float height = switch (kind) {
+            case CURSED -> 4.2f;
+            case EPIC -> 3.8f;
+            case ENCHANTED -> 3.1f;
+            default -> 2.6f;
+        };
+        int sparks = switch (kind) {
+            case CURSED -> 130;
+            case EPIC -> 100;
+            case ENCHANTED -> 70;
+            default -> 52;
+        };
 
-        if (runes && kind != Kind.CURSED) helix(pose, collector, GLYPHS, bright, 4, height, 0.34f, 0.11f, time, near, camera);
-        else switch (kind) {
-            case CURSED -> helix(pose, collector, SKULLS, 0xFFFFFF, 2, height, 0.28f, 0.12f, time, near, camera);
-            case EPIC -> helix(pose, collector, SPARKLES, bright, 5, height, 0.28f, 0.14f, time, near, camera);
-            default -> helix(pose, collector, SPARKLES, bright, 3, height, 0.26f, 0.11f, time, near, camera);
-        }
+        ground(pose, collector, color, hot, kind == Kind.RARE ? 0.45f : 0.95f, near);
+        streaks(pose, collector, color, hot, height, near, time, (float) Mth.atan2(toEyes.x, toEyes.z));
+        sparks(pose, collector, color, hot, sparks, height, near, time, camera);
     }
 
-    /** The beacon's own look, small: a solid core in one see-through shell. */
-    private static void pillar(PoseStack pose, SubmitNodeCollector collector, int color, int bright, float height, float near, float time) {
+    /** A soft pool of light, hot in the middle, with a thin ring around it. */
+    private static void ground(PoseStack pose, SubmitNodeCollector collector, int color, int hot, float ring, float near) {
+        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(GLOW, true), (at, buffer) -> {
+            flat(at, buffer, FOOT, 0.72f, color, 0.85f * near);
+            flat(at, buffer, FOOT + 0.004f, 0.3f, hot, 0.8f * near);
+        });
+        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(RING, true),
+                (at, buffer) -> flat(at, buffer, FOOT + 0.008f, 0.46f, color, ring * near));
+    }
+
+    /** The beam itself: three layers narrowing to a point, turned to face the eyes, and thin wisps running up it. */
+    private static void streaks(PoseStack pose, SubmitNodeCollector collector, int color, int hot, float height, float near,
+                                float time, float yaw) {
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(time * 2.25f));
-        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(BeaconRenderer.BEAM_LOCATION, true), (at, buffer) -> {
-            float scroll = -time * 0.035f;
-            tube(at, buffer, 0.035f, bright, near, height, scroll);
-            tube(at, buffer, 0.08f, color, 0.4f * near, height, scroll);
+        pose.mulPose(Axis.YP.rotation(yaw));
+        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(STREAK, true), (at, buffer) -> {
+            blade(at, buffer, 0, FOOT, height * 0.7f, 0.27f, color, 0.4f * near);
+            blade(at, buffer, 0, FOOT, height, 0.11f, color, near);
+            blade(at, buffer, 0, FOOT, height * 0.8f, 0.04f, hot, near);
+            for (int i = 0; i < 4; i++) {
+                float way = Mth.frac(time * (0.016f + 0.003f * i) + i * 0.27f);
+                float x = (i % 2 == 0 ? 1 : -1) * (0.06f + 0.025f * i);
+                float bottom = FOOT + way * height * 0.7f;
+                float shown = Mth.sin(way * Mth.PI) * 0.8f * near;
+                // Pointed at both ends.
+                piece(at, buffer, x, bottom, bottom + 0.25f, 0, 0.012f, hot, 0, shown);
+                piece(at, buffer, x, bottom + 0.25f, bottom + 0.65f, 0.012f, 0, hot, shown, 0);
+            }
         });
         pose.popPose();
     }
 
-    /** Lit pixels on the ground, each as big as one of a block's, dimmer further out. */
-    private static void ground(PoseStack pose, SubmitNodeCollector collector, int color, float near) {
-        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(WHITE, true), (at, buffer) -> {
-            for (int x = -5; x < 5; x++) {
-                for (int z = -5; z < 5; z++) {
-                    float out = (x + 0.5f) * (x + 0.5f) + (z + 0.5f) * (z + 0.5f);
-                    if (out > 23) continue;
-                    float alpha = out < 5 ? 0.6f : out < 13 ? 0.38f : 0.2f;
-                    square(at, buffer, (x + 0.5f) / 16, FOOT, (z + 0.5f) / 16, 1 / 32f, color, alpha * near);
-                }
+    /** Full at the foot, then thinner and fainter up to nothing. */
+    private static void blade(PoseStack.Pose pose, VertexConsumer buffer, float x, float bottom, float height, float half,
+                              int color, float alpha) {
+        piece(pose, buffer, x, bottom, bottom + 0.12f, half * 0.6f, half, color, alpha * 0.6f, alpha);
+        piece(pose, buffer, x, bottom + 0.12f, bottom + height * 0.45f, half, half * 0.62f, color, alpha, alpha * 0.8f);
+        piece(pose, buffer, x, bottom + height * 0.45f, bottom + height, half * 0.62f, 0, color, alpha * 0.8f, 0);
+    }
+
+    private static void piece(PoseStack.Pose pose, VertexConsumer buffer, float x, float bottom, float top, float low,
+                              float high, int color, float lowAlpha, float highAlpha) {
+        int below = ARGB.color((int) (Mth.clamp(lowAlpha, 0, 1) * 255), color);
+        int above = ARGB.color((int) (Mth.clamp(highAlpha, 0, 1) * 255), color);
+        vertex(pose, buffer, x - low, bottom, 0, below, 0, 1);
+        vertex(pose, buffer, x + low, bottom, 0, below, 1, 1);
+        vertex(pose, buffer, x + high, top, 0, above, 1, 0);
+        vertex(pose, buffer, x - high, top, 0, above, 0, 0);
+    }
+
+    /**
+     * Small points of light drifting up, thick around the foot and fewer higher up. Each one takes a new place
+     * and height every time it starts over, and twinkles on the way.
+     */
+    private static void sparks(PoseStack pose, SubmitNodeCollector collector, int color, int hot, int count, float height,
+                               float near, float time, Quaternionf camera) {
+        var right = camera.transform(new Vector3f(1, 0, 0));
+        var up = camera.transform(new Vector3f(0, 1, 0));
+        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(SPARK, true), (at, buffer) -> {
+            for (int i = 0; i < count; i++) {
+                float run = time * (0.012f + 0.016f * random(i, 0)) + random(i, 1);
+                int pass = (int) Math.floor(run);
+                float way = run - pass;
+                float reach = random(i, pass * 3 + 2);
+                float angle = random(i, pass * 3 + 3) * Mth.TWO_PI + time * 0.02f;
+                float wide = (0.07f + 0.36f * random(i, pass * 3 + 4)) * (1 - 0.6f * way);
+                float x = Mth.cos(angle) * wide, z = Mth.sin(angle) * wide;
+                float y = FOOT + way * height * (0.12f + 0.75f * reach * reach);
+                float half = 0.013f + 0.025f * random(i, 5);
+                float twinkle = 0.75f + 0.25f * Mth.sin(time * 0.6f + i * 2.1f);
+                float alpha = Mth.clamp(way * 8, 0, 1) * Mth.clamp((1 - way) * 2.5f, 0, 1) * twinkle * near;
+                int tint = ARGB.color((int) (alpha * 255), i % 3 == 0 ? hot : color);
+                corner(at, buffer, x, y, z, right, up, -half, -half, tint, 0, 1);
+                corner(at, buffer, x, y, z, right, up, half, -half, tint, 1, 1);
+                corner(at, buffer, x, y, z, right, up, half, half, tint, 1, 0);
+                corner(at, buffer, x, y, z, right, up, -half, half, tint, 0, 0);
             }
         });
     }
 
-    /**
-     * A few particles going up around the beam. Like the game's own, they keep their size, move in small jumps
-     * and step through the frames of their art on the way.
-     */
-    private static void helix(PoseStack pose, SubmitNodeCollector collector, Identifier[] art, int color, int count,
-                              float height, float radius, float size, float time, float near, Quaternionf camera) {
-        if (height < 0.3f) return;
-        for (int i = 0; i < count; i++) {
-            float run = i / (float) count + time * 0.008f;
-            float way = Mth.frac(run);
-            float angle = i * 2.4f + (int) Math.floor(run) * 1.7f;
-            // Letters change from pass to pass. Sparkles play their frames once on the way, from big to small.
-            var frame = art == GLYPHS ? art[Math.floorMod((int) Math.floor(run) * 11 + i * 7, art.length)]
-                    : art[art.length - 1 - (int) (way * (art.length - 1))];
-            float up = (int) ((0.15f + way * height * 0.7f) * 16) / 16f;
-            sprite(pose, collector, frame, Mth.cos(angle) * radius, up, Mth.sin(angle) * radius,
-                    size, color, way < 0.8f ? near : near * (1 - way) * 5, camera);
-        }
+    /** A number from 0 to 1 that stays the same for the same two inputs. */
+    private static float random(int i, int j) {
+        int n = i * 374761393 + j * 668265263;
+        n = (n ^ (n >>> 13)) * 1274126177;
+        return ((n ^ (n >>> 16)) & 0xFFFF) / 65536f;
     }
 
-    /** A particle that always faces the eyes. */
-    private static void sprite(PoseStack pose, SubmitNodeCollector collector, Identifier art, float x, float y, float z,
-                               float size, int color, float alpha, Quaternionf camera) {
-        if (alpha <= 0.02f) return;
-        pose.pushPose();
-        pose.translate(x, y, z);
-        pose.mulPose(camera);
-        int tint = ARGB.color((int) (alpha * 255), color);
-        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(art, true), (at, buffer) -> {
-            float half = size / 2;
-            vertex(at, buffer, -half, -half, 0, tint, 0, 1);
-            vertex(at, buffer, half, -half, 0, tint, 1, 1);
-            vertex(at, buffer, half, half, 0, tint, 1, 0);
-            vertex(at, buffer, -half, half, 0, tint, 0, 0);
-        });
-        pose.popPose();
+    private static void corner(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z, Vector3f right, Vector3f up,
+                               float across, float along, int color, float u, float v) {
+        vertex(pose, buffer, x + right.x * across + up.x * along, y + right.y * across + up.y * along,
+                z + right.z * across + up.z * along, color, u, v);
     }
 
     private static void flat(PoseStack.Pose pose, VertexConsumer buffer, float y, float half, int color, float alpha) {
@@ -176,38 +184,6 @@ public final class LootBeam {
         vertex(pose, buffer, -half, y, half, tint, 0, 1);
         vertex(pose, buffer, half, y, half, tint, 1, 1);
         vertex(pose, buffer, half, y, -half, tint, 1, 0);
-    }
-
-    /** One square pixel lying on the ground. */
-    private static void square(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z, float half, int color, float alpha) {
-        int tint = ARGB.color((int) (Mth.clamp(alpha, 0, 1) * 255), color);
-        float u = 0, v = 1;
-        vertex(pose, buffer, x - half, y, z - half, tint, u, u);
-        vertex(pose, buffer, x - half, y, z + half, tint, u, v);
-        vertex(pose, buffer, x + half, y, z + half, tint, v, v);
-        vertex(pose, buffer, x + half, y, z - half, tint, v, u);
-    }
-
-    /** Four sides, full up to a third of the height and fading out to the tip. */
-    private static void tube(PoseStack.Pose pose, VertexConsumer buffer, float radius, int color, float alpha, float height, float scroll) {
-        float[][] corners = {{-radius, -radius}, {radius, -radius}, {radius, radius}, {-radius, radius}};
-        int solid = ARGB.color((int) (Mth.clamp(alpha, 0, 1) * 255), color);
-        int clear = ARGB.color(0, color);
-        float body = FOOT + height * 0.35f;
-        for (int side = 0; side < 4; side++) {
-            var from = corners[side];
-            var to = corners[(side + 1) % 4];
-            wall(pose, buffer, from, to, FOOT, body, solid, solid, scroll);
-            wall(pose, buffer, from, to, body, FOOT + height, solid, clear, scroll);
-        }
-    }
-
-    private static void wall(PoseStack.Pose pose, VertexConsumer buffer, float[] from, float[] to, float bottom, float top,
-                             int low, int high, float scroll) {
-        vertex(pose, buffer, from[0], top, from[1], high, 0, scroll + top);
-        vertex(pose, buffer, from[0], bottom, from[1], low, 0, scroll + bottom);
-        vertex(pose, buffer, to[0], bottom, to[1], low, 1, scroll + bottom);
-        vertex(pose, buffer, to[0], top, to[1], high, 1, scroll + top);
     }
 
     private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, float x, float y, float z, int color, float u, float v) {
