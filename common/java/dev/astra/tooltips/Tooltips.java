@@ -60,7 +60,6 @@ public final class Tooltips {
     private static float ink = 1;
     private static float swap = 1;
     private static boolean old;
-    private static boolean morphing;
     private static boolean solid;
     private static int x;
     private static int y;
@@ -372,7 +371,8 @@ public final class Tooltips {
         panels(graphics, card, kind, foil, x, y, currentWidth, currentHeight, height, alpha, now);
         graphics.pose().popMatrix();
         if (swap < 1 || glideWidth.value != 0 || glideHeight.value != 0) {
-            int side = morphing || swap < 1 ? astra ? 6 : 2 : 30;
+            // A little room for what overhangs while items swap, none to speak of while one card resizes.
+            int side = astra && swap < 1 ? 6 : 2;
             Mesh.clip(graphics, (int) Math.floor(x + lead) - side, y - 3, (int) Math.ceil(x + lead + currentWidth) + side, (int) Math.ceil(y + currentHeight) + 3);
             clipped = true;
         }
@@ -384,12 +384,9 @@ public final class Tooltips {
             headShift = shift;
             ink = inkOf(swap);
         }
-        float fitted = morphing ? 1 : Math.min(1, currentWidth / width);
-        float pivot = centered ? x + width / 2f : x;
+        // Lines keep their size while the panel grows or shrinks around them, and are cut off at its edges.
+        // end() takes this off again.
         graphics.pose().pushMatrix();
-        graphics.pose().translate(pivot, y);
-        graphics.pose().scale(fitted, fitted);
-        graphics.pose().translate(-pivot, -y);
     }
 
     /** Draws lines that are on their way out or, on the hotbar, all lines. */
@@ -595,13 +592,10 @@ public final class Tooltips {
             glideHeight.stop();
             glideHead.stop();
             headShift = 0;
-            morphing = false;
             recolor = 1;
             scroll = scrollTarget = 0;
         } else {
             boolean jumped = Math.abs(nextAnchor - anchor) > 12 || Math.abs(nextY - placeY) > 12;
-            if (different) morphing = true;
-            else if (newWidth != width || newHeight != height) morphing = false;
             if (different || jumped || newWidth != width || newHeight != height) {
                 glideX.push(anchor - nextAnchor);
                 glideY.push(placeY - nextY);
