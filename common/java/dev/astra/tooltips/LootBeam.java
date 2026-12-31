@@ -32,8 +32,8 @@ public final class LootBeam {
     }
 
     private static final float FOOT = 0.03f;
-    // How long the beam takes to shoot up when an item drops, in ticks.
-    private static final float RISE = 9;
+    // How long the beam takes to show up when an item drops, in ticks.
+    private static final float FADE = 12;
 
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath("astra_tooltips", "textures/white.png");
     private static final Identifier[] SPARKLES = frames("glitter_", 8);
@@ -91,13 +91,12 @@ public final class LootBeam {
         float near = Mth.clamp(((float) Math.sqrt(distanceSquared) - 0.6f) / 2f, 0.3f, 1);
         boolean moving = config.animation;
         float time = moving ? age + phase * 20 : 30;
-        float risen = moving ? Mth.clamp(age / RISE, 0, 1) : 1;
-        float out = 1 - (1 - risen) * (1 - risen) * (1 - risen);
-        float height = height(kind) * out;
+        // A new drop's beam simply fades in.
+        if (moving) near *= Mth.clamp(age / FADE, 0, 1);
+        float height = height(kind);
 
         pillar(pose, collector, color, bright, height, near, time);
         ground(pose, collector, color, near);
-        if (moving && age < RISE * 2) burst(pose, collector, bright, age / (RISE * 2), near);
 
         if (runes && kind != Kind.CURSED) helix(pose, collector, GLYPHS, bright, 4, height, 0.34f, 0.11f, time, near, camera);
         else switch (kind) {
@@ -129,17 +128,6 @@ public final class LootBeam {
                     float alpha = out < 5 ? 0.6f : out < 13 ? 0.38f : 0.2f;
                     square(at, buffer, (x + 0.5f) / 16, FOOT, (z + 0.5f) / 16, 1 / 32f, color, alpha * near);
                 }
-            }
-        });
-    }
-
-    /** A ring that runs out over the ground as the item lands. */
-    private static void burst(PoseStack pose, SubmitNodeCollector collector, int color, float done, float near) {
-        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(WHITE, true), (at, buffer) -> {
-            float radius = 0.2f + 1.1f * (1 - (1 - done) * (1 - done));
-            for (int i = 0; i < 16; i++) {
-                float angle = i * Mth.TWO_PI / 16;
-                square(at, buffer, Mth.cos(angle) * radius, FOOT + 0.02f, Mth.sin(angle) * radius, 1 / 32f, color, (1 - done) * near);
             }
         });
     }
