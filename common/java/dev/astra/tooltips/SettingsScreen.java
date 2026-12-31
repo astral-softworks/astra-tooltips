@@ -1,5 +1,6 @@
 package dev.astra.tooltips;
 
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -124,6 +125,16 @@ public final class SettingsScreen extends TabbedScreen {
                 () -> config.enabled && !jade && (config.theme == Theme.VANILLA || config.icon)));
         page.add(enabled(onOff("Enchantment effects", config.enchantEffects, "Gives enchantment names their own colors and little animations.", v -> config.enchantEffects = v)));
         page.add(enabled(onOff("Stat icons", config.statIcons, "Small pictures in front of lines like attack damage and armor.", v -> config.statIcons = v)));
+        var codes = LinearLayout.horizontal().spacing(4);
+        codes.addChild(Button.builder(Component.literal("Copy my look"), button -> {
+            minecraft.keyboardHandler.setClipboard(Share.code(Config.get()));
+            button.setMessage(Component.literal("Copied!"));
+        }).tooltip(tip("Puts a code for your theme, colors and buddy on the clipboard, to send to a friend.")).width((column - 4) / 2).build());
+        codes.addChild(Button.builder(Component.literal("Paste a look"), button -> {
+            if (Share.apply(minecraft.keyboardHandler.getClipboard())) rebuildWidgets();
+            else button.setMessage(Component.literal("No code there"));
+        }).tooltip(tip("Copy a friend's code first. It replaces your theme and colors, and your drawn buddy if the code has one.")).width((column - 4) / 2).build());
+        page.add(codes);
         return page;
     }
 

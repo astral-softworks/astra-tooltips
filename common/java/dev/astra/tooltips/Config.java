@@ -17,7 +17,7 @@ import java.util.Map;
 public final class Config {
 
     static final Logger LOGGER = LoggerFactory.getLogger("Astra Tooltips");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Config instance;
 
     public Theme theme = Theme.ASTRA;
@@ -199,6 +199,11 @@ public final class Config {
         return config;
     }
 
+    static void replace(Config other) {
+        instance = other.repaired();
+        instance.save();
+    }
+
     private Config repaired() {
         if (theme == null) theme = Theme.ASTRA;
         if (colors == null) colors = new LinkedHashMap<>();
@@ -214,6 +219,8 @@ public final class Config {
         if (cozyFloaties == null) cozyFloaties = Cozy.Bits.NONE;
         if (cozyColors == null) cozyColors = new LinkedHashMap<>();
         cozyColors.remove("capybara");
+        cozyColors.values().removeIf(v -> v == null);
+        effects.values().removeIf(v -> v == null);
         // A color added since the file was written comes from the palette the other colors belong to.
         var palette = Cozy.Palette.COCOA;
         for (var option : Cozy.Palette.values()) {
