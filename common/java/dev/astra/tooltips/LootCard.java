@@ -137,6 +137,9 @@ public final class LootCard {
         var text = new ArrayList<ClientTooltipComponent>();
         // Only what decides whether it is worth picking up: the name and the enchantments.
         var name = stack.getStyledHoverName().copy().append(Component.literal(more));
+        var config = Config.get();
+        var rank = Kind.of(stack);
+        if (rank != Kind.COMMON && config.theme != Theme.JADE) name = name.withColor(Painter.mix(config.color(rank), 0xFFFFFF, 0.2f) & 0xFFFFFF);
         text.add(ClientTooltipComponent.create(name.getVisualOrderText()));
         for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet()) {
             var line = Enchantment.getFullname(entry.getKey(), entry.getIntValue());

@@ -148,6 +148,7 @@ public final class Painter {
         painter.rays();
         painter.twinkles();
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        element = Element.NONE;
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
@@ -421,7 +422,7 @@ public final class Painter {
                 mesh.rect(x, y, x + 1, y + 1, argb(0xFFFFFF, (int) (255 * Math.min(config.amount, 1))));
             }
         }
-        if (config.has(Effect.GLOW) && kind.ordinal() >= Kind.RARE.ordinal()) {
+        if (config.has(Effect.GLOW) && kind.ordinal() >= Kind.EPIC.ordinal()) {
             float strength = Math.min(config.amount, 1.4f) * config.opacity();
             int time = (int) (now % 5600);
             float half = (right - left) / 2;
@@ -698,7 +699,8 @@ public final class Painter {
             float strength = switch (kind) {
                 case COMMON -> 0.24f;
                 case UNCOMMON -> 0.32f;
-                case EPIC -> 0.46f;
+                case EPIC, ANCIENT -> 0.46f;
+                case LEGENDARY -> 0.55f;
                 default -> 0.4f;
             } * config.amount * rise;
             int deep = deepen(color);
@@ -807,13 +809,15 @@ public final class Painter {
 
     /** Sparks off the torch, drifting up from behind the bottom of the frame and burning out before the upper third. */
     private void embers() {
-        if (!config.has(Effect.SPARKLES)) return;
+        if (!config.has(Effect.SPARKLES) || kind.sparkles == 0) return;
         boolean plain = kind == Kind.COMMON;
         int base = switch (kind) {
-            case COMMON -> 3;
-            case UNCOMMON -> 6;
-            case EPIC -> 13;
-            default -> 10;
+            case COMMON, UNCOMMON -> 0;
+            case RARE -> 5;
+            case EPIC -> 9;
+            case ANCIENT -> 12;
+            case LEGENDARY -> 15;
+            case CURSED -> 10;
         };
         float width = right - left;
         float reach = (bottom - top) * 0.65f;
@@ -863,7 +867,7 @@ public final class Painter {
 
     /** Little stars that come and go around the item. */
     private void twinkles() {
-        if (!config.has(Effect.SPARKLES) || kind.sparkles == 0) return;
+        if (!config.has(Effect.SPARKLES) || kind.rays == 0) return;
         for (int i = 0; i < 7; i++) {
             float time = noise(i, 32);
             if (config.animation) time += now % 100000000 / (900 + noise(i, 31) * 900);
@@ -904,7 +908,7 @@ public final class Painter {
         return switch (kind) {
             case RARE -> mix(color, 0xFFFFFF, 0.68f);
             case CURSED -> mix(color, 0xFFB060, 0.7f);
-            case ENCHANTED -> mix(color, 0xFFFFFF, 0.65f);
+            case ANCIENT -> mix(color, 0xFFC090, 0.55f);
             default -> 0xFFD060;
         };
     }
@@ -949,7 +953,12 @@ public final class Painter {
     };
 
     private void vanilla() {
-        int tier = kind.ordinal();
+        // Which of the drawn ornaments to wear; the two highest rungs share the grandest.
+        int tier = switch (kind) {
+            case ANCIENT, LEGENDARY -> 4;
+            case CURSED -> 5;
+            default -> kind.ordinal();
+        };
         float origin = top + 4;
         if (head >= 0) top = head > 0 ? origin + head - 4 : origin - 6;
         round = 1;
@@ -1218,7 +1227,7 @@ public final class Painter {
 
     /** A soft slanted band of light that passes over enchanted items. */
     private void shimmer() {
-        if (!config.has(Effect.SHIMMER) || !foil) return;
+        if (!config.has(Effect.SHIMMER) || kind == Kind.COMMON || !foil) return;
         int tint = mix(color, 0xFFFFFF, 0.55f);
         int light = argb(tint, (int) Math.min(60 * config.amount, 255));
         int none = argb(tint, 0);

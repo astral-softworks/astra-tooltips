@@ -65,13 +65,15 @@ public final class Card implements ClientTooltipComponent {
         // The hotbar card has no models and keeps to the item itself.
         body = models ? Contents.add(stack, iconed) : iconed;
         boolean hidden = brief || config.hideRarity.hides(stack.getItem() instanceof BlockItem);
-        rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
+        rarity = vanilla && !hidden ? Tags.rarity(Kind.of(stack)) : null;
         type = vanilla && !brief ? Tags.type(stack) : null;
         boolean cozy = config.theme == Theme.COZY;
         int ink = cozy ? config.color(Cozy.Part.TITLE) : 0xFFFFFF;
-        if (vanilla && Kind.of(stack) != Kind.COMMON) ink = Painter.mix(config.color(Kind.of(stack)), 0xFFFFFF, 0.2f);
+        // Names wear their rank's color, not the game's, so that the card says one thing. Jade's theme has no rank colors.
+        boolean ranked = config.theme != Theme.JADE && !cozy && Kind.of(stack) != Kind.COMMON;
+        if (ranked) ink = Painter.mix(config.color(Kind.of(stack)), 0xFFFFFF, 0.2f);
         int tint = ink;
-        title = vanilla || cozy
+        title = vanilla || cozy || ranked
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).withStyle(style -> style.withColor(tint)).getVisualOrderText())
                 : CENTRED_ELSEWHERE ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).getVisualOrderText()) : lines.getFirst();
         var view = config.view();
@@ -84,7 +86,7 @@ public final class Card implements ClientTooltipComponent {
         gap = durability() ? 13 : astra ? 11 : config.theme == Theme.JADE ? 5 : 9;
         // Enchantments carry empty rows above their letters. The first line moves up by them, to start where plain text does.
         lead = !body.isEmpty() && body.getFirst().getHeight(font) == Letters.HEIGHT ? Letters.ABOVE : 0;
-        label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + stack.getRarity().getSerializedName());
+        label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + Kind.of(stack).id());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += gap / 2 + 3;

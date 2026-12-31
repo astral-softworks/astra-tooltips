@@ -103,8 +103,10 @@ public final class LootBeam {
 
     private static float height(Kind kind) {
         return switch (kind) {
-            case EPIC -> 3.6f;
-            case ENCHANTED, CURSED -> 3.0f;
+            case EPIC -> 3.4f;
+            case ANCIENT -> 3.6f;
+            case LEGENDARY -> 3.9f;
+            case CURSED -> 3.0f;
             default -> 2.6f;
         };
     }
@@ -138,7 +140,7 @@ public final class LootBeam {
         shaft(pose, collector, color, bright, height, pulse, near, (float) Mth.atan2(toEyes.x, toEyes.z));
 
         switch (kind) {
-            case EPIC -> {
+            case EPIC, ANCIENT, LEGENDARY -> {
                 helix(pose, collector, SPARKLES, bright, 2, 7, height, 0.34f, 0.13f, 0.18f, 0.012f, time, near, color, camera);
                 // A star beats at the top.
                 icon(pose, collector, SPARKLES[7], 0, height * 0.78f, 0, 0.2f * pulse, bright, color, 0.9f * near, camera);

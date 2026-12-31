@@ -47,7 +47,7 @@ final class Tags {
     private static final String SKULL = ".###. #.#.# ##### .###. .#.#.";
 
     static String rarityIcon(Kind kind) {
-        return kind == Kind.ENCHANTED ? STAR : kind == Kind.CURSED ? SKULL : null;
+        return kind == Kind.LEGENDARY ? STAR : kind == Kind.ANCIENT ? GEM : kind == Kind.CURSED ? SKULL : null;
     }
 
     private static String key(Component type) {
@@ -101,13 +101,8 @@ final class Tags {
         return result;
     }
 
-    static Component rarity(ItemStack stack, Kind kind) {
-        String name = switch (kind) {
-            case CURSED -> "cursed";
-            case ENCHANTED -> "legendary";
-            default -> stack.getRarity().getSerializedName();
-        };
-        return Component.translatable("astra_tooltips.rarity." + name);
+    static Component rarity(Kind kind) {
+        return Component.translatable("astra_tooltips.rarity." + kind.id());
     }
 
     static Component type(ItemStack stack) {
