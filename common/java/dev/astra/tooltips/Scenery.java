@@ -7,7 +7,7 @@ import net.minecraft.util.Mth;
 
 /**
  * What grows on a card, made of the game's own block and particle textures: snow and icicles on cold items, fire
- * behind fiery ones, water, grass and vines, portals, cobwebs and enchanting letters. A resource pack restyles
+ * behind fiery ones, water, falling leaves, portal dust and souls. A resource pack restyles
  * these along with the game.
  */
 final class Scenery {
@@ -15,10 +15,6 @@ final class Scenery {
     private static final Identifier ICE = block("packed_ice");
     private static final Identifier FIRE = block("fire_0");
     private static final Identifier WATER = block("water_still");
-    private static final Identifier GRASS = block("short_grass");
-    private static final Identifier VINE = block("vine");
-    private static final Identifier PORTAL = block("nether_portal");
-    private static final Identifier COBWEB = block("cobweb");
     private static final Identifier BUBBLE = particle("bubble");
     private static final Identifier DRIP = particle("drip_hang");
     private static final Identifier DROP = particle("drip_fall");
@@ -27,13 +23,8 @@ final class Scenery {
     private static final Identifier[] LEAVES = frames("leaf_", 12);
     private static final Identifier[] DUST = frames("generic_", 8);
     private static final Identifier[] SOULS = frames("soul_", 11);
-    private static final Identifier[] LETTERS = new Identifier[26];
 
-    static {
-        for (int i = 0; i < LETTERS.length; i++) LETTERS[i] = particle("sga_" + (char) ('a' + i));
-    }
-
-    private static final int LEAF_GREEN = 0x79C05A;
+    private static final int LEAF_GREEN = 0xC4FF8C;
     private static final int WATER_BLUE = 0x3F76E4;
 
     private Scenery() {
@@ -76,7 +67,6 @@ final class Scenery {
             case NATURE -> nature(graphics, x0, y0, x1, y1, alpha, time);
             case ENDER -> ender(graphics, x0, y0, x1, y1, alpha, time);
             case CURSE -> curse(graphics, x0, y0, x1, y1, alpha, time);
-            case MAGIC -> magic(graphics, x0, y0, x1, y1, alpha, time);
             default -> {
             }
         }
@@ -159,61 +149,30 @@ final class Scenery {
             var art = LEAVES[(int) (noise(i, 6) * LEAVES.length + time * 4) % LEAVES.length];
             sprite(graphics, art, x - 2, y, 5, LEAF_GREEN, edges(way) * alpha);
         }
-        // Grass growing on the top edge.
-        for (int x = left + 3, i = 0; x < right - 3; x += 16, i++) {
-            int wide = Math.min(16, right - 3 - x);
-            blit(graphics, GRASS, x, top - 7, 0, 7, wide, 8, 16, 16, LEAF_GREEN, alpha);
-        }
-        // Vines down both sides.
-        int length = Math.min(32, bottom - top + 3);
-        for (int y = 0; y < length; y += 16) {
-            int tall = Math.min(16, length - y);
-            blit(graphics, VINE, left - 4, top - 1 + y, 4, 0, 7, tall, 16, 16, LEAF_GREEN, alpha);
-            blit(graphics, VINE, right - 3, top - 1 + y, 9, 0, 7, tall, 16, 16, LEAF_GREEN, alpha);
-        }
     }
 
     private static void ender(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        int count = count(left, top, right, bottom, 500);
+        // Like around an Enderman: the game's portal dust, drawn in toward a few spots and gone.
+        int count = count(left, top, right, bottom, 300);
         for (int i = 0; i < count; i++) {
-            float way = way(i, time, 6, bottom - top);
-            int x = drift(i, left, right, time, 5), y = bottom - 8 - (int) (way * (bottom - top - 9));
-            int color = noise(i, 7) < 0.5f ? 0xC46BFF : 0x8A2BE2;
-            sprite(graphics, DUST[(int) (noise(i, 6) * DUST.length)], x - 4, y, 8, color, edges(way) * alpha);
-        }
-        // A sliver of portal along both edges.
-        int frame = (int) (time * 16) % 32;
-        for (int x = left + 2; x < right - 2; x += 16) {
-            int wide = Math.min(16, right - 2 - x);
-            blit(graphics, PORTAL, x, top - 2, 0, frame * 16, wide, 4, 16, 512, 0xFFFFFF, alpha);
-            blit(graphics, PORTAL, x, bottom - 2, 0, frame * 16 + 8, wide, 4, 16, 512, 0xFFFFFF, alpha);
+            float way = way(i, time, 14, bottom - top);
+            int x = drift(i, left, right, time, 0), y = top + 6 + (int) (noise(i, 8) * Math.max(1, bottom - top - 12));
+            float angle = noise(i, 4) * Mth.TWO_PI + way * 1.5f;
+            float reach = (1 - way * way) * (6 + noise(i, 5) * 8);
+            int px = Mth.clamp(x + (int) (Mth.cos(angle) * reach), left + 4, right - 4);
+            int py = Mth.clamp(y + (int) (Mth.sin(angle) * reach), top + 4, bottom - 4);
+            int color = noise(i, 7) < 0.5f ? 0xE079FA : 0x8A2BE2;
+            sprite(graphics, DUST[(int) (noise(i, 6) * DUST.length)], px - 4, py - 4, 8, color, edges(way) * alpha * 0.9f);
         }
     }
 
+    /** Souls rising, as they do off soul sand. */
     private static void curse(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
         int count = Math.max(3, count(left, top, right, bottom, 1600));
         for (int i = 0; i < count; i++) {
             float way = way(i, time, 4, bottom - top);
             int x = drift(i, left, right, time, 4), y = bottom - 9 - (int) (way * (bottom - top - 10));
             sprite(graphics, SOULS[(int) (way * (SOULS.length - 1))], x - 4, y, 8, 0xFFFFFF, edges(way) * alpha * 0.8f);
-        }
-        // Cobwebs in two corners.
-        int size = Math.min(16, bottom - top);
-        blit(graphics, COBWEB, left - 2, top - 2, 0, 0, size, size, 16, 16, 0xFFFFFF, alpha * 0.75f);
-        blit(graphics, COBWEB, right + 2 - size, bottom + 2 - size, 16 - size, 16 - size, size, size, 16, 16, 0xFFFFFF, alpha * 0.75f);
-    }
-
-    private static void magic(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        // Letters from the enchanting table, drawn in toward the item.
-        int count = count(left, top, right, bottom, 800);
-        for (int i = 0; i < count; i++) {
-            float way = way(i, time, 9, bottom - top);
-            float fromX = left + 3 + (i + noise(i, 3)) / count * (right - left - 12);
-            float fromY = top + 3 + noise(i, 8) * (bottom - top - 12);
-            float toX = left + 12, toY = top + 12;
-            int x = (int) Mth.lerp(way * way, fromX, toX), y = (int) Mth.lerp(way * way, fromY, toY);
-            var art = LETTERS[(int) (noise(i, 6) * LETTERS.length)];
-            sprite(graphics, art, x, y, 8, noise(i, 7) < 0.5f ? 0xC9B8FF : 0x8E7CD8, edges(way) * alpha * 0.85f);
         }
     }
 
