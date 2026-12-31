@@ -16,8 +16,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * The loot beam over a rare item lying around: a tapered streak of light in the color of its rarity, a soft pool
- * under it with a ring around it, and fine sparks rising off the pool. The rarer the item, the taller and busier.
+ * The loot beam over a rare item lying around, drawn in square pixels the size of a block's: a streak in the color
+ * of its rarity that thins in steps, a pool of light with a ring around it, and sparks rising off the pool.
+ * The rarer the item, the taller and busier.
  */
 public final class LootBeam {
 
@@ -29,13 +30,14 @@ public final class LootBeam {
     }
 
     private static final float FOOT = 0.03f;
+    // One pixel of a block.
+    private static final float PX = 1 / 16f;
     // How long the beam takes to show up when an item drops, in ticks.
     private static final float FADE = 12;
 
-    private static final Identifier STREAK = texture("streak");
     private static final Identifier GLOW = texture("glow");
     private static final Identifier RING = texture("ring");
-    private static final Identifier SPARK = texture("spark");
+    private static final Identifier PIXEL = texture("pixel");
 
     private LootBeam() {}
 
@@ -85,77 +87,81 @@ public final class LootBeam {
         sparks(pose, collector, color, hot, sparks, height, near, time, camera);
     }
 
-    /** A soft pool of light, hot in the middle, with a thin ring around it. */
+    /** A pool of light in flat steps, hot in the middle, with a thin ring around it. */
     private static void ground(PoseStack pose, SubmitNodeCollector collector, int color, int hot, float ring, float near) {
         collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(GLOW, true), (at, buffer) -> {
-            flat(at, buffer, FOOT, 0.72f, color, 0.85f * near);
-            flat(at, buffer, FOOT + 0.004f, 0.3f, hot, 0.8f * near);
+            flat(at, buffer, FOOT, 10 * PX, color, 0.85f * near);
+            flat(at, buffer, FOOT + 0.004f, 4 * PX, hot, 0.7f * near);
         });
         collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(RING, true),
-                (at, buffer) -> flat(at, buffer, FOOT + 0.008f, 0.46f, color, ring * near));
+                (at, buffer) -> flat(at, buffer, FOOT + 0.008f, 8 * PX, color, ring * near));
     }
 
-    /** The beam itself: three layers narrowing to a point, turned to face the eyes, and thin wisps running up it. */
+    /** The beam itself, turned to face the eyes: three layers that step narrower going up, and dashes running up it. */
     private static void streaks(PoseStack pose, SubmitNodeCollector collector, int color, int hot, float height, float near,
                                 float time, float yaw) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotation(yaw));
-        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(STREAK, true), (at, buffer) -> {
-            blade(at, buffer, 0, FOOT, height * 0.7f, 0.27f, color, 0.4f * near);
-            blade(at, buffer, 0, FOOT, height, 0.11f, color, near);
-            blade(at, buffer, 0, FOOT, height * 0.8f, 0.04f, hot, near);
+        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(PIXEL, true), (at, buffer) -> {
+            int tall = Math.round(height / PX);
+            // Around the streak, then the streak, then its hot middle. Sizes are in pixels.
+            bar(at, buffer, 0, 0, tall * 3 / 10, 5, color, 0.28f * near);
+            bar(at, buffer, 0, tall * 3 / 10, tall * 6 / 10, 3, color, 0.22f * near);
+            bar(at, buffer, 0, 0, tall * 4 / 10, 3, color, 0.8f * near);
+            bar(at, buffer, 0, tall * 4 / 10, tall * 7 / 10, 1, color, 0.85f * near);
+            bar(at, buffer, 0, tall * 7 / 10, tall * 85 / 100, 1, color, 0.55f * near);
+            bar(at, buffer, 0, 0, tall * 55 / 100, 1, hot, near);
+            // The tip breaks up into single pixels.
+            for (int y = tall * 85 / 100 + 1; y < tall; y += 2) bar(at, buffer, 0, y, y + 1, 1, color, 0.4f * near);
             for (int i = 0; i < 4; i++) {
                 float way = Mth.frac(time * (0.016f + 0.003f * i) + i * 0.27f);
-                float x = (i % 2 == 0 ? 1 : -1) * (0.06f + 0.025f * i);
-                float bottom = FOOT + way * height * 0.7f;
-                float shown = Mth.sin(way * Mth.PI) * 0.8f * near;
-                // Pointed at both ends.
-                piece(at, buffer, x, bottom, bottom + 0.25f, 0, 0.012f, hot, 0, shown);
-                piece(at, buffer, x, bottom + 0.25f, bottom + 0.65f, 0.012f, 0, hot, shown, 0);
+                int x = (i % 2 == 0 ? 1 : -1) * (2 + i / 2);
+                int y = (int) (way * tall * 0.7f);
+                float shown = step(Mth.sin(way * Mth.PI)) * 0.65f * near;
+                bar(at, buffer, x, y, y + 3, 1, color, shown);
+                bar(at, buffer, x, y - 3, y, 1, color, shown * 0.45f);
             }
         });
         pose.popPose();
     }
 
-    /** Full at the foot, then thinner and fainter up to nothing. */
-    private static void blade(PoseStack.Pose pose, VertexConsumer buffer, float x, float bottom, float height, float half,
-                              int color, float alpha) {
-        piece(pose, buffer, x, bottom, bottom + 0.12f, half * 0.6f, half, color, alpha * 0.6f, alpha);
-        piece(pose, buffer, x, bottom + 0.12f, bottom + height * 0.45f, half, half * 0.62f, color, alpha, alpha * 0.8f);
-        piece(pose, buffer, x, bottom + height * 0.45f, bottom + height, half * 0.62f, 0, color, alpha * 0.8f, 0);
+    /** An upright bar, so many pixels wide, between two heights in pixels. */
+    private static void bar(PoseStack.Pose pose, VertexConsumer buffer, int across, int bottom, int top, int wide, int color, float alpha) {
+        int tint = ARGB.color((int) (Mth.clamp(alpha, 0, 1) * 255), color);
+        float left = (across - wide / 2f) * PX, right = left + wide * PX;
+        float low = FOOT + Math.max(bottom, 0) * PX, high = FOOT + Math.max(top, 0) * PX;
+        vertex(pose, buffer, left, low, 0, tint, 0, 1);
+        vertex(pose, buffer, right, low, 0, tint, 1, 1);
+        vertex(pose, buffer, right, high, 0, tint, 1, 0);
+        vertex(pose, buffer, left, high, 0, tint, 0, 0);
     }
 
-    private static void piece(PoseStack.Pose pose, VertexConsumer buffer, float x, float bottom, float top, float low,
-                              float high, int color, float lowAlpha, float highAlpha) {
-        int below = ARGB.color((int) (Mth.clamp(lowAlpha, 0, 1) * 255), color);
-        int above = ARGB.color((int) (Mth.clamp(highAlpha, 0, 1) * 255), color);
-        vertex(pose, buffer, x - low, bottom, 0, below, 0, 1);
-        vertex(pose, buffer, x + low, bottom, 0, below, 1, 1);
-        vertex(pose, buffer, x + high, top, 0, above, 1, 0);
-        vertex(pose, buffer, x - high, top, 0, above, 0, 0);
+    /** Fades go in four steps, the way the game's own particles do. */
+    private static float step(float alpha) {
+        return Mth.ceil(Mth.clamp(alpha, 0, 1) * 4) / 4f;
     }
 
     /**
-     * Small points of light drifting up, thick around the foot and fewer higher up. Each one takes a new place
-     * and height every time it starts over, and twinkles on the way.
+     * Square sparks going up, thick around the foot and fewer higher up. Each one takes a new place and height
+     * every time it starts over, and climbs a pixel at a time.
      */
     private static void sparks(PoseStack pose, SubmitNodeCollector collector, int color, int hot, int count, float height,
                                float near, float time, Quaternionf camera) {
         var right = camera.transform(new Vector3f(1, 0, 0));
         var up = camera.transform(new Vector3f(0, 1, 0));
-        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(SPARK, true), (at, buffer) -> {
+        collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(PIXEL, true), (at, buffer) -> {
             for (int i = 0; i < count; i++) {
                 float run = time * (0.012f + 0.016f * random(i, 0)) + random(i, 1);
                 int pass = (int) Math.floor(run);
                 float way = run - pass;
                 float reach = random(i, pass * 3 + 2);
-                float angle = random(i, pass * 3 + 3) * Mth.TWO_PI + time * 0.02f;
+                float angle = random(i, pass * 3 + 3) * Mth.TWO_PI;
                 float wide = (0.07f + 0.36f * random(i, pass * 3 + 4)) * (1 - 0.6f * way);
                 float x = Mth.cos(angle) * wide, z = Mth.sin(angle) * wide;
-                float y = FOOT + way * height * (0.12f + 0.75f * reach * reach);
-                float half = 0.013f + 0.025f * random(i, 5);
-                float twinkle = 0.75f + 0.25f * Mth.sin(time * 0.6f + i * 2.1f);
-                float alpha = Mth.clamp(way * 8, 0, 1) * Mth.clamp((1 - way) * 2.5f, 0, 1) * twinkle * near;
+                float y = FOOT + (int) (way * height * (0.12f + 0.75f * reach * reach) / PX) * PX;
+                // A few big ones among many small.
+                float half = (random(i, 5) < 0.2f ? 0.5f : 0.3f) * PX;
+                float alpha = step(Math.min(way * 8, (1 - way) * 2.5f)) * near;
                 int tint = ARGB.color((int) (alpha * 255), i % 3 == 0 ? hot : color);
                 corner(at, buffer, x, y, z, right, up, -half, -half, tint, 0, 1);
                 corner(at, buffer, x, y, z, right, up, half, -half, tint, 1, 1);
