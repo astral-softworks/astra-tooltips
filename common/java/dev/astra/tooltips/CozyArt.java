@@ -379,6 +379,46 @@ final class CozyArt {
         return rows;
     }
 
+    // Letters free to stand for colors picked in the editor.
+    private static final String SLOTS = "abcdefhijklmnopqrstuvwxyzACFGHIJMNOQRSTUVXYZ90";
+
+    private static int own(Config config, char pixel) {
+        var hex = config.cozyPaints == null ? null : config.cozyPaints.get(String.valueOf(pixel));
+        if (hex == null) return -1;
+        try {
+            return Integer.parseInt(hex, 16) & 0xFFFFFF;
+        } catch (NumberFormatException broken) {
+            return -1;
+        }
+    }
+
+    /** The letter that stands for a picked color. Colors no longer in the drawing give theirs up. */
+    static char letter(Config config, String[] drawing, int color) {
+        if (config.cozyPaints == null) config.cozyPaints = new java.util.LinkedHashMap<>();
+        var used = String.join("", drawing);
+        char free = 0, nearest = 'B';
+        int distance = Integer.MAX_VALUE;
+        for (char slot : SLOTS.toCharArray()) {
+            int held = own(config, slot);
+            if (held == color) return slot;
+            if (used.indexOf(slot) < 0) {
+                if (free == 0 || held < 0 && own(config, free) >= 0) free = slot;
+                continue;
+            }
+            if (held < 0) continue;
+            int r = (held >> 16) - (color >> 16), g = (held >> 8 & 0xFF) - (color >> 8 & 0xFF), b = (held & 0xFF) - (color & 0xFF);
+            int away = r * r + g * g + b * b;
+            if (away < distance) {
+                distance = away;
+                nearest = slot;
+            }
+        }
+        // More colors at once than there are letters: the closest one has to do.
+        if (free == 0) return nearest;
+        config.cozyPaints.put(String.valueOf(free), String.format(java.util.Locale.ROOT, "%06X", color));
+        return free;
+    }
+
     /** The color of a drawing's letter, or -1 for an empty pixel. */
     static int color(Config config, char pixel) {
         int fur = config.color(Cozy.Part.BUDDY);
@@ -391,7 +431,7 @@ final class CozyArt {
             case 'P' -> config.color(Cozy.Part.BLUSH);
             case 'g' -> Painter.mix(config.color(Cozy.Part.BLUSH), outline, 0.4f);
             case 'W' -> 0xFFFFFF;
-            default -> PAINTS.indexOf(pixel) < 0 ? -1 : PAINT[PAINTS.indexOf(pixel)];
+            default -> PAINTS.indexOf(pixel) < 0 ? own(config, pixel) : PAINT[PAINTS.indexOf(pixel)];
         };
     }
 
