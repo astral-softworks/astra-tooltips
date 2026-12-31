@@ -67,6 +67,11 @@ public final class Painter {
 
     private static Element element = Element.NONE;
 
+    /** Whether the panel's element is drawn from painted textures. */
+    private static boolean painted(Config config) {
+        return config.theme == Theme.ASTRA && element == Element.FROST;
+    }
+
     /** Says what the next panel is about, which shapes it. */
     static void about(ItemStack stack) {
         element = Element.of(stack);
@@ -123,7 +128,9 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
-        if (!plain && config.has(Effect.WAVES) && (element != Element.NONE || kind != Kind.COMMON)) {
+        if (!plain && config.has(Effect.WAVES) && painted(config)) {
+            Frost.draw(graphics, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), config.animation ? now % 6283185 / 1000f : 0);
+        } else if (!plain && config.has(Effect.WAVES) && (element != Element.NONE || kind != Kind.COMMON)) {
             var edge = new Mesh(graphics.pose(), area, alpha);
             boolean smooth = config.theme == Theme.ASTRA;
             boolean crested = config.theme == Theme.DUNGEONS || config.theme == Theme.BEDROCK;
@@ -1158,7 +1165,7 @@ public final class Painter {
 
     /** Shapes drifting behind the text, on anything above common or made of something in particular. */
     private void backdrop() {
-        if (!config.has(Effect.WAVES) || element == Element.NONE && kind == Kind.COMMON) return;
+        if (!config.has(Effect.WAVES) || element == Element.NONE && kind == Kind.COMMON || painted(config)) return;
         float time = config.animation ? now % 6283185 / 1000f : 0;
         int tint = element.color == 0 ? color : element.color;
         Backdrop.drift(mesh, config.theme == Theme.ASTRA, element, tint, left, top, right, bottom, round, config.amount, config.opacity(), time);
