@@ -71,6 +71,7 @@ public final class Cozy {
         AXOLOTL("Axolotl"),
         BEAR("Bear"),
         FROG("Frog"),
+        CUSTOM("My drawing"),
         NONE("None");
 
         public final String title;

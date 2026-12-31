@@ -31,6 +31,10 @@ public final class Config {
     public boolean separate = false;
     public boolean enabled = true;
     public boolean reactions = true;
+    public boolean containers = true;
+    public boolean foodInfo = true;
+    // The buddy drawn by hand, one string a row. See CozyArt for what the letters are.
+    public java.util.List<String> cozyDrawing;
     public boolean reveal = true;
     public boolean hotbar = true;
     public HideRarity hideRarity = HideRarity.NOTHING;

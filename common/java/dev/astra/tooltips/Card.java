@@ -54,7 +54,9 @@ public final class Card implements ClientTooltipComponent {
         vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
         var named = Tags.enchantments(stack, rest, config.enchantEffects, vanilla);
-        body = config.statIcons ? Stats.icons(named) : named;
+        var iconed = config.statIcons ? Stats.icons(named) : named;
+        // The hotbar card has no models and keeps to the item itself.
+        body = models ? Contents.add(stack, iconed) : iconed;
         boolean hidden = brief || config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(stack, Kind.of(stack)) : null;
         type = vanilla && !brief ? Tags.type(stack) : null;
@@ -132,6 +134,7 @@ public final class Card implements ClientTooltipComponent {
         boolean plain = !config.icon && config.view() == Config.View.OFF && config.theme != Theme.VANILLA && config.theme != Theme.COZY && config.hideRarity == Config.HideRarity.NOTHING
                 && !(config.theme != Theme.ASTRA && stack.isDamageableItem())
                 && !(config.statIcons && stack.has(DataComponents.ATTRIBUTE_MODIFIERS) && !stack.get(DataComponents.ATTRIBUTE_MODIFIERS).modifiers().isEmpty())
+                && !(models && Contents.has(stack))
                 && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());
         if (plain && total(lines, font) <= limit(config)) return lines;
         return List.of(new Card(stack, List.copyOf(lines), font, config, models, brief));

@@ -1,6 +1,8 @@
 package dev.astra.tooltips;
 
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -37,7 +39,15 @@ public final class CozyScreen extends TabbedScreen {
                     rebuildWidgets();
                 }));
         page.add(palette);
-        row(page, cycle("Buddy", config.cozyBuddy, List.of(Cozy.Buddy.values()), v -> v.title, "A small animal on the card's top edge.", v -> config.cozyBuddy = v));
+        var buddy = cycle("Buddy", config.cozyBuddy, List.of(Cozy.Buddy.values()), v -> v.title, "A small animal on the card's top edge.", v -> config.cozyBuddy = v);
+        buddy.setHeight(ROW);
+        buddy.setWidth(column - 44);
+        var pair = LinearLayout.horizontal().spacing(4);
+        pair.addChild(buddy);
+        pair.addChild(Button.builder(Component.literal("Draw"), v -> minecraft.setScreen(new BuddyScreen(this)))
+                .tooltip(tip("Draw your own buddy, pixel by pixel."))
+                .bounds(0, 0, 40, ROW).build());
+        page.add(pair);
         row(page, cycle("Floaties", config.cozyFloaties, List.of(Cozy.Bits.values()), v -> v.title, "Small shapes drifting up inside the card; Effect strength sets how many.", v -> config.cozyFloaties = v));
         toggle(page, "Round corners", config.cozyRound, null, v -> config.cozyRound = v);
         toggle(page, "Stitches", config.cozyStitched, "A sewn seam inside the frame.", v -> config.cozyStitched = v);

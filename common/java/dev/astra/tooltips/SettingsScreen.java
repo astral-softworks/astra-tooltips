@@ -101,6 +101,8 @@ public final class SettingsScreen extends TabbedScreen {
         var page = new Page("Extras");
         page.add(when(onOff("Buddy reactions", config.reactions, "Cozy's buddy sniffs food, hides from explosives, wears a helmet for armor, cries over a nearly broken item and dozes off.", v -> config.reactions = v),
                 () -> config.enabled && config.theme == Theme.COZY && config.cozyBuddy != Cozy.Buddy.NONE));
+        page.add(enabled(onOff("Box preview", config.containers, "Shows what is inside shulker boxes and other containers you carry.", v -> config.containers = v)));
+        page.add(enabled(onOff("Food info", config.foodInfo, "Hunger and saturation as icons on anything you can eat.", v -> config.foodInfo = v)));
         page.add(when(onOff("First-find burst", config.reveal, "The first time you look at a rare item, its card lights up and throws sparks. Needs Animation.", v -> config.reveal = v),
                 () -> config.enabled && config.animation));
         page.add(when(Button.builder(Component.literal("Forget found items"), v -> Finds.forget())

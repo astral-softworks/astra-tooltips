@@ -295,6 +295,25 @@ public final class Painter {
         };
     }
 
+    /** The empty slots of a container, nine to a row. */
+    static void cells(GuiGraphicsExtractor graphics, int x, int y, int size, int columns, int count) {
+        var theme = Config.get().theme;
+        int color = Tooltips.color();
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 1, columns * size + 2, (count + 8) / 9 * size + 2), Tooltips.alpha());
+        for (int i = 0; i < count; i++) {
+            int left = x + i % 9 * size, top = y + i / 9 * size;
+            switch (theme) {
+                case ASTRA -> round(mesh, left + 0.5f, top + 0.5f, left + size - 0.5f, top + size - 0.5f, 5, argb(mix(color, 0xFFFFFF, 0.55f), 26));
+                case COZY -> CozyArt.tile(mesh, Config.get(), left, top, size, color, false);
+                case JADE -> tile(mesh, left, top, size, size, argb(0x383838, 255), argb(0x1C1C1C, 255));
+                case DUNGEONS -> tile(mesh, left, top, size, size, argb(0x6B645C, 255), argb(0x17141A, 255));
+                case BEDROCK -> tile(mesh, left, top, size, size, argb(mix(color, 0x000000, 0.25f), 255), argb(0x14081F, 255));
+                case VANILLA -> tile(mesh, left, top, size, size, argb(mix(0x201C22, color, 0.3f), 255), argb(0x1A161D, 255));
+            }
+        }
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
     /** Goes behind the item in a bundle. */
     public static void bundleSlot(GuiGraphicsExtractor graphics, int x, int y, boolean selected) {
         var theme = Config.get().theme;

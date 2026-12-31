@@ -121,7 +121,7 @@ final class Tags {
         return Component.translatable("astra_tooltips.type." + type);
     }
 
-    private static String read(ClientTextTooltip line) {
+    static String read(ClientTextTooltip line) {
         var text = new StringBuilder();
         ((TextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
             text.appendCodePoint(point);

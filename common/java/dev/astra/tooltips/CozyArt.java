@@ -338,22 +338,69 @@ final class CozyArt {
         }
     }
 
-    private static void buddy(Mesh mesh, Config config, int x, int top, long now) {
-        var rows = switch (config.cozyBuddy) {
+    static final int DRAWING_WIDTH = 17;
+    static final int DRAWING_HEIGHT = 12;
+    /** Colors of their own for drawings, on top of the ones that follow the palette. */
+    static final String PAINTS = "12345678";
+    private static final int[] PAINT = {0xE5484D, 0xF28C28, 0xF7D154, 0x5DBB63, 0x4C8DF5, 0x9B6BDF, 0xFFFFFF, 0x1B1B1F};
+
+    private static String[] rows(Cozy.Buddy buddy) {
+        return switch (buddy) {
             case CAT -> CAT;
             case BUNNY -> BUNNY;
             case CAPYBARA -> CAPYBARA;
             case AXOLOTL -> AXOLOTL;
             case BEAR -> BEAR;
             case FROG -> FROG;
-            case NONE -> null;
+            case CUSTOM, NONE -> null;
         };
+    }
+
+    /** A ready-made buddy laid out on the drawing grid, to start from. */
+    static java.util.List<String> template(Cozy.Buddy buddy) {
+        var rows = rows(buddy);
+        var result = new java.util.ArrayList<String>();
+        int above = rows == null ? DRAWING_HEIGHT : DRAWING_HEIGHT - rows.length;
+        for (int i = 0; i < above; i++) result.add(".".repeat(DRAWING_WIDTH));
+        if (rows == null) return result;
+        int side = (DRAWING_WIDTH - rows[0].length()) / 2;
+        for (var row : rows) result.add(".".repeat(side) + row + ".".repeat(DRAWING_WIDTH - side - row.length()));
+        return result;
+    }
+
+    /** The saved drawing, made to fit whatever the config file holds. Starts out as the cat. */
+    static String[] drawing(Config config) {
+        if (config.cozyDrawing == null) config.cozyDrawing = template(Cozy.Buddy.CAT);
+        var rows = new String[DRAWING_HEIGHT];
+        for (int i = 0; i < rows.length; i++) {
+            var row = i < config.cozyDrawing.size() && config.cozyDrawing.get(i) != null ? config.cozyDrawing.get(i) : "";
+            rows[i] = (row + ".".repeat(DRAWING_WIDTH)).substring(0, DRAWING_WIDTH);
+        }
+        return rows;
+    }
+
+    /** The color of a drawing's letter, or -1 for an empty pixel. */
+    static int color(Config config, char pixel) {
+        int fur = config.color(Cozy.Part.BUDDY);
+        int outline = config.color(Cozy.Part.OUTLINE);
+        return switch (pixel) {
+            case 'K', 'E' -> outline;
+            case 'B' -> fur;
+            case 'L' -> Painter.mix(fur, 0xFFFFFF, 0.55f);
+            case 'D' -> Painter.mix(fur, outline, 0.3f);
+            case 'P' -> config.color(Cozy.Part.BLUSH);
+            case 'g' -> Painter.mix(config.color(Cozy.Part.BLUSH), outline, 0.4f);
+            case 'W' -> 0xFFFFFF;
+            default -> PAINTS.indexOf(pixel) < 0 ? -1 : PAINT[PAINTS.indexOf(pixel)];
+        };
+    }
+
+    private static void buddy(Mesh mesh, Config config, int x, int top, long now) {
+        var rows = config.cozyBuddy == Cozy.Buddy.CUSTOM ? drawing(config) : rows(config.cozyBuddy);
         if (rows == null) return;
         // The last two rows are the paws, which hang over the rim. Wider buddies stay centred on the same spot.
         int y = top - (rows.length - 2);
         x -= (rows[0].length() - 15) / 2;
-        int fur = config.color(Cozy.Part.BUDDY);
-        int outline = config.color(Cozy.Part.OUTLINE);
         var feeling = Reactions.feeling();
         var mood = feeling.mood();
         long beat = config.animation ? now : 0;
@@ -376,23 +423,15 @@ final class CozyArt {
                 char pixel = rows[row].charAt(column);
                 // Tall eyes shut to their lower line, one pixel eyes turn into a soft crease.
                 if (blink && (pixel == 'E' || pixel == 'W')) {
-                    boolean above = "EW".indexOf(rows[row - 1].charAt(column)) >= 0;
-                    pixel = rows[row + 1].charAt(column) == 'E' ? 'B' : above ? 'K' : 'D';
+                    boolean above = row > 0 && "EW".indexOf(rows[row - 1].charAt(column)) >= 0;
+                    boolean below = row + 1 < rows.length && rows[row + 1].charAt(column) == 'E';
+                    pixel = below ? 'B' : above ? 'K' : 'D';
                 }
-                int color = switch (pixel) {
-                    case 'K', 'E' -> outline;
-                    case 'B' -> fur;
-                    case 'L' -> Painter.mix(fur, 0xFFFFFF, 0.55f);
-                    case 'D' -> Painter.mix(fur, outline, 0.3f);
-                    case 'P' -> config.color(Cozy.Part.BLUSH);
-                    case 'g' -> Painter.mix(config.color(Cozy.Part.BLUSH), outline, 0.4f);
-                    case 'W' -> 0xFFFFFF;
-                    default -> -1;
-                };
+                int color = color(config, pixel);
                 if (color >= 0) mesh.rect(x + column, py, x + column + 1, py + 1, argb(color, 255));
             }
         }
-        if (feeling.helmet() >= 0) helmet(mesh, config, x + (rows[0].length() - HELMET[0].length()) / 2, y + duck + crown(config.cozyBuddy) - 1, feeling.helmet());
+        if (feeling.helmet() >= 0) helmet(mesh, config, x + (rows[0].length() - HELMET[0].length()) / 2, y + duck + crown(config.cozyBuddy, rows) - 1, feeling.helmet());
         if (mood == Reactions.Mood.CRY) tears(mesh, rows, x, y, beat);
         if (mood == Reactions.Mood.HIDE) picture(mesh, BANG, x - 4, top - 9, argb(0xFF6B5E, 255));
         if (feeling.asleep()) {
@@ -415,7 +454,14 @@ final class CozyArt {
     }
 
     /** The row where the top of the head is, under the ears. */
-    private static int crown(Cozy.Buddy buddy) {
+    private static int crown(Cozy.Buddy buddy, String[] rows) {
+        if (buddy == Cozy.Buddy.CUSTOM) {
+            // The first row wide enough to be a head rather than ears.
+            for (int row = 0; row < rows.length; row++) {
+                if (rows[row].chars().filter(v -> v != '.').count() >= 7) return row;
+            }
+            return 2;
+        }
         return switch (buddy) {
             case BUNNY -> 4;
             case CAPYBARA -> 3;
@@ -442,6 +488,7 @@ final class CozyArt {
     private static void tears(Mesh mesh, String[] rows, int x, int y, long beat) {
         int eyes = eyes(rows);
         int first = rows[eyes].indexOf('E'), last = rows[eyes].lastIndexOf('E');
+        if (first < 0) return;
         for (int column : new int[]{first, last}) {
             int fall = (int) (beat / 130 % 4) + (column == first ? 0 : 2);
             int drop = y + eyes + 1 + fall % 4;
