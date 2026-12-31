@@ -95,6 +95,15 @@ final class CozyArt {
             ".KKK.......KKK.",
     };
 
+    private static final String[] HELMET = {
+            "..KKKKKKK..",
+            ".KMLLMMMMK.",
+            "KMLMMMMMMMK",
+            "KDDDDDDDDDK",
+            "K.........K",
+    };
+    private static final String[] SNORE = {"###", ".#.", "###"};
+    private static final String[] BANG = {"##", "##", "##", "..", "##"};
     private static final String[] HEART = {".#.#.", "#####", "#####", ".###.", "..#.."};
     private static final String[] STAR = {"..#..", "..#..", "#####", "..#..", "..#.."};
     private static final String[] LEAF = {"...##", ".####", "####.", "###..", "#...."};
@@ -345,9 +354,24 @@ final class CozyArt {
         x -= (rows[0].length() - 15) / 2;
         int fur = config.color(Cozy.Part.BUDDY);
         int outline = config.color(Cozy.Part.OUTLINE);
-        // Blinks every few seconds.
-        boolean blink = config.animation && now % 3800 < 150;
+        var feeling = Reactions.feeling();
+        var mood = feeling.mood();
+        long beat = config.animation ? now : 0;
+        // Eyes stay shut while asleep or crying, and otherwise blink every few seconds.
+        boolean blink = feeling.asleep() || mood == Reactions.Mood.CRY || config.animation && now % 3800 < 150;
+        int eyes = eyes(rows);
+        int duck = 0;
+        if (mood == Reactions.Mood.HIDE) {
+            // Ducks until only its ears and eyes show over the rim, and shivers there.
+            duck = Math.round(Math.max(0, rows.length - 4 - eyes) * (config.animation ? Mth.clamp(feeling.age() / 220f, 0, 1) : 1));
+            if (beat / 90 % 2 == 1) x++;
+        }
+        // Sniffing is a quick double bob.
+        if (mood == Reactions.Mood.SNIFF && !feeling.asleep() && beat % 1300 < 600 && beat % 300 < 150) y++;
         for (int row = 0; row < rows.length; row++) {
+            boolean paws = row >= rows.length - 2;
+            int py = y + row + (paws ? 0 : duck);
+            if (!paws && duck > 0 && py >= top) continue;
             for (int column = 0; column < rows[row].length(); column++) {
                 char pixel = rows[row].charAt(column);
                 // Tall eyes shut to their lower line, one pixel eyes turn into a soft crease.
@@ -365,8 +389,64 @@ final class CozyArt {
                     case 'W' -> 0xFFFFFF;
                     default -> -1;
                 };
+                if (color >= 0) mesh.rect(x + column, py, x + column + 1, py + 1, argb(color, 255));
+            }
+        }
+        if (feeling.helmet() >= 0) helmet(mesh, config, x + (rows[0].length() - HELMET[0].length()) / 2, y + duck + crown(config.cozyBuddy) - 1, feeling.helmet());
+        if (mood == Reactions.Mood.CRY) tears(mesh, rows, x, y, beat);
+        if (mood == Reactions.Mood.HIDE) picture(mesh, BANG, x - 4, top - 9, argb(0xFF6B5E, 255));
+        if (feeling.asleep()) {
+            for (int i = 0; i < 2; i++) {
+                float rise = (beat % 2400 / 2400f + i * 0.5f) % 1;
+                picture(mesh, SNORE, x - 3 - Math.round(rise * 5), y + 3 - Math.round(rise * 9), argb(config.color(Cozy.Part.TITLE), (int) (255 * (1 - rise * rise))));
+            }
+        } else if (mood == Reactions.Mood.SNIFF) {
+            float rise = beat % 1600 / 1600f;
+            picture(mesh, HEART, x - 6, top - 7 - Math.round(rise * 6), argb(config.color(Cozy.Part.BLUSH), (int) (255 * (1 - rise * rise))));
+        }
+    }
+
+    /** The lowest row with an eye in it. */
+    private static int eyes(String[] rows) {
+        for (int row = rows.length - 1; row > 0; row--) {
+            if (rows[row].indexOf('E') >= 0) return row;
+        }
+        return rows.length / 2;
+    }
+
+    /** The row where the top of the head is, under the ears. */
+    private static int crown(Cozy.Buddy buddy) {
+        return switch (buddy) {
+            case BUNNY -> 4;
+            case CAPYBARA -> 3;
+            case FROG -> 1;
+            default -> 2;
+        };
+    }
+
+    private static void helmet(Mesh mesh, Config config, int x, int y, int metal) {
+        for (int row = 0; row < HELMET.length; row++) {
+            for (int column = 0; column < HELMET[row].length(); column++) {
+                int color = switch (HELMET[row].charAt(column)) {
+                    case 'K' -> config.color(Cozy.Part.OUTLINE);
+                    case 'M' -> metal;
+                    case 'L' -> Painter.mix(metal, 0xFFFFFF, 0.55f);
+                    case 'D' -> Painter.mix(metal, 0x000000, 0.25f);
+                    default -> -1;
+                };
                 if (color >= 0) mesh.rect(x + column, y + row, x + column + 1, y + row + 1, argb(color, 255));
             }
+        }
+    }
+
+    private static void tears(Mesh mesh, String[] rows, int x, int y, long beat) {
+        int eyes = eyes(rows);
+        int first = rows[eyes].indexOf('E'), last = rows[eyes].lastIndexOf('E');
+        for (int column : new int[]{first, last}) {
+            int fall = (int) (beat / 130 % 4) + (column == first ? 0 : 2);
+            int drop = y + eyes + 1 + fall % 4;
+            mesh.rect(x + column, y + eyes + 1, x + column + 1, y + eyes + 2, argb(0x9BD8FF, 255));
+            mesh.rect(x + column, drop, x + column + 1, drop + 2, argb(0x6FC3FF, 255));
         }
     }
 

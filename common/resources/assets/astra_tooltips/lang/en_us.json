@@ -10,5 +10,6 @@
   "astra_tooltips.type.food": "Food",
   "astra_tooltips.type.block": "Block",
   "astra_tooltips.type.item": "Item",
-  "astra_tooltips.rarity.legendary": "Legendary"
+  "astra_tooltips.rarity.legendary": "Legendary",
+  "astra_tooltips.first_find": "First find!"
 }

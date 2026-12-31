@@ -24,6 +24,9 @@ public final class Tooltips {
     // Long enough to cross an empty slot without losing the tooltip.
     private static final float LINGER = 90;
     static final float SWAP = 190;
+    private static final float REVEAL = 800;
+    // How long the card keeps saying that the item is new.
+    private static final long NEW = 2600;
     private static final float HALFWAY = 0.4f;
 
     static final float RIPPLE = 850;
@@ -81,6 +84,8 @@ public final class Tooltips {
     private static float scrollLimit;
     private static long time;
     private static long changed;
+    // When a first find started to turn over, or zero for an item seen before.
+    private static long revealed;
 
     private static boolean shown;
     private static boolean closing;
@@ -137,6 +142,20 @@ public final class Tooltips {
 
     static int headShift() {
         return pushed ? headShift : 0;
+    }
+
+    /** A first find shows the back of its card until it is halfway round. */
+    static boolean veiled() {
+        return pushed && !old && revealed != 0 && time - revealed < REVEAL / 2;
+    }
+
+    static boolean newFind() {
+        return pushed && !old && !closing && revealed != 0 && time - revealed >= REVEAL / 2 && time - revealed < NEW;
+    }
+
+    private static float turned() {
+        if (revealed == 0 || time - revealed >= REVEAL) return 1;
+        return Math.max(0.04f, Math.abs(Mth.cos(Mth.PI * (time - revealed) / REVEAL)));
     }
 
     public static boolean closing() {
@@ -303,7 +322,7 @@ public final class Tooltips {
         float centerY = y + currentHeight / 2;
         graphics.pose().pushMatrix();
         graphics.pose().translate(moveX + centerX, moveY + centerY);
-        graphics.pose().scale(scale, scale);
+        graphics.pose().scale(scale * turned(), scale);
         graphics.pose().translate(-centerX, -centerY);
         pushed = true;
 
@@ -354,6 +373,10 @@ public final class Tooltips {
     }
 
     private static void panels(GuiGraphicsExtractor graphics, Card card, Kind kind, boolean foil, int x, int y, float width, float height, int full, float alpha, long now) {
+        if (card != null) {
+            Reactions.look(card.stack(), Math.max(0, age()));
+            Wear.look(card.stack());
+        }
         int focusX = card == null ? 10 : card.focusX();
         int focusY = card == null ? 10 : card.focusY();
         if (card != null && card.split() > 0) {
@@ -371,6 +394,8 @@ public final class Tooltips {
             if (card != null && card.staged()) Painter.stage();
             Painter.draw(graphics, kind, foil, color(), x, y, width, height, focusX, focusY, alpha, now);
         }
+        Reactions.forget();
+        Wear.forget();
     }
 
     static final class Look {
@@ -400,6 +425,8 @@ public final class Tooltips {
         boolean savedPushed = pushed, savedClosing = closing;
         int savedShift = headShift, savedGap = pastGap;
         float savedInk = ink, savedSwap = swap, savedPast = pastInk;
+        long savedReveal = revealed;
+        revealed = 0;
         headShift = 0;
         pastGap = 0;
         swap = look.swap;
@@ -438,6 +465,7 @@ public final class Tooltips {
         layer(graphics, lines, font, x, y, width, height, (centered ? center - width / 2f : left) - x, top - y, false);
         if (resizing) Mesh.unclip(graphics);
 
+        revealed = savedReveal;
         ripples = saved;
         color = savedColor;
         oldColor = savedOld;
@@ -491,7 +519,12 @@ public final class Tooltips {
             changed = time + popDelay();
             solid = before.lines().getFirst() instanceof Card v && v.solid();
         }
-        if (different || !visible) ripple();
+        if (different || !visible) {
+            ripple();
+            boolean card = content != null && content.lines().getFirst() instanceof Card;
+            revealed = card && Config.get().reveal && Config.get().animation && Minecraft.getInstance().level != null && Finds.first(stack) ? time : 0;
+            if (revealed != 0) changed = time + (long) (REVEAL / 2);
+        }
         float share = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
         float wiggle = stack.isDamageableItem() ? 1 : 0;
         float keep = Config.get().animation ? (float) Math.exp(-Math.min(delta, 120) / 110) : 0;

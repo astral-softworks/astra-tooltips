@@ -110,6 +110,7 @@ public final class Painter {
                 painter = cozy;
             }
         }
+        Wear.draw(mesh, x - padX, y - padY, Math.round(x + width) + padX, Math.round(y + height) + padY);
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
         head = -1;
         bare = false;

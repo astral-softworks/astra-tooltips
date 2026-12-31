@@ -16,7 +16,7 @@ import java.util.Map;
 
 public final class Config {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger("Astra Tooltips");
+    static final Logger LOGGER = LoggerFactory.getLogger("Astra Tooltips");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Config instance;
 
@@ -30,6 +30,9 @@ public final class Config {
     public boolean flat = false;
     public boolean separate = false;
     public boolean enabled = true;
+    public boolean reactions = true;
+    public boolean cracks = true;
+    public boolean reveal = true;
     public boolean hotbar = true;
     public HideRarity hideRarity = HideRarity.NOTHING;
     public float maxHeight = 0.5f;
