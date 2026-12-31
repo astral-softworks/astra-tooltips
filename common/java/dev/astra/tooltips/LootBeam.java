@@ -15,7 +15,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Quaternionf;
 
@@ -38,13 +40,19 @@ public final class LootBeam {
         /** How far above the item's feet the ground it rests on looks to be. */
         float astra$ground();
 
-        void astra$beam(Kind kind, boolean runes, float ground);
+        /** How far behind the item there is room for the beam to stand, in blocks. */
+        float astra$behind();
+
+        void astra$beam(Kind kind, boolean runes, float ground, float behind);
     }
 
     private static final float FOOT = 0.03f;
     // How much nearer the eyes the beam and its particles count as being, in blocks. Blocks beside or behind
     // them then can't cut into them, while anything really in front still hides them.
     private static final float PULL = 0.7f;
+    // The beam stands this far behind its item, and up to this height keeps its real depth so the item covers it.
+    private static final float BEHIND = 0.32f;
+    private static final float ITEM_TOP = 0.75f;
     // How long the beam takes to show up when an item drops, in ticks.
     private static final float FADE = 12;
 
@@ -87,6 +95,23 @@ public final class LootBeam {
         if (shape.isEmpty()) return 0;
         float above = (float) (at.getY() + shape.max(net.minecraft.core.Direction.Axis.Y) - item.getY());
         return above > 0 && above < 0.6f ? above : 0;
+    }
+
+    /** Room behind the item, or none when a wall is there and would swallow the foot of the beam. */
+    public static float behind(ItemEntity item) {
+        var eyes = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        var away = item.position().subtract(eyes).multiply(1, 0, 1).normalize().scale(BEHIND);
+        var at = net.minecraft.core.BlockPos.containing(item.position().add(away).add(0, 0.35, 0));
+        return item.level().getBlockState(at).getCollisionShape(item.level(), at).isEmpty() ? BEHIND : 0;
+    }
+
+    /** The color to outline the item in, or 0 for none. Never for an item out of sight, which would show through walls. */
+    public static int outline(ItemEntity item, Kind kind) {
+        var eyes = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        var middle = item.position().add(0, 0.3, 0);
+        if (middle.distanceToSqr(eyes) > GONE * GONE) return 0;
+        var hit = item.level().clip(new ClipContext(eyes, middle, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, item));
+        return hit.getType() == HitResult.Type.MISS ? 0xFF000000 | Config.get().color(kind) : 0;
     }
 
     private static Identifier light(String name) {
@@ -135,7 +160,7 @@ public final class LootBeam {
         };
     }
 
-    public static void submit(PoseStack pose, Kind kind, boolean runes, float ground, float age, float phase,
+    public static void submit(PoseStack pose, Kind kind, boolean runes, float ground, float behind, float age, float phase,
                               Vec3 toEyes, Quaternionf camera) {
         var config = Config.get();
         int color = config.color(kind) & 0xFFFFFF;
@@ -151,17 +176,25 @@ public final class LootBeam {
         float pulse = 1 + (moving ? 0.1f * Mth.sin(time * 0.12f) : 0);
         float height = height(kind);
 
+        float yaw = (float) Mth.atan2(toEyes.x, toEyes.z);
         pose.pushPose();
-        pose.translate(0, ground, 0);
+        // The pool sits where the beam comes down.
+        pose.translate(-Mth.sin(yaw) * behind, ground, -Mth.cos(yaw) * behind);
         ground(pose, color, bright, pulse, near);
         pose.popPose();
 
         // Drawn in the same place on the screen, only nearer: everything shrinks towards the eyes.
         float closer = Math.max(0.4f, 1 - PULL / Math.max((float) toEyes.length(), 0.001f));
         pose.pushPose();
-        pose.translate(toEyes.x * (1 - closer), toEyes.y * (1 - closer), toEyes.z * (1 - closer));
+        pose.translate(-Mth.sin(yaw) * behind, 0, -Mth.cos(yaw) * behind);
+        // The foot keeps its real place, so the item is drawn over it. Higher up it is pulled nearer like the rest.
+        float split = behind > 0 ? ITEM_TOP : 0;
+        if (split > 0) shaft(pose, color, bright, height, pulse, near, yaw, 0, split);
+        // Seen from the eyes, which have moved along with the beam's own place.
+        double eyeX = toEyes.x + Mth.sin(yaw) * behind, eyeZ = toEyes.z + Mth.cos(yaw) * behind;
+        pose.translate(eyeX * (1 - closer), toEyes.y * (1 - closer), eyeZ * (1 - closer));
         pose.scale(closer, closer, closer);
-        shaft(pose, color, bright, height, pulse, near, (float) Mth.atan2(toEyes.x, toEyes.z));
+        shaft(pose, color, bright, height, pulse, near, yaw, split, height);
 
         switch (kind) {
             case EPIC, ANCIENT, LEGENDARY -> {
@@ -187,35 +220,49 @@ public final class LootBeam {
         });
     }
 
-    /** A shaft of light narrowing to a point, turned to face the eyes: a wide haze, the beam and a hot core. */
+    /** A shaft of light narrowing to a point, turned to face the eyes: the beam and a wide haze around it. */
     private static void shaft(PoseStack pose, int color, int bright, float height, float pulse,
-                              float near, float yaw) {
+                              float near, float yaw, float from, float to) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotation(yaw));
         later(pose, RenderTypes.beaconBeam(STREAK, true), (at, buffer) -> {
-            blade(at, buffer, height * 0.75f, 0.34f * pulse, color, 0.45f * near);
-            blade(at, buffer, height, 0.13f * pulse, color, near);
-            blade(at, buffer, height * 0.8f, 0.045f, bright, near);
+            blade(at, buffer, height * 0.75f, 0.34f * pulse, color, 0.45f * near, from, to);
+            // One soft body of light: a separate thin core shows as a smeared line inside it.
+            blade(at, buffer, height, 0.13f * pulse, Painter.mix(color, bright, 0.4f), near, from, to);
         });
         pose.popPose();
     }
 
-    /** Full just above the item, then thinner and fainter up to nothing. */
-    private static void blade(PoseStack.Pose pose, VertexConsumer buffer, float height, float half, int color, float alpha) {
-        // Faint where it passes over the item, so the item itself stays easy to make out.
-        piece(pose, buffer, FOOT, FOOT + 0.6f, half * 0.6f, half, color, alpha * 0.25f, alpha);
-        piece(pose, buffer, FOOT + 0.6f, FOOT + height * 0.45f, half, half * 0.62f, color, alpha, alpha * 0.8f);
-        piece(pose, buffer, FOOT + height * 0.45f, FOOT + height, half * 0.62f, 0, color, alpha * 0.8f, 0);
+    /** Widest just above the ground, then thinner and fainter up to nothing. Only the stretch asked for is drawn. */
+    private static void blade(PoseStack.Pose pose, VertexConsumer buffer, float height, float half, int color, float alpha,
+                              float from, float to) {
+        float[] ups = {0, 0.3f, 0.6f, height * 0.45f, height};
+        float[] halves = {half * 0.6f, half * 0.8f, half, half * 0.62f, 0};
+        // Rises out of the pool of light without a cut off end.
+        float[] alphas = {0, alpha * 0.8f, alpha, alpha * 0.8f, 0};
+        for (int i = 0; i < 4; i++) {
+            float bottom = Math.max(ups[i], from), top = Math.min(ups[i + 1], to);
+            if (top <= bottom) continue;
+            float low = (bottom - ups[i]) / (ups[i + 1] - ups[i]), high = (top - ups[i]) / (ups[i + 1] - ups[i]);
+            piece(pose, buffer, FOOT + bottom, FOOT + top, Mth.lerp(low, halves[i], halves[i + 1]), Mth.lerp(high, halves[i], halves[i + 1]),
+                    color, Mth.lerp(low, alphas[i], alphas[i + 1]), Mth.lerp(high, alphas[i], alphas[i + 1]));
+        }
     }
+
+    // A tapered quad bends its texture along the diagonal, which shows as a smeared line. Narrow strips hide that.
+    private static final int STRIPS = 10;
 
     private static void piece(PoseStack.Pose pose, VertexConsumer buffer, float bottom, float top, float low, float high,
                               int color, float lowAlpha, float highAlpha) {
         int below = ARGB.color((int) (Mth.clamp(lowAlpha, 0, 1) * 255), color);
         int above = ARGB.color((int) (Mth.clamp(highAlpha, 0, 1) * 255), color);
-        vertex(pose, buffer, -low, bottom, 0, below, 0, 1);
-        vertex(pose, buffer, low, bottom, 0, below, 1, 1);
-        vertex(pose, buffer, high, top, 0, above, 1, 0);
-        vertex(pose, buffer, -high, top, 0, above, 0, 0);
+        for (int i = 0; i < STRIPS; i++) {
+            float u = i / (float) STRIPS, next = (i + 1) / (float) STRIPS;
+            vertex(pose, buffer, low * (u * 2 - 1), bottom, 0, below, u, 1);
+            vertex(pose, buffer, low * (next * 2 - 1), bottom, 0, below, next, 1);
+            vertex(pose, buffer, high * (next * 2 - 1), top, 0, above, next, 0);
+            vertex(pose, buffer, high * (u * 2 - 1), top, 0, above, u, 0);
+        }
     }
 
     /** A particle with its own light around it. */
