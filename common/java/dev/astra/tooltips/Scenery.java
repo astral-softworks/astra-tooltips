@@ -57,14 +57,14 @@ final class Scenery {
     }
 
     /** What sits on the card and drifts across it, under the text. */
-    static void over(GuiGraphicsExtractor graphics, Element element, float left, float top, float right, float bottom, int accent, float alpha, float time) {
+    static void over(GuiGraphicsExtractor graphics, Element element, float left, float top, float right, float bottom, float alpha, float time) {
         int x0 = Math.round(left), y0 = Math.round(top), x1 = Math.round(right), y1 = Math.round(bottom);
         switch (element) {
             case FROST -> frost(graphics, x0, y0, x1, y1, alpha, time);
             case FIRE -> fire(graphics, x0, y0, x1, y1, alpha, time);
             case WATER -> water(graphics, x0, y0, x1, y1, alpha, time);
             case NATURE -> nature(graphics, x0, y0, x1, y1, alpha, time);
-            case ENDER -> ender(graphics, x0, y0, x1, y1, accent, alpha, time);
+            case ENDER -> ender(graphics, x0, y0, x1, y1, alpha, time);
             case CURSE -> curse(graphics, x0, y0, x1, y1, alpha, time);
             default -> {
             }
@@ -144,8 +144,10 @@ final class Scenery {
         }
     }
 
-    private static void ender(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int accent, float alpha, float time) {
-        // Portal dust drawn in from the rim, in the card's own color so it belongs to it. The middle stays clear for the text.
+    private static void ender(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
+        // The card itself turns the dark of the End, so purple belongs on it whatever its rank; the frame keeps the rank's color.
+        graphics.fillGradient(left + 3, top + 3, right - 3, bottom - 3, tint(0x140A24, alpha * 0.55f), tint(0x3A1466, alpha * 0.7f));
+        // Portal dust drawn in from the rim. The middle stays clear for the text.
         int wide = right - left - 10, tall = bottom - top - 10;
         if (wide <= 0 || tall <= 0) return;
         int count = Mth.clamp((wide + tall) / 11, 8, 22);
@@ -163,7 +165,7 @@ final class Scenery {
             int px = Math.round(x + inX * in + inY * curl), py = Math.round(y + inY * in + inX * curl);
             // Each shrinks through the game's dust frames as it goes.
             var art = DUST[Mth.clamp((int) ((1 - way) * 6) + (noise(i, 6) < 0.35f ? 2 : 0), 1, DUST.length - 1)];
-            int color = noise(i, 7) < 0.6f ? Painter.mix(accent, 0xFFFFFF, 0.3f) : accent;
+            int color = noise(i, 7) < 0.6f ? 0xD873FF : 0x9B3DF0;
             sprite(graphics, art, px - 4, py - 4, 8, color, edges(way) * alpha * 0.9f);
         }
     }

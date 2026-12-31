@@ -136,7 +136,7 @@ public final class Painter {
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         // Portal dust rings the card itself, not the room beside the item tab above an Enhanced Vanilla one.
         float body = element == Element.ENDER && config.theme == Theme.VANILLA ? painter.top : y - padY;
-        if (!plain && scenery) Scenery.over(graphics, element, x - padX, body, x + width + padX, y + height + padY, color, alpha * config.opacity(), seconds);
+        if (!plain && scenery) Scenery.over(graphics, element, x - padX, body, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         element = Element.NONE;
         stars = 0;
@@ -1033,7 +1033,8 @@ public final class Painter {
         int width = head > 30 ? head + 2 : head;
         float x = center - width / 2f;
         int line = argb(color, panel(255));
-        int back = argb(mix(0x1B1C24, color, 0.14f), panel(250));
+        // An ender item's tab is as dark and purple as the card under it.
+        int back = argb(element == Element.ENDER && Config.get().has(Effect.WAVES) ? 0x221038 : mix(0x1B1C24, color, 0.14f), panel(250));
         mesh.rect(x + 3, y - 1, x + width - 3, y, outline);
         mesh.rect(x + 3, y + head, x + width - 3, y + head + 1, outline);
         for (int row = 0; row < head; row++) {
