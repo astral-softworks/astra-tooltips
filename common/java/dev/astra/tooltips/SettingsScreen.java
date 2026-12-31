@@ -68,7 +68,7 @@ public final class SettingsScreen extends TabbedScreen {
                 () -> config.enabled && config.animation));
         page.add(effect("Glow", Effect.GLOW, "Colored light along the inside of the card's frame."));
         page.add(effect("Particles", Effect.WAVES, "Snow, motes or stars behind the text, with a matching trim. Follows rarity."));
-        page.add(effect("Sparkles", Effect.SPARKLES, "Minecraft's glitter around the card of items above common, more the rarer they are."));
+        page.add(effect("Sparkles", Effect.SPARKLES, "Glitter around the card and the item of items above common, more the rarer they are."));
         page.add(effect("Light rays", Effect.RAYS, "Soft beams behind rare, epic and enchanted items, with a flash as the card opens."));
         page.add(effect("Shimmer", Effect.SHIMMER, config.theme == Theme.ASTRA
                 ? "Enchanted items only: their glow moves more, or without Glow a band of light sweeps across."

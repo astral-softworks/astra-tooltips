@@ -25,15 +25,14 @@ final class Backdrop {
     private Backdrop() {
     }
 
-    /** Draws the drifting art inside the card, with lines of light behind anything that glints. Time is in seconds, and strength is 1 as the card comes. */
-    static void drift(Mesh mesh, Kind kind, boolean foil, int color, float left, float top, float right, float bottom,
-                      float focusX, float focusY, float round, float amount, float strength, float time) {
+    /** Draws the drifting art inside the card. Time is in seconds, and strength is 1 as the card comes. */
+    static void drift(Mesh mesh, boolean smooth, Kind kind, int color, float left, float top, float right, float bottom,
+                      float round, float amount, float strength, float time) {
         float width = right - left, height = bottom - top;
         // Motes are tiny, so it takes more of them.
         float share = kind == Kind.EPIC || kind == Kind.UNCOMMON ? 420 : 620;
         int count = Mth.clamp(Math.round(width * height / share * Math.min(amount, 2)), 7, 44);
         int light = Painter.mix(color, 0xFFFFFF, 0.45f);
-        if (foil || kind == Kind.ENCHANTED) rays(mesh, light, left + 1, top + 1, right - 1, bottom - 1, focusX, focusY, strength, time);
         float inset = Math.max(2, round / 2);
         for (int i = 0; i < count; i++) {
             float near = noise(i, 1);
@@ -84,25 +83,65 @@ final class Backdrop {
             // Fades in and out at the edges, and the stars come and go where they are.
             float fade = Math.min(1, Math.min(way, 1 - way) * 7);
             if (kind == Kind.ENCHANTED) fade *= 0.35f + 0.65f * (0.5f + 0.5f * Mth.sin(time * (1.2f + near) + i * 2.1f));
-            stamp(mesh, art, x, y, light, (int) (alpha * fade * strength), false);
+            int shade = (int) (alpha * fade * strength);
+            if (smooth) soft(mesh, kind, near, x + wide / 2f, y + tall / 2f, light, shade, time * 0.3f + i);
+            else stamp(mesh, art, x, y, light, shade, false);
         }
     }
 
-    /** Faint lines of light that turn slowly around the item and reach across the card. */
-    private static void rays(Mesh mesh, int color, float left, float top, float right, float bottom, float x, float y, float strength, float time) {
-        x = Mth.clamp(x, left + 1, right - 1);
-        y = Mth.clamp(y, top + 1, bottom - 1);
-        for (int i = 0; i < 11; i++) {
-            float angle = i * Mth.TWO_PI / 11 + noise(i, 9) * 0.3f + time * 0.05f;
-            float dx = Mth.cos(angle), dy = Mth.sin(angle);
-            float across = dx > 0 ? (right - x) / dx : dx < 0 ? (left - x) / dx : 9999;
-            float down = dy > 0 ? (bottom - y) / dy : dy < 0 ? (top - y) / dy : 9999;
-            float reach = Math.min(across, down);
-            if (reach < 12) continue;
-            float ex = x + dx * reach, ey = y + dy * reach;
-            float nx = -dy * 0.35f, ny = dx * 0.35f;
-            int near = Painter.argb(color, (int) (85 * strength)), far = Painter.argb(color, (int) (12 * strength));
-            mesh.quad(x + nx, y + ny, near, x - nx, y - ny, near, ex - nx, ey - ny, far, ex + nx, ey + ny, far);
+    /** The same weather without any pixels, for Astra: flakes, orbs and stars of light with soft edges. */
+    private static void soft(Mesh mesh, Kind kind, float near, float x, float y, int color, int alpha, float turn) {
+        switch (kind) {
+            case RARE -> {
+                if (near > 0.45f) flake(mesh, x, y, 1.6f + near * 2.2f, color, alpha, turn);
+                else orb(mesh, x, y, 0.8f + near * 1.5f, color, alpha);
+            }
+            case ENCHANTED -> star(mesh, x, y, 1.2f + near * 3, color, alpha);
+            case CURSED -> {
+                orb(mesh, x, y, 0.9f + near * 1.6f, color, alpha);
+                // A tail under each, as they rise.
+                float wide = 0.5f + near * 0.4f;
+                mesh.triangle(x - wide, y, Painter.argb(color, alpha / 2), x + wide, y, Painter.argb(color, alpha / 2), x, y + 3 + near * 4, Painter.argb(color, 0));
+            }
+            // A few are large and faint, as if out of focus.
+            default -> orb(mesh, x, y, near > 0.75f ? 2.5f + near * 2 : 0.8f + near * 1.8f, color, near > 0.75f ? alpha * 2 / 3 : alpha);
+        }
+    }
+
+    /** A round of light, brightest in the middle. */
+    static void orb(Mesh mesh, float x, float y, float radius, int color, int alpha) {
+        if (alpha <= 3 || radius <= 0.1f) return;
+        int heart = Painter.argb(color, alpha), body = Painter.argb(color, alpha * 2 / 3), edge = Painter.argb(color, 0);
+        float inner = radius * 0.55f;
+        for (int i = 0; i < 12; i++) {
+            float a = i * Mth.TWO_PI / 12, c = (i + 1) * Mth.TWO_PI / 12;
+            float ax = Mth.cos(a), ay = Mth.sin(a), cx = Mth.cos(c), cy = Mth.sin(c);
+            mesh.triangle(x, y, heart, x + ax * inner, y + ay * inner, body, x + cx * inner, y + cy * inner, body);
+            mesh.quad(x + ax * inner, y + ay * inner, body, x + ax * radius, y + ay * radius, edge,
+                    x + cx * radius, y + cy * radius, edge, x + cx * inner, y + cy * inner, body);
+        }
+    }
+
+    /** A four pointed glint with thin tapering arms over a little glow. */
+    static void star(Mesh mesh, float x, float y, float radius, int color, int alpha) {
+        if (alpha <= 3 || radius <= 0.3f) return;
+        orb(mesh, x, y, radius * 0.75f, color, alpha / 2);
+        int white = Painter.argb(Painter.mix(color, 0xFFFFFF, 0.6f), alpha), tip = Painter.argb(color, 0);
+        float wide = Math.max(0.35f, radius * 0.17f);
+        mesh.triangle(x, y - radius, tip, x - wide, y, white, x + wide, y, white);
+        mesh.triangle(x, y + radius, tip, x + wide, y, white, x - wide, y, white);
+        mesh.triangle(x - radius, y, tip, x, y + wide, white, x, y - wide, white);
+        mesh.triangle(x + radius, y, tip, x, y - wide, white, x, y + wide, white);
+    }
+
+    private static void flake(Mesh mesh, float x, float y, float radius, int color, int alpha, float turn) {
+        if (alpha <= 3) return;
+        orb(mesh, x, y, radius * 0.6f, color, alpha / 2);
+        int full = Painter.argb(color, alpha), tip = Painter.argb(color, alpha / 4);
+        for (int i = 0; i < 6; i++) {
+            float angle = turn + i * Mth.TWO_PI / 6;
+            float dx = Mth.cos(angle), dy = Mth.sin(angle), nx = -dy * 0.3f, ny = dx * 0.3f;
+            mesh.quad(x + nx, y + ny, full, x - nx, y - ny, full, x + dx * radius - nx, y + dy * radius - ny, tip, x + dx * radius + nx, y + dy * radius + ny, tip);
         }
     }
 

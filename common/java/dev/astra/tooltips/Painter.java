@@ -115,7 +115,7 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
-        if (!plain && config.has(Effect.WAVES) && kind != Kind.COMMON) {
+        if (!plain && config.theme != Theme.ASTRA && config.has(Effect.WAVES) && kind != Kind.COMMON) {
             var edge = new Mesh(graphics.pose(), area, alpha);
             boolean crested = config.theme == Theme.DUNGEONS || config.theme == Theme.BEDROCK;
             Backdrop.trim(edge, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, crested ? 19 : 0, (int) (190 * config.opacity()));
@@ -138,17 +138,8 @@ public final class Painter {
         if (config.theme == Theme.JADE && color == Theme.JADE.color(kind)) color = Theme.ASTRA.color(kind);
         var painter = new Painter(mesh, config, kind, false, color, left, top, right, bottom, x, y, now);
         painter.rays();
+        painter.twinkles();
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
-        // A few more close around the item itself.
-        int count = Math.min(5, glints(config, kind, false));
-        for (int i = 0; i < count; i++) {
-            float time = noise(i, 32);
-            if (config.animation) time += now % 100000000 / (1200 + noise(i, 31) * 900);
-            long seed = (long) time * 13 + i;
-            float angle = (i + noise(seed, 33)) / count * Mth.TWO_PI;
-            float reach = 10 + noise(seed, 34) * 5;
-            glint(graphics, color, x + Mth.cos(angle) * reach, y + Mth.sin(angle) * reach, time - (long) time, noise(seed, 35) * 0.5f, alpha);
-        }
     }
 
     public static void divider(GuiGraphicsExtractor graphics, int x, int y, int width, int color, float alpha) {
@@ -496,6 +487,12 @@ public final class Painter {
     /** One twinkle centered on a point, over a soft light of its own. Only the bigger ones open into a star. */
     private static void glint(GuiGraphicsExtractor graphics, int color, float x, float y, float phase, float size, float alpha) {
         float open = Mth.sin(phase * Mth.PI);
+        if (Config.get().theme == Theme.ASTRA) {
+            var mesh = new Mesh(graphics.pose(), new ScreenRectangle((int) x - 8, (int) y - 8, 17, 17), alpha);
+            Backdrop.star(mesh, x, y, (2.5f + 3.5f * size) * open, mix(color, 0xFFFFFF, 0.65f), (int) (255 * Math.min(1, open * 2)));
+            ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+            return;
+        }
         int frame = open > 0.65f && size > 0.3f ? 2 : open > 0.3f ? 1 : 0;
         graphics.pose().pushMatrix();
         // The art's middle pixel is its fifth, not its corner between four.
@@ -856,6 +853,32 @@ public final class Painter {
         }
     }
 
+    /** Little stars that come and go around the item. */
+    private void twinkles() {
+        if (!config.has(Effect.SPARKLES) || kind.sparkles == 0) return;
+        for (int i = 0; i < 7; i++) {
+            float time = noise(i, 32);
+            if (config.animation) time += now % 100000000 / (900 + noise(i, 31) * 900);
+            long cycle = (long) time;
+            float phase = time - cycle;
+            float angle = noise(cycle * 13 + i, 33) * Mth.TWO_PI;
+            float reach = 10 + noise(cycle * 13 + i, 34) * 5;
+            int x = (int) Mth.clamp(focusX + Mth.cos(angle) * reach, left + 3, right - 4);
+            int y = (int) Mth.clamp(focusY + Mth.sin(angle) * reach, Math.min(top + 3, focusY - 16), bottom - 4);
+            float fade = Mth.sin(phase * Mth.PI);
+            if (config.theme == Theme.ASTRA) {
+                Backdrop.star(mesh, x + 0.5f, y + 0.5f, 1.5f + 2.5f * fade, mix(color, 0xFFFFFF, 0.6f), (int) (255 * fade));
+                continue;
+            }
+            int arm = argb(mix(color, 0xFFFFFF, 0.45f), (int) (150 * fade));
+            if (fade > 0.55f) {
+                mesh.rect(x - 1, y, x + 2, y + 1, arm);
+                mesh.rect(x, y - 1, x + 1, y + 2, arm);
+            }
+            mesh.rect(x, y, x + 1, y + 1, argb(mix(color, 0xFFFFFF, 0.85f), (int) (255 * fade)));
+        }
+    }
+
     private void gild(int corner, int middle) {
         float cx = (left + right) / 2;
         float cy = (top + bottom) / 2;
@@ -958,6 +981,7 @@ public final class Painter {
             focusX = center;
             focusY = head > 0 ? origin + head / 2f : top + 1;
             rays();
+            twinkles();
         }
         if (bare || right - left < 40) return;
         if (head <= 0) stamp(CRESTS[tier], center, top - 4);
@@ -1025,6 +1049,7 @@ public final class Painter {
         if (config.theme != Theme.ASTRA || !config.has(Effect.GLOW)) shimmer();
         if (stage && (bare || config.theme != Theme.VANILLA)) {
             rays();
+            twinkles();
         }
         left = fromLeft;
         top = fromTop;
@@ -1124,7 +1149,7 @@ public final class Painter {
     private void backdrop() {
         if (!config.has(Effect.WAVES) || kind == Kind.COMMON) return;
         float time = config.animation ? now % 6283185 / 1000f : 0;
-        Backdrop.drift(mesh, kind, foil, color, left, top, right, bottom, focusX, focusY, round, config.amount, config.opacity(), time);
+        Backdrop.drift(mesh, config.theme == Theme.ASTRA, kind, color, left, top, right, bottom, round, config.amount, config.opacity(), time);
     }
 
     private void glow(float strength, float reach) {
