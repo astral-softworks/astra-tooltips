@@ -17,7 +17,7 @@ public abstract class BeamCullMixin {
     @Inject(method = "getBoundingBoxForCulling", at = @At("RETURN"), cancellable = true)
     private void astra$tall(Entity entity, CallbackInfoReturnable<AABB> info) {
         if (entity instanceof ItemEntity item && LootBeam.kind(item.getItem()) != null) {
-            info.setReturnValue(info.getReturnValue().expandTowards(0, 4.2, 0).inflate(1, 0, 1));
+            info.setReturnValue(info.getReturnValue().expandTowards(0, LootBeam.HEIGHT, 0).inflate(1, 0, 1));
         }
     }
 }
