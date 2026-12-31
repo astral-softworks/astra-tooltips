@@ -28,6 +28,9 @@ public final class Card implements ClientTooltipComponent {
     private static final boolean CENTRED_ELSEWHERE =
             Card.class.getClassLoader().getResource("com/anthonyhilyard/legendarytooltips/LegendaryTooltips.class") != null;
 
+    // What a ground label adds after the name, for the themes that write the name themselves.
+    static String more = "";
+
     private final ItemStack stack;
     private final ClientTooltipComponent title;
     private final List<ClientTooltipComponent> body;
@@ -69,8 +72,8 @@ public final class Card implements ClientTooltipComponent {
         if (vanilla && Kind.of(stack) != Kind.COMMON) ink = Painter.mix(config.color(Kind.of(stack)), 0xFFFFFF, 0.2f);
         int tint = ink;
         title = vanilla || cozy
-                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().withStyle(style -> style.withColor(tint)).getVisualOrderText())
-                : CENTRED_ELSEWHERE ? ClientTooltipComponent.create(stack.getStyledHoverName().getVisualOrderText()) : lines.getFirst();
+                ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).withStyle(style -> style.withColor(tint)).getVisualOrderText())
+                : CENTRED_ELSEWHERE ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).getVisualOrderText()) : lines.getFirst();
         var view = config.view();
         solid = models && (view == Config.View.MODEL || view == Config.View.SPLIT) && Preview.has(stack);
         icon = !vanilla && config.icon;
