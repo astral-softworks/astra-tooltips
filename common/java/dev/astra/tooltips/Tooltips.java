@@ -368,7 +368,6 @@ public final class Tooltips {
     private static void panels(GuiGraphicsExtractor graphics, Card card, Kind kind, boolean foil, int x, int y, float width, float height, int full, float alpha, long now) {
         if (card != null) {
             Reactions.look(card.stack(), Math.max(0, age()));
-            Wear.look(card.stack());
         }
         int focusX = card == null ? 10 : card.focusX();
         int focusY = card == null ? 10 : card.focusY();
@@ -388,7 +387,6 @@ public final class Tooltips {
             Painter.draw(graphics, kind, foil, color(), x, y, width, height, focusX, focusY, alpha, now);
         }
         Reactions.forget();
-        Wear.forget();
     }
 
     static final class Look {

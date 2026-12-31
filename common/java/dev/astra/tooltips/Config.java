@@ -31,7 +31,6 @@ public final class Config {
     public boolean separate = false;
     public boolean enabled = true;
     public boolean reactions = true;
-    public boolean cracks = true;
     public boolean reveal = true;
     public boolean hotbar = true;
     public HideRarity hideRarity = HideRarity.NOTHING;

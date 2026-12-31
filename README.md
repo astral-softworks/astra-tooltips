@@ -8,7 +8,6 @@ Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
 - Effects by rarity, each switchable in every theme: glow, waves of color, sparkles, light rays, shimmer on enchanted items
 - A card above the hotbar when you switch items (hold Shift for more)
 - Cozy's buddy reacts to the item: sniffs food, hides from TNT, wears a helmet for armor, cries over a nearly broken tool and dozes off
-- Card frames crack as tools and armor wear down, and are whole again once repaired
 - A rare item lights up and throws sparks the first time you look at it
 - Enchantment names act out what they do, letter by letter in real pixels: Fire Aspect burns, Sharpness gets sliced, Protection shrugs off a hit. All 43 vanilla enchantments have their own animation, and enchantments from other mods get a color of their own
 - Item icon, rarity line and a 3D preview for armor, elytra and animal gear
