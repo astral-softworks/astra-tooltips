@@ -28,7 +28,7 @@ public final class Card implements ClientTooltipComponent {
     private static final boolean CENTRED_ELSEWHERE =
             Card.class.getClassLoader().getResource("com/anthonyhilyard/legendarytooltips/LegendaryTooltips.class") != null;
 
-    // What a ground label adds after the name, for the themes that write the name themselves.
+    // What the card over a dropped item adds after the name, for the themes that write the name themselves.
     static String more = "";
 
     private final ItemStack stack;
