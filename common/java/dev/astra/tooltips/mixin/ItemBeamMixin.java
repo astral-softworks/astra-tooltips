@@ -24,7 +24,7 @@ public abstract class ItemBeamMixin {
     @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"))
     private void astra$beam(ItemEntityRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo info) {
         var kind = ((LootBeam.Holder) state).astra$kind();
-        if (kind != null) LootBeam.submit(pose, collector, kind, ((LootBeam.Holder) state).astra$runes(),
+        if (kind != null) LootBeam.submit(pose, kind, ((LootBeam.Holder) state).astra$runes(),
                 ((LootBeam.Holder) state).astra$ground(), state.ageInTicks, state.bobOffset,
                 camera.pos.subtract(state.x, state.y, state.z), camera.orientation);
     }
