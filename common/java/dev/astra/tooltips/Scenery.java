@@ -145,17 +145,27 @@ final class Scenery {
     }
 
     private static void ender(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        // Like around an Enderman: the game's portal dust, drawn in toward a few spots and gone.
-        int count = count(left, top, right, bottom, 300);
+        // A purple light along the foot of the card, and portal dust drawn in from its rim. The middle stays clear for the text.
+        graphics.fillGradient(left + 2, bottom - 14, right - 2, bottom - 2, 0x008A2BE2, tint(0x8A2BE2, alpha * 0.3f));
+        int wide = right - left - 10, tall = bottom - top - 10;
+        if (wide <= 0 || tall <= 0) return;
+        int count = Mth.clamp((wide + tall) / 11, 8, 22);
         for (int i = 0; i < count; i++) {
-            float way = way(i, time, 14, bottom - top);
-            int x = drift(i, left, right, time, 0), y = top + 6 + (int) (noise(i, 8) * Math.max(1, bottom - top - 12));
-            float angle = noise(i, 4) * Mth.TWO_PI + way * 1.5f;
-            float reach = (1 - way * way) * (6 + noise(i, 5) * 8);
-            int px = Mth.clamp(x + (int) (Mth.cos(angle) * reach), left + 4, right - 4);
-            int py = Mth.clamp(y + (int) (Mth.sin(angle) * reach), top + 4, bottom - 4);
-            int color = noise(i, 7) < 0.5f ? 0xE079FA : 0x8A2BE2;
-            sprite(graphics, DUST[(int) (noise(i, 6) * DUST.length)], px - 4, py - 4, 8, color, edges(way) * alpha * 0.9f);
+            float way = Mth.frac(noise(i, 2) + time * (0.22f + noise(i, 1) * 0.16f));
+            // Spread evenly round the rim, so that no two clump together.
+            float round = Mth.frac((i + noise(i, 3) * 0.6f) / count) * (wide + tall) * 2;
+            float x, y, inX = 0, inY = 0;
+            if (round < wide) { x = left + 5 + round; y = top + 4; inY = 1; }
+            else if (round < wide + tall) { x = right - 4; y = top + 5 + round - wide; inX = -1; }
+            else if (round < wide * 2 + tall) { x = right - 5 - (round - wide - tall); y = bottom - 4; inY = -1; }
+            else { x = left + 4; y = bottom - 5 - (round - wide * 2 - tall); inX = 1; }
+            // Slow to leave the rim and quicker at the end, on a slight curl.
+            float in = way * way * 7, curl = Mth.sin(way * Mth.PI) * 3 * (noise(i, 4) - 0.5f) * 2;
+            int px = Math.round(x + inX * in + inY * curl), py = Math.round(y + inY * in + inX * curl);
+            // Each shrinks through the game's dust frames as it goes.
+            var art = DUST[Mth.clamp((int) ((1 - way) * 6) + (noise(i, 6) < 0.35f ? 2 : 0), 1, DUST.length - 1)];
+            int color = noise(i, 7) < 0.6f ? 0xC768F5 : 0x8A2BE2;
+            sprite(graphics, art, px - 4, py - 4, 8, color, edges(way) * alpha * 0.9f);
         }
     }
 

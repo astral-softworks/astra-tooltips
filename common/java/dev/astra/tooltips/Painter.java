@@ -134,7 +134,9 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
-        if (!plain && scenery) Scenery.over(graphics, element, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
+        // Portal dust rings the card itself, not the room beside the item tab above an Enhanced Vanilla one.
+        float body = element == Element.ENDER && config.theme == Theme.VANILLA ? painter.top : y - padY;
+        if (!plain && scenery) Scenery.over(graphics, element, x - padX, body, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         element = Element.NONE;
         stars = 0;
