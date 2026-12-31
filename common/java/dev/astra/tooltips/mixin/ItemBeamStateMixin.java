@@ -16,11 +16,11 @@ public abstract class ItemBeamStateMixin implements LootBeam.Holder {
     private boolean astra$runes;
 
     @Unique
-    private boolean astra$seen;
+    private float astra$ground;
 
     @Override
-    public boolean astra$seen() {
-        return astra$seen;
+    public float astra$ground() {
+        return astra$ground;
     }
 
     @Override
@@ -34,8 +34,8 @@ public abstract class ItemBeamStateMixin implements LootBeam.Holder {
     }
 
     @Override
-    public void astra$beam(Kind kind, boolean runes, boolean seen) {
-        astra$seen = seen;
+    public void astra$beam(Kind kind, boolean runes, float ground) {
+        astra$ground = ground;
         astra$kind = kind;
         astra$runes = runes;
     }

@@ -1,35 +1,22 @@
 package dev.astra.tooltips;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import dev.astra.tooltips.mixin.PipelineAccessor;
-import dev.astra.tooltips.mixin.RenderTypeInvoker;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Quaternionf;
 
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * The loot beam over a rare item lying around: a glowing streak of light in the color of its rarity over a soft
@@ -44,13 +31,16 @@ public final class LootBeam {
         /** Whether the item carries enchantments, which circle it as enchanting table letters. */
         boolean astra$runes();
 
-        /** Whether the eyes have a clear line to it. */
-        boolean astra$seen();
+        /** How far above the item's feet the ground it rests on looks to be. */
+        float astra$ground();
 
-        void astra$beam(Kind kind, boolean runes, boolean seen);
+        void astra$beam(Kind kind, boolean runes, float ground);
     }
 
     private static final float FOOT = 0.03f;
+    // How much nearer the eyes the beam and its particles count as being, in blocks. Blocks beside or behind
+    // them then can't cut into them, while anything really in front still hides them.
+    private static final float PULL = 0.7f;
     // How long the beam takes to show up when an item drops, in ticks.
     private static final float FADE = 12;
 
@@ -60,45 +50,19 @@ public final class LootBeam {
     private static final Identifier[] GLYPHS = letters();
     private static final Identifier[] SKULLS = {particle("raid_omen")};
 
-    // The same light once more, only where something stands in front of it.
-    private static final Map<Identifier, RenderType> BEHIND = new HashMap<>();
-    private static RenderPipeline behindPipeline;
-
     // The beam fades away between these two distances from the eyes, in blocks.
     private static final float FADES = 10;
     private static final float GONE = 14;
 
     private LootBeam() {}
 
-    private static RenderType behind(Identifier texture) {
-        if (behindPipeline == null) {
-            behindPipeline = RenderPipeline.builder(PipelineAccessor.astra$beamSnippet())
-                    .withLocation(Identifier.fromNamespaceAndPath("astra_tooltips", "pipeline/beam_behind"))
-                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                    .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN, false))
-                    .build();
-        }
-        return BEHIND.computeIfAbsent(texture, v -> RenderTypeInvoker.astra$create("astra_beam_behind",
-                RenderSetup.builder(behindPipeline).withTexture("Sampler0", v).sortOnUpload().createRenderSetup()));
-    }
-
-    /**
-     * Whether nothing but trees, plants and the like stand between the eyes and the item. Then none of them may
-     * cut into its light. Walls and hills still hide it.
-     */
-    public static boolean seen(ItemEntity item) {
-        var eye = Minecraft.getInstance().gameRenderer.getMainCamera().position();
-        var level = item.level();
-        for (double up = 0.2; up <= 0.8; up += 0.3) {
-            var to = item.position().add(0, up, 0);
-            if (to.distanceToSqr(eye) > GONE * GONE) return false;
-            boolean hidden = BlockGetter.traverseBlocks(eye, to, level, (world, at) -> {
-                var block = world.getBlockState(at);
-                return block.isSolidRender() && !block.is(BlockTags.LOGS) ? Boolean.TRUE : null;
-            }, world -> Boolean.FALSE);
-            if (!hidden) return true;
-        }
-        return false;
+    /** Snow and the like look taller than what an item rests on, and would bury the pool of light. */
+    public static float ground(ItemEntity item) {
+        var at = item.blockPosition();
+        var shape = item.level().getBlockState(at).getShape(item.level(), at, CollisionContext.empty());
+        if (shape.isEmpty()) return 0;
+        float above = (float) (at.getY() + shape.max(net.minecraft.core.Direction.Axis.Y) - item.getY());
+        return above > 0 && above < 0.6f ? above : 0;
     }
 
     private static Identifier light(String name) {
@@ -145,7 +109,7 @@ public final class LootBeam {
         };
     }
 
-    public static void submit(PoseStack pose, SubmitNodeCollector collector, Kind kind, boolean runes, boolean seen, float age, float phase,
+    public static void submit(PoseStack pose, SubmitNodeCollector collector, Kind kind, boolean runes, float ground, float age, float phase,
                               Vec3 toEyes, Quaternionf camera) {
         var config = Config.get();
         int color = config.color(kind) & 0xFFFFFF;
@@ -161,29 +125,36 @@ public final class LootBeam {
         float pulse = 1 + (moving ? 0.1f * Mth.sin(time * 0.12f) : 0);
         float height = height(kind);
 
-        ground(pose, collector, color, bright, pulse, near, seen);
-        shaft(pose, collector, color, bright, height, pulse, near, (float) Mth.atan2(toEyes.x, toEyes.z), seen);
+        pose.pushPose();
+        pose.translate(0, ground, 0);
+        ground(pose, collector, color, bright, pulse, near);
+        pose.popPose();
+
+        // Drawn in the same place on the screen, only nearer: everything shrinks towards the eyes.
+        float closer = Math.max(0.4f, 1 - PULL / Math.max((float) toEyes.length(), 0.001f));
+        pose.pushPose();
+        pose.translate(toEyes.x * (1 - closer), toEyes.y * (1 - closer), toEyes.z * (1 - closer));
+        pose.scale(closer, closer, closer);
+        shaft(pose, collector, color, bright, height, pulse, near, (float) Mth.atan2(toEyes.x, toEyes.z));
 
         switch (kind) {
             case EPIC -> {
-                helix(pose, collector, SPARKLES, bright, 2, 7, height, 0.34f, 0.13f, 0.18f, 0.012f, time, near, color, camera, seen);
+                helix(pose, collector, SPARKLES, bright, 2, 7, height, 0.34f, 0.13f, 0.18f, 0.012f, time, near, color, camera);
                 // A star beats at the top.
-                icon(pose, collector, SPARKLES[7], 0, height * 0.78f, 0, 0.2f * pulse, bright, color, 0.9f * near, camera, seen);
+                icon(pose, collector, SPARKLES[7], 0, height * 0.78f, 0, 0.2f * pulse, bright, color, 0.9f * near, camera);
             }
-            case CURSED -> helix(pose, collector, SKULLS, 0xFFFFFF, 1, 5, height, 0.34f, -0.07f, 0.15f, 0.008f, time, near, color, camera, seen);
+            case CURSED -> helix(pose, collector, SKULLS, 0xFFFFFF, 1, 5, height, 0.34f, -0.07f, 0.15f, 0.008f, time, near, color, camera);
             default -> {
                 // Enchanted things get the letters, everything else sparkles.
-                if (!runes) helix(pose, collector, SPARKLES, bright, 1, 8, height, 0.3f, 0.11f, 0.16f, 0.010f, time, near, color, camera, seen);
+                if (!runes) helix(pose, collector, SPARKLES, bright, 1, 8, height, 0.3f, 0.11f, 0.16f, 0.010f, time, near, color, camera);
             }
         }
-        if (runes && kind != Kind.CURSED) helix(pose, collector, GLYPHS, bright, 2, 5, height, 0.42f, 0.09f, 0.15f, 0.007f, time, near, color, camera, seen);
+        if (runes && kind != Kind.CURSED) helix(pose, collector, GLYPHS, bright, 2, 5, height, 0.42f, 0.09f, 0.15f, 0.007f, time, near, color, camera);
+        pose.popPose();
     }
 
     /** A soft pool of light under the item, hot in the middle. */
-    private static void ground(PoseStack pose, SubmitNodeCollector collector, int color, int bright, float pulse, float near,
-                               boolean seen) {
-        // Snow and the like lie over the ground the item rests on.
-        if (seen) collector.submitCustomGeometry(pose, behind(GLOW), (at, buffer) -> flat(at, buffer, FOOT, 0.85f * pulse, color, 0.55f * near));
+    private static void ground(PoseStack pose, SubmitNodeCollector collector, int color, int bright, float pulse, float near) {
         collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(GLOW, true), (at, buffer) -> {
             flat(at, buffer, FOOT, 0.85f * pulse, color, 0.9f * near);
             flat(at, buffer, FOOT + 0.004f, 0.36f, bright, 0.85f * near);
@@ -192,7 +163,7 @@ public final class LootBeam {
 
     /** A shaft of light narrowing to a point, turned to face the eyes: a wide haze, the beam and a hot core. */
     private static void shaft(PoseStack pose, SubmitNodeCollector collector, int color, int bright, float height, float pulse,
-                              float near, float yaw, boolean seen) {
+                              float near, float yaw) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotation(yaw));
         collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(STREAK, true), (at, buffer) -> {
@@ -200,24 +171,14 @@ public final class LootBeam {
             blade(at, buffer, height, 0.13f * pulse, color, near);
             blade(at, buffer, height * 0.8f, 0.045f, bright, near);
         });
-        if (seen) collector.submitCustomGeometry(pose, behind(STREAK), (at, buffer) -> {
-            above(at, buffer, height * 0.75f, 0.34f * pulse, color, 0.45f * near);
-            above(at, buffer, height, 0.13f * pulse, color, near);
-            above(at, buffer, height * 0.8f, 0.045f, bright, near);
-        });
         pose.popPose();
     }
 
-    /** The part of a blade over the item itself, so the item isn't painted over. */
-    private static void above(PoseStack.Pose pose, VertexConsumer buffer, float height, float half, int color, float alpha) {
-        piece(pose, buffer, FOOT + 0.6f, FOOT + height * 0.45f, half * 0.95f, half * 0.62f, color, alpha, alpha * 0.8f);
-        piece(pose, buffer, FOOT + height * 0.45f, FOOT + height, half * 0.62f, 0, color, alpha * 0.8f, 0);
-    }
-
-    /** Full at the foot, then thinner and fainter up to nothing. */
+    /** Full just above the item, then thinner and fainter up to nothing. */
     private static void blade(PoseStack.Pose pose, VertexConsumer buffer, float height, float half, int color, float alpha) {
-        piece(pose, buffer, FOOT, FOOT + 0.12f, half * 0.6f, half, color, alpha * 0.6f, alpha);
-        piece(pose, buffer, FOOT + 0.12f, FOOT + height * 0.45f, half, half * 0.62f, color, alpha, alpha * 0.8f);
+        // Faint where it passes over the item, so the item itself stays easy to make out.
+        piece(pose, buffer, FOOT, FOOT + 0.6f, half * 0.6f, half, color, alpha * 0.25f, alpha);
+        piece(pose, buffer, FOOT + 0.6f, FOOT + height * 0.45f, half, half * 0.62f, color, alpha, alpha * 0.8f);
         piece(pose, buffer, FOOT + height * 0.45f, FOOT + height, half * 0.62f, 0, color, alpha * 0.8f, 0);
     }
 
@@ -233,10 +194,9 @@ public final class LootBeam {
 
     /** A particle with its own light around it. */
     private static void icon(PoseStack pose, SubmitNodeCollector collector, Identifier art, float x, float y, float z,
-                             float size, int color, int glow, float alpha, Quaternionf camera,
-                             boolean seen) {
-        sprite(pose, collector, GLOW, x, y, z, size * 2.4f, glow, alpha * 0.55f, camera, seen);
-        sprite(pose, collector, art, x, y, z, size, color, alpha, camera, seen);
+                             float size, int color, int glow, float alpha, Quaternionf camera) {
+        sprite(pose, collector, GLOW, x, y, z, size * 2.4f, glow, alpha * 0.55f, camera);
+        sprite(pose, collector, art, x, y, z, size, color, alpha, camera);
     }
 
     /**
@@ -245,7 +205,7 @@ public final class LootBeam {
      */
     private static void helix(PoseStack pose, SubmitNodeCollector collector, Identifier[] art, int color, int strands, int each,
                               float height, float radius, float turn, float size, float speed, float time, float near,
-                              int glow, Quaternionf camera, boolean seen) {
+                              int glow, Quaternionf camera) {
         if (height < 0.3f) return;
         for (int strand = 0; strand < strands; strand++) {
             for (int i = 0; i < each; i++) {
@@ -260,14 +220,14 @@ public final class LootBeam {
                         : art == SPARKLES ? art[art.length - 1 - (int) (way * (art.length - 1))]
                         : art[(int) (way * (art.length - 1))];
                 icon(pose, collector, frame, Mth.cos(angle) * wide, 0.15f + up * height * 0.85f, Mth.sin(angle) * wide,
-                        size * (0.6f + 0.4f * shown), color, glow, shown * near, camera, seen);
+                        size * (0.6f + 0.4f * shown), color, glow, shown * near, camera);
             }
         }
     }
 
     /** A particle that always faces the eyes. */
     private static void sprite(PoseStack pose, SubmitNodeCollector collector, Identifier art, float x, float y, float z,
-                               float size, int color, float alpha, Quaternionf camera, boolean seen) {
+                               float size, int color, float alpha, Quaternionf camera) {
         if (alpha <= 0.02f) return;
         pose.pushPose();
         pose.translate(x, y, z);
@@ -281,7 +241,6 @@ public final class LootBeam {
             vertex(at, buffer, -half, half, 0, tint, 0, 0);
         };
         collector.submitCustomGeometry(pose, RenderTypes.beaconBeam(art, true), quad);
-        if (seen) collector.submitCustomGeometry(pose, behind(art), quad);
         pose.popPose();
     }
 
