@@ -1,6 +1,7 @@
 package dev.astra.tooltips;
 
 import dev.astra.tooltips.mixin.GraphicsAccessor;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -64,6 +65,13 @@ public final class Painter {
         bare = true;
     }
 
+    private static Element element = Element.NONE;
+
+    /** Says what the next panel is about, which shapes it. */
+    static void about(ItemStack stack) {
+        element = Element.of(stack);
+    }
+
     /** The room between the contents and the panel's sides. */
     static int padX() {
         var config = Config.get();
@@ -115,13 +123,16 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
-        if (!plain && config.theme != Theme.ASTRA && config.has(Effect.WAVES) && kind != Kind.COMMON) {
+        if (!plain && config.has(Effect.WAVES) && (element != Element.NONE || kind != Kind.COMMON)) {
             var edge = new Mesh(graphics.pose(), area, alpha);
+            boolean smooth = config.theme == Theme.ASTRA;
             boolean crested = config.theme == Theme.DUNGEONS || config.theme == Theme.BEDROCK;
-            Backdrop.trim(edge, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, crested ? 19 : 0, (int) (190 * config.opacity()));
+            Backdrop.trim(edge, smooth, element, element.color == 0 ? color : element.color, x - padX, y - padY, x + width + padX, y + height + padY,
+                    crested ? 19 : 0, config.theme == Theme.BEDROCK ? 19 : 0, smooth ? Math.min(10, (height + padY * 2) / 2) : 0, (int) (200 * config.opacity()), config.animation ? now % 6283185 / 1000f : 0);
             ((GraphicsAccessor) graphics).astra$state().addGuiElement(edge);
         }
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
+        element = Element.NONE;
     }
 
     public static void slot(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
@@ -1145,11 +1156,12 @@ public final class Painter {
         };
     }
 
-    /** Pixel art drifting behind the text, on items above common. */
+    /** Shapes drifting behind the text, on anything above common or made of something in particular. */
     private void backdrop() {
-        if (!config.has(Effect.WAVES) || kind == Kind.COMMON) return;
+        if (!config.has(Effect.WAVES) || element == Element.NONE && kind == Kind.COMMON) return;
         float time = config.animation ? now % 6283185 / 1000f : 0;
-        Backdrop.drift(mesh, config.theme == Theme.ASTRA, kind, color, left, top, right, bottom, round, config.amount, config.opacity(), time);
+        int tint = element.color == 0 ? color : element.color;
+        Backdrop.drift(mesh, config.theme == Theme.ASTRA, element, tint, left, top, right, bottom, round, config.amount, config.opacity(), time);
     }
 
     private void glow(float strength, float reach) {

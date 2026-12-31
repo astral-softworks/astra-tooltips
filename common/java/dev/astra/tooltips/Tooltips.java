@@ -311,6 +311,7 @@ public final class Tooltips {
             // Above the text of the card it opens from.
             if (depth > 1) graphics.nextStratum();
             Painter.bare();
+            Painter.about(stack);
             Painter.draw(graphics, kind, Kind.foil(stack), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, pushed ? alpha() : 1, now);
             return;
         }
@@ -413,6 +414,7 @@ public final class Tooltips {
         }
         int focusX = card == null ? 10 : card.focusX();
         int focusY = card == null ? 10 : card.focusY();
+        var about = card != null ? card.stack() : stack();
         if (card != null && card.split() > 0) {
             int split = card.split();
             float box = height - (full - card.modelHeight());
@@ -420,12 +422,15 @@ public final class Tooltips {
             int lift = Config.get().theme == Theme.VANILLA ? 3 : 0;
             Painter.bare();
             Painter.stage();
+            Painter.about(about);
             Painter.draw(graphics, kind, foil, color(), x, y - lift, card.modelWidth(), box + lift, card.modelWidth() / 2, card.modelHeight() / 2, alpha, now);
             if (lift > 0) Painter.shape(0);
+            Painter.about(about);
             Painter.draw(graphics, kind, foil, color(), x + split, y, width - split, body, 10, 10, alpha, now);
         } else {
             if (card != null) Painter.shape(Math.max(0, card.head() + headShift));
             if (card != null && card.staged()) Painter.stage();
+            Painter.about(about);
             Painter.draw(graphics, kind, foil, color(), x, y, width, height, focusX, focusY, alpha, now);
         }
         Reactions.forget();

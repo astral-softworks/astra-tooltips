@@ -45,6 +45,7 @@ public final class JadePanel {
         var kind = Kind.of(stack);
         int across = Math.round(width) - 2 * INSET - 1, down = Math.round(height) - 2 * INSET - 1;
         Painter.bare();
+        Painter.about(stack);
         Painter.draw(graphics, kind, false, config.color(kind), Math.round(x) + INSET, Math.round(y) + INSET, across, down,
                 across / 2, down / 2, Math.min(1, alpha / USUAL_ALPHA), Util.getMillis());
         return true;
