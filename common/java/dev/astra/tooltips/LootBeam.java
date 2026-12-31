@@ -1,9 +1,18 @@
 package dev.astra.tooltips;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.astra.tooltips.mixin.PipelineAccessor;
+import dev.astra.tooltips.mixin.RenderTypeInvoker;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -41,7 +50,23 @@ public final class LootBeam {
     private static final Identifier[] GLYPHS = letters();
     private static final Identifier[] SKULLS = {particle("raid_omen")};
 
+    // The shaft once more, only where something stands in front of it, so it can be found behind trees and hills.
+    private static RenderType behind;
+
     private LootBeam() {}
+
+    private static RenderType behind() {
+        if (behind == null) {
+            var pipeline = RenderPipeline.builder(PipelineAccessor.astra$beamSnippet())
+                    .withLocation(Identifier.fromNamespaceAndPath("astra_tooltips", "pipeline/beam_behind"))
+                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                    .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN, false))
+                    .build();
+            behind = RenderTypeInvoker.astra$create("astra_beam_behind",
+                    RenderSetup.builder(pipeline).withTexture("Sampler0", STREAK).sortOnUpload().createRenderSetup());
+        }
+        return behind;
+    }
 
     private static Identifier light(String name) {
         return Identifier.fromNamespaceAndPath("astra_tooltips", "textures/loot/" + name + ".png");
@@ -136,6 +161,10 @@ public final class LootBeam {
             blade(at, buffer, height * 0.75f, 0.34f * pulse, color, 0.45f * near);
             blade(at, buffer, height, 0.13f * pulse, color, near);
             blade(at, buffer, height * 0.8f, 0.045f, bright, near);
+        });
+        collector.submitCustomGeometry(pose, behind(), (at, buffer) -> {
+            blade(at, buffer, height, 0.13f * pulse, color, 0.6f * near);
+            blade(at, buffer, height * 0.8f, 0.045f, bright, 0.5f * near);
         });
         pose.popPose();
     }

@@ -3,13 +3,14 @@ package dev.astra.tooltips;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -128,9 +129,12 @@ public final class LootCard {
         var stack = card.stack;
         var more = card.count > 1 ? " x" + card.count : "";
         var text = new ArrayList<ClientTooltipComponent>();
-        for (var line : Screen.getTooltipFromItem(minecraft, stack)) {
-            var shown = text.isEmpty() ? line.copy().append(Component.literal(more)) : line;
-            text.add(ClientTooltipComponent.create(shown.getVisualOrderText()));
+        // Only what decides whether it is worth picking up: the name and the enchantments.
+        var name = stack.getStyledHoverName().copy().append(Component.literal(more));
+        text.add(ClientTooltipComponent.create(name.getVisualOrderText()));
+        for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet()) {
+            var line = Enchantment.getFullname(entry.getKey(), entry.getIntValue());
+            text.add(ClientTooltipComponent.create(line.getVisualOrderText()));
         }
         Card.more = more;
         List<ClientTooltipComponent> lines = Card.wrap(stack, text, minecraft.font, false, false);
@@ -141,9 +145,8 @@ public final class LootCard {
             height += line.getHeight(minecraft.font);
         }
 
-        // Whole screen pixels for every pixel of the card, one size under the rest of the screen, so it stays crisp.
-        int gui = minecraft.getWindow().getGuiScale();
-        float scale = Math.max(1, gui - 1) / (float) gui;
+        // The same size as the tooltips in the inventory.
+        float scale = 1;
         float across = (width + 2 * Painter.padX()) * scale, down = (height + 2 * Painter.padY()) * scale;
         // Stays on the screen when the item is close or near an edge.
         x = Mth.clamp(x, across / 2 + 2, Math.max(across / 2 + 2, graphics.guiWidth() - across / 2 - 2));
