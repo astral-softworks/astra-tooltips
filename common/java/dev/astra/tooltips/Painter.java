@@ -427,7 +427,7 @@ public final class Painter {
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
-    private static void round(Mesh mesh, float left, float top, float right, float bottom, float radius, int color) {
+    static void round(Mesh mesh, float left, float top, float right, float bottom, float radius, int color) {
         OUTLINE.set(left, top, right, bottom, radius);
         float cx = (left + right) / 2;
         float cy = (top + bottom) / 2;
@@ -441,7 +441,7 @@ public final class Painter {
     }
 
     /** A smooth one unit ring just inside the rounded rectangle. */
-    private static void edge(Mesh mesh, float left, float top, float right, float bottom, float radius, int color) {
+    static void edge(Mesh mesh, float left, float top, float right, float bottom, float radius, int color) {
         OUTLINE.set(left, top, right, bottom, radius);
         float pixel = Tooltips.pixel();
         for (int i = 0; i < Outline.COUNT; i++) {

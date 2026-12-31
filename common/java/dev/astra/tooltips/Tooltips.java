@@ -24,9 +24,6 @@ public final class Tooltips {
     // Long enough to cross an empty slot without losing the tooltip.
     private static final float LINGER = 90;
     static final float SWAP = 190;
-    private static final float REVEAL = 800;
-    // How long the card keeps saying that the item is new.
-    private static final long NEW = 2600;
     private static final float HALFWAY = 0.4f;
 
     static final float RIPPLE = 850;
@@ -84,7 +81,7 @@ public final class Tooltips {
     private static float scrollLimit;
     private static long time;
     private static long changed;
-    // When a first find started to turn over, or zero for an item seen before.
+    // When a first find was first looked at, or zero for an item seen before.
     private static long revealed;
 
     private static boolean shown;
@@ -93,6 +90,8 @@ public final class Tooltips {
     private static boolean themed;
     private static boolean pushed;
     private static boolean clipped;
+    // The card as last drawn, frame included.
+    private static float boxLeft, boxTop, boxRight, boxBottom;
 
     /** The settings keep the game's own tooltips for their options, so none passes for an item's. */
     public static boolean plain() {
@@ -123,7 +122,11 @@ public final class Tooltips {
         themed = false;
         if (pushed) graphics.pose().popMatrix();
         if (clipped) Mesh.unclip(graphics);
-        if (pushed) graphics.pose().popMatrix();
+        if (pushed) {
+            // Over the card and its contents, and free to reach past them.
+            if (revealed != 0 && !closing) Burst.draw(graphics, boxLeft, boxTop, boxRight, boxBottom, color(), time - revealed, alpha);
+            graphics.pose().popMatrix();
+        }
         clipped = false;
         pushed = false;
     }
@@ -142,20 +145,6 @@ public final class Tooltips {
 
     static int headShift() {
         return pushed ? headShift : 0;
-    }
-
-    /** A first find shows the back of its card until it is halfway round. */
-    static boolean veiled() {
-        return pushed && !old && revealed != 0 && time - revealed < REVEAL / 2;
-    }
-
-    static boolean newFind() {
-        return pushed && !old && !closing && revealed != 0 && time - revealed >= REVEAL / 2 && time - revealed < NEW;
-    }
-
-    private static float turned() {
-        if (revealed == 0 || time - revealed >= REVEAL) return 1;
-        return Math.max(0.04f, Math.abs(Mth.cos(Mth.PI * (time - revealed) / REVEAL)));
     }
 
     public static boolean closing() {
@@ -322,10 +311,14 @@ public final class Tooltips {
         float centerY = y + currentHeight / 2;
         graphics.pose().pushMatrix();
         graphics.pose().translate(moveX + centerX, moveY + centerY);
-        graphics.pose().scale(scale * turned(), scale);
+        graphics.pose().scale(scale, scale);
         graphics.pose().translate(-centerX, -centerY);
         pushed = true;
 
+        boxLeft = x + lead - Painter.padX();
+        boxTop = y - Painter.padY();
+        boxRight = x + lead + currentWidth + Painter.padX();
+        boxBottom = y + currentHeight + Painter.padY();
         graphics.pose().pushMatrix();
         graphics.pose().translate(lead, 0);
         panels(graphics, card, kind, foil, x, y, currentWidth, currentHeight, height, alpha, now);
@@ -523,7 +516,6 @@ public final class Tooltips {
             ripple();
             boolean card = content != null && content.lines().getFirst() instanceof Card;
             revealed = card && Config.get().reveal && Config.get().animation && Minecraft.getInstance().level != null && Finds.first(stack) ? time : 0;
-            if (revealed != 0) changed = time + (long) (REVEAL / 2);
         }
         float share = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
         float wiggle = stack.isDamageableItem() ? 1 : 0;

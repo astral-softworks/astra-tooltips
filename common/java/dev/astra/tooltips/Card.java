@@ -215,14 +215,6 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-        if (Tooltips.veiled()) {
-            back(graphics, x + getWidth(font) / 2, y + height / 2);
-            return;
-        }
-        if (Tooltips.newFind()) {
-            var label = Component.translatable("astra_tooltips.first_find");
-            Tags.draw(graphics, font, label, x, y - Painter.padY() - 9, kind(Tooltips.color()), null);
-        }
         if (side > 0) Painter.stage(graphics, x, y + lift(), modelWidth, modelHeight, Tooltips.color(), Tooltips.alpha());
         x += side;
         y += inset;
@@ -254,18 +246,6 @@ public final class Card implements ClientTooltipComponent {
         }
         y += gap - lead;
         lines(graphics, font, x, y, width, false);
-    }
-
-    /** The back of a first find's card: a star in the rarity color. */
-    private static void back(GuiGraphicsExtractor graphics, int x, int y) {
-        int color = Tooltips.color();
-        for (int row = -7; row <= 7; row++) {
-            int away = Math.abs(row);
-            // A four pointed star with curved sides.
-            int reach = away >= 5 ? 0 : away >= 3 ? 1 : away == 2 ? 2 : away == 1 ? 4 : 8;
-            graphics.fill(x - reach, y + row, x + reach + 1, y + row + 1, Tooltips.fade(0xFF000000 | color));
-        }
-        graphics.fill(x - 1, y - 1, x + 2, y + 2, Tooltips.fade(0xFF000000 | Painter.mix(color, 0xFFFFFF, 0.8f)));
     }
 
     private void lines(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, boolean centered) {
@@ -338,7 +318,6 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
-        if (Tooltips.veiled()) return;
         if (side > 0) Preview.draw(graphics, x, y + lift(), modelWidth, modelHeight, previewPop(), Util.getMillis());
         x += side;
         y += inset;

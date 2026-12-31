@@ -102,10 +102,10 @@ public final class SettingsScreen extends TabbedScreen {
         page.add(when(onOff("Buddy reactions", config.reactions, "Cozy's buddy sniffs food, hides from explosives, wears a helmet for armor, cries over a nearly broken item and dozes off.", v -> config.reactions = v),
                 () -> config.enabled && config.theme == Theme.COZY && config.cozyBuddy != Cozy.Buddy.NONE));
         page.add(enabled(onOff("Wear cracks", config.cracks, "The card's frame cracks as its item wears out, until you repair it.", v -> config.cracks = v)));
-        page.add(when(onOff("First-find flip", config.reveal, "The first time you look at a rare item, its card turns over like a trading card. Needs Animation.", v -> config.reveal = v),
+        page.add(when(onOff("First-find burst", config.reveal, "The first time you look at a rare item, its card lights up and throws sparks. Needs Animation.", v -> config.reveal = v),
                 () -> config.enabled && config.animation));
         page.add(when(Button.builder(Component.literal("Forget found items"), v -> Finds.forget())
-                .tooltip(tip("Every rare item gets its flip again."))
+                .tooltip(tip("Every rare item is greeted again."))
                 .width(column).build(), Finds::any));
         return page;
     }
