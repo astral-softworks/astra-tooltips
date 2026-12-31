@@ -23,7 +23,8 @@ import java.util.Map;
 /** The card over the rare item on the ground that you are aiming at. */
 public final class LootCard {
 
-    private static final double RANGE = 16;
+    // Close enough to be worth reading, a few steps past where you could pick it up.
+    private static final double RANGE = 6;
     // How far off the item the crosshair may be, in blocks.
     private static final double AIM = 0.45;
     // Clear space between the card and the item under it, in screen units.

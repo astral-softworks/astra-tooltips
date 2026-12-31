@@ -64,6 +64,10 @@ public final class LootBeam {
     private static final Map<Identifier, RenderType> BEHIND = new HashMap<>();
     private static RenderPipeline behindPipeline;
 
+    // The beam fades away between these two distances from the eyes, in blocks.
+    private static final float FADES = 10;
+    private static final float GONE = 14;
+
     private LootBeam() {}
 
     private static RenderType behind(Identifier texture) {
@@ -142,6 +146,8 @@ public final class LootBeam {
         // Thins out right in front of the eyes, where it would be in the way.
         float near = Mth.clamp(((float) toEyes.length() - 0.6f) / 2f, 0.3f, 1);
         boolean moving = config.animation;
+        near *= Mth.clamp((GONE - (float) toEyes.length()) / (GONE - FADES), 0, 1);
+        if (near <= 0) return;
         float time = moving ? age + phase * 20 : 30;
         // A new drop's beam simply fades in.
         if (moving) near *= Mth.clamp(age / FADE, 0, 1);
