@@ -31,6 +31,7 @@ public final class Config {
     public boolean separate = false;
     public boolean enabled = true;
     public boolean reactions = true;
+    public boolean jojo = true;
     public boolean containers = true;
     public boolean foodInfo = true;
     // The buddy drawn by hand, one string a row. See CozyArt for what the letters are.

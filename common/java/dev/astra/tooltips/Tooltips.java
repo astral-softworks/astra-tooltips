@@ -12,6 +12,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -290,6 +291,7 @@ public final class Tooltips {
     }
 
     public static void finish(GuiGraphicsExtractor graphics) {
+        TimeStop.finish(graphics);
         if (!shown && alpha > 0) {
             if (content == null || screen != Minecraft.getInstance().screen || !Config.get().animation || !Config.get().enabled) {
                 alpha = 0;
@@ -319,6 +321,8 @@ public final class Tooltips {
             Painter.draw(graphics, kind, Kind.foil(stack), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, pushed ? alpha() : 1, now);
             return;
         }
+
+        if (!closing) TimeStop.draw(graphics, hovered().is(Items.CLOCK));
 
         float delta = now - time;
         time = now;
