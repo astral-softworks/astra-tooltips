@@ -7,8 +7,8 @@ import net.minecraft.util.Mth;
 
 /**
  * What grows on a card, made of the game's own block and particle textures: snow and icicles on cold items, fire
- * behind fiery ones, bubbles and drips, falling leaves, portal dust and souls. A resource pack restyles
- * these along with the game.
+ * behind fiery ones, bubbles and drips, falling leaves and souls. A resource pack restyles these along
+ * with the game.
  */
 final class Scenery {
     private static final Identifier SNOW = block("snow");
@@ -64,7 +64,6 @@ final class Scenery {
             case FIRE -> fire(graphics, x0, y0, x1, y1, alpha, time);
             case WATER -> water(graphics, x0, y0, x1, y1, alpha, time);
             case NATURE -> nature(graphics, x0, y0, x1, y1, alpha, time);
-            case ENDER -> ender(graphics, x0, y0, x1, y1, alpha, time);
             case CURSE -> curse(graphics, x0, y0, x1, y1, alpha, time);
             default -> {
             }
@@ -141,32 +140,6 @@ final class Scenery {
             int x = drift(i, left, right, time, 6), y = top + 1 + (int) (way * (bottom - top - 7));
             var art = LEAVES[(int) (noise(i, 6) * LEAVES.length + time * 4) % LEAVES.length];
             sprite(graphics, art, x - 2, y, 5, LEAF_GREEN, edges(way) * alpha);
-        }
-    }
-
-    private static void ender(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        // The card itself turns the dark of the End, so purple belongs on it whatever its rank; the frame keeps the rank's color.
-        graphics.fillGradient(left + 3, top + 3, right - 3, bottom - 3, tint(0x140A24, alpha * 0.55f), tint(0x3A1466, alpha * 0.7f));
-        // Portal dust drawn in from the rim. The middle stays clear for the text.
-        int wide = right - left - 10, tall = bottom - top - 10;
-        if (wide <= 0 || tall <= 0) return;
-        int count = Mth.clamp((wide + tall) / 11, 8, 22);
-        for (int i = 0; i < count; i++) {
-            float way = Mth.frac(noise(i, 2) + time * (0.22f + noise(i, 1) * 0.16f));
-            // Spread evenly round the rim, so that no two clump together.
-            float round = Mth.frac((i + noise(i, 3) * 0.6f) / count) * (wide + tall) * 2;
-            float x, y, inX = 0, inY = 0;
-            if (round < wide) { x = left + 5 + round; y = top + 4; inY = 1; }
-            else if (round < wide + tall) { x = right - 4; y = top + 5 + round - wide; inX = -1; }
-            else if (round < wide * 2 + tall) { x = right - 5 - (round - wide - tall); y = bottom - 4; inY = -1; }
-            else { x = left + 4; y = bottom - 5 - (round - wide * 2 - tall); inX = 1; }
-            // Slow to leave the rim and quicker at the end, on a slight curl.
-            float in = way * way * 7, curl = Mth.sin(way * Mth.PI) * 3 * (noise(i, 4) - 0.5f) * 2;
-            int px = Math.round(x + inX * in + inY * curl), py = Math.round(y + inY * in + inX * curl);
-            // Each shrinks through the game's dust frames as it goes.
-            var art = DUST[Mth.clamp((int) ((1 - way) * 6) + (noise(i, 6) < 0.35f ? 2 : 0), 1, DUST.length - 1)];
-            int color = noise(i, 7) < 0.6f ? 0xD873FF : 0x9B3DF0;
-            sprite(graphics, art, px - 4, py - 4, 8, color, edges(way) * alpha * 0.9f);
         }
     }
 

@@ -18,12 +18,10 @@ enum Element {
     FIRE,
     WATER,
     NATURE,
-    ENDER,
     CURSE,
     MAGIC;
 
     private static final Set<String> CURSE_WORDS = Set.of("wither");
-    private static final Set<String> ENDER_WORDS = Set.of("ender", "end", "dragon", "chorus", "shulker", "elytra", "purpur", "void");
     private static final Set<String> FROST_WORDS = Set.of("ice", "icy", "snow", "snowball", "frost", "frozen", "glacial", "cryo", "cryogenic", "blizzard");
     private static final Set<String> WATER_WORDS = Set.of("water", "prismarine", "nautilus", "trident", "sea", "kelp", "conduit", "turtle", "cod",
             "salmon", "fish", "pufferfish", "coral", "ink", "sponge", "axolotl", "tadpole", "fishing", "aqua");
@@ -39,7 +37,6 @@ enum Element {
         var id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         var words = id.split("_");
         if (has(words, CURSE_WORDS)) return CURSE;
-        if (has(words, ENDER_WORDS)) return ENDER;
         if (has(words, FROST_WORDS)) return FROST;
         if (has(words, WATER_WORDS)) return WATER;
         if (has(words, FIRE_WORDS) || id.equals("flint_and_steel")) return FIRE;

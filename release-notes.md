@@ -11,6 +11,6 @@
 - draw your own buddy! there's a little pixel editor in the Cozy settings
 - new Extras tab in settings to turn these off
 - plays nicely with JEI, Jade, AppleSkin, Shulker Box Tooltip, Enchantment Descriptions and Legendary Tooltips
-- the waves are gone! items now show what they are with minecraft's own art: snow and icicles for cold things, real fire for fiery ones, water, falling leaves, ender and soul particles, and sparkles use the game's particles
+- the waves are gone! items now show what they are with minecraft's own art: snow and icicles for cold things, real fire for fiery ones, water, falling leaves, soul particles, and sparkles use the game's particles
 - a proper rarity ladder: Common, Uncommon, Rare, Epic, Ancient (netherite) and Legendary, and effects grow as you climb it
 - one to three stars beside the rarity show how good the enchantments are

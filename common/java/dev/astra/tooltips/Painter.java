@@ -134,9 +134,7 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
-        // Portal dust rings the card itself, not the room beside the item tab above an Enhanced Vanilla one.
-        float body = element == Element.ENDER && config.theme == Theme.VANILLA ? painter.top : y - padY;
-        if (!plain && scenery) Scenery.over(graphics, element, x - padX, body, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
+        if (!plain && scenery) Scenery.over(graphics, element, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         element = Element.NONE;
         stars = 0;
@@ -440,7 +438,6 @@ public final class Painter {
             Identifier.withDefaultNamespace("textures/particle/glitter_0.png"),
             Identifier.withDefaultNamespace("textures/particle/glitter_1.png"),
             Identifier.withDefaultNamespace("textures/particle/glow.png")};
-    private static final Identifier HALO = Identifier.fromNamespaceAndPath("astra_tooltips", "textures/loot/glow.png");
 
     private static int glints(Config config, Kind kind, boolean foil) {
         if (!config.has(Effect.SPARKLES) || kind.sparkles == 0 || config.amount <= 0) return 0;
@@ -481,7 +478,7 @@ public final class Painter {
         }
     }
 
-    /** One twinkle centered on a point, over a soft light of its own. Only the bigger ones open into a star. */
+    /** One twinkle centered on a point: on the pixel themes just the game's own art, with no glow behind it. */
     private static void glint(GuiGraphicsExtractor graphics, int color, float x, float y, float phase, float size, float alpha) {
         float open = Mth.sin(phase * Mth.PI);
         if (Config.get().theme == Theme.ASTRA) {
@@ -494,8 +491,6 @@ public final class Painter {
         graphics.pose().pushMatrix();
         // The art's middle pixel is its fifth, not its corner between four.
         graphics.pose().translate(x - 4.5f, y - 4.5f);
-        int halo = argb(color, (int) (150 * open * alpha));
-        graphics.blit(RenderPipelines.GUI_TEXTURED, HALO, -3, -3, 0, 0, 15, 15, 15, 15, halo);
         int tint = argb(mix(color, 0xFFFFFF, 0.65f), (int) (255 * Math.min(1, open * 2) * alpha));
         graphics.blit(RenderPipelines.GUI_TEXTURED, TWINKLE[frame], 0, 0, 0, 0, 8, 8, 8, 8, tint);
         graphics.pose().popMatrix();
@@ -1070,8 +1065,7 @@ public final class Painter {
         int width = head > 30 ? head + 2 : head;
         float x = center - width / 2f;
         int line = argb(color, panel(255));
-        // An ender item's tab is as dark and purple as the card under it.
-        int back = argb(element == Element.ENDER && Config.get().has(Effect.WAVES) ? 0x221038 : mix(0x1B1C24, color, 0.14f), panel(250));
+        int back = argb(mix(0x1B1C24, color, 0.14f), panel(250));
         mesh.rect(x + 3, y - 1, x + width - 3, y, outline);
         mesh.rect(x + 3, y + head, x + width - 3, y + head + 1, outline);
         for (int row = 0; row < head; row++) {
