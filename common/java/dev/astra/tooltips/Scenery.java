@@ -6,14 +6,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * What grows on a card, made of the game's own block and particle textures: snow and icicles on cold items, fire
- * behind fiery ones, bubbles and drips, falling leaves and souls. A resource pack restyles these along
+ * What grows on a card, made of the game's own block and particle textures: snowflakes and icicles on cold items,
+ * embers on fiery ones, bubbles and drips, falling leaves and souls. A resource pack restyles these along
  * with the game.
  */
 final class Scenery {
-    private static final Identifier SNOW = block("snow");
     private static final Identifier ICE = block("packed_ice");
-    private static final Identifier FIRE = block("fire_0");
     private static final Identifier BUBBLE = particle("bubble");
     private static final Identifier DRIP = particle("drip_hang");
     private static final Identifier DROP = particle("drip_fall");
@@ -43,19 +41,6 @@ final class Scenery {
         return frames;
     }
 
-    /** What the card stands in front of: the fire licking up from behind a fiery one. */
-    static void behind(GuiGraphicsExtractor graphics, Element element, float left, float top, float right, float alpha, float time) {
-        if (element != Element.FIRE) return;
-        int frame = (int) (time * 20) % 32;
-        int from = Math.round(left) + 2, to = Math.round(right) - 2;
-        for (int x = from, i = 0; x < to; x += 14, i++) {
-            int wide = Math.min(16, to - x);
-            // Neighbours a few frames apart, so that they don't move as one.
-            int own = (frame + i * 7) % 32;
-            blit(graphics, FIRE, x, Math.round(top) - 12, 0, own * 16, wide, 15, 16, 512, 0xFFFFFF, alpha);
-        }
-    }
-
     /** What sits on the card and drifts across it, under the text. */
     static void over(GuiGraphicsExtractor graphics, Element element, float left, float top, float right, float bottom, float alpha, float time) {
         int x0 = Math.round(left), y0 = Math.round(top), x1 = Math.round(right), y1 = Math.round(bottom);
@@ -72,28 +57,19 @@ final class Scenery {
 
     private static void frost(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
         // Snowflakes first, so that the ice stays in front.
-        int count = count(left, top, right, bottom, 900);
+        int count = count(left, top, right, bottom, 900) / 3;
         for (int i = 0; i < count; i++) {
             float way = way(i, time, 4, bottom - top);
             int x = drift(i, left, right, time, 3), y = top + 1 + (int) (way * (bottom - top - 9));
             // The game's dust, whitened, falls like its snow.
-            sprite(graphics, DUST[(int) (noise(i, 6) * 4)], x - 4, y, 8, 0xEEF6FF, edges(way) * alpha * 0.85f);
-        }
-        // A lumpy layer of snow along the top, with a shadowed underside.
-        for (int x = left + 1, i = 0; x < right - 1; x += 3, i++) {
-            int wide = Math.min(3, right - 1 - x);
-            int up = 2 + (int) (noise(i, 1) * 3);
-            int down = 1 + (noise(i, 2) > 0.7f ? 1 + (int) (noise(i, 3) * 2) : 0);
-            if (x == left + 1 || x + 3 >= right - 1) up = 1;
-            blit(graphics, SNOW, x, top - up, x % 13, i % 8, wide, up + down, 16, 16, 0xFFFFFF, alpha);
-            blit(graphics, SNOW, x, top + down - 1, x % 13, 0, wide, 1, 16, 16, 0xA9C4F0, alpha);
+            sprite(graphics, DUST[(int) (noise(i, 6) * 4)], x - 4, y, 8, 0xEEF6FF, edges(way) * alpha * 0.45f);
         }
         // Icicles cut from packed ice, long and short by turns.
         for (int x = left + 5, i = 0; x < right - 8; i++) {
-            int length = 5 + (int) (noise(i, 4) * 7);
+            int length = 3 + (int) (noise(i, 4) * 3);
             icicle(graphics, x, bottom - 1, length, alpha);
             if (noise(i, 5) > 0.4f) icicle(graphics, x + 5, bottom - 1, length / 2, alpha);
-            x += 11 + (int) (noise(i, 7) * 9);
+            x += 18 + (int) (noise(i, 7) * 14);
         }
     }
 
@@ -108,12 +84,12 @@ final class Scenery {
     }
 
     private static void fire(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        int count = count(left, top, right, bottom, 800);
+        int count = count(left, top, right, bottom, 800) / 3;
         for (int i = 0; i < count; i++) {
             float way = way(i, time, 9, bottom - top);
             int x = drift(i, left, right, time, 2), y = bottom - 7 - (int) (way * (bottom - top - 7));
             var art = noise(i, 6) < 0.4f ? FLAME : EMBER;
-            sprite(graphics, art, x - 4, y - 1, 8, 0xFFFFFF, edges(way) * alpha * 0.85f);
+            sprite(graphics, art, x - 4, y - 1, 8, 0xFFFFFF, edges(way) * alpha * 0.45f);
         }
     }
 

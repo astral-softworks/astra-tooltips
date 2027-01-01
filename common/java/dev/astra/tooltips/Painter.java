@@ -105,7 +105,6 @@ public final class Painter {
         // Items made of something in particular are dressed up in the game's own art, on the themes made of pixels.
         boolean scenery = config.has(Effect.WAVES) && config.theme != Theme.ASTRA && config.theme != Theme.JADE;
         float seconds = config.animation ? now % 6283185 / 1000f : 0;
-        if (!bare && scenery) Scenery.behind(graphics, element, x - padX, y - padY, x + width + padX, alpha * config.opacity(), seconds);
         var area = new ScreenRectangle(x - padX - MARGIN, y - padY - MARGIN, (int) width + padX * 2 + 1 + MARGIN * 2, (int) height + padY * 2 + 1 + MARGIN * 2);
         Mesh mesh = new Mesh(graphics.pose(), area, alpha);
         var painter = new Painter(mesh, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, x + focusX, y + focusY, now);
