@@ -147,7 +147,11 @@ public final class Painter {
         var theme = Config.get().theme;
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
         else if (theme == Theme.COZY) CozyArt.slot(graphics, x, y, color, alpha);
-        else if (theme != Theme.JADE && theme != Theme.VANILLA) sprite(graphics, theme, "slot", x, y, Card.BADGE, Card.BADGE, color, alpha);
+        else if (theme == Theme.BEDROCK) {
+            var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, Card.BADGE, Card.BADGE), alpha);
+            inset(mesh, x, y, Card.BADGE, Card.BADGE, mix(color, 0x000000, 0.2f));
+            ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        } else if (theme == Theme.DUNGEONS) sprite(graphics, theme, "slot", x, y, Card.BADGE, Card.BADGE, color, alpha);
     }
 
     /** The beams and stars around an item in its slot, given the card's sides so that they stay near it. */
@@ -183,7 +187,13 @@ public final class Painter {
             ((GraphicsAccessor) graphics).astra$state().addGuiElement(fading);
             return;
         }
-        if (theme == Theme.BEDROCK) color = mix(color, 0xFFD060, 0.5f);
+        if (theme == Theme.BEDROCK) {
+            var groove = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 2), alpha);
+            groove.rect(x, y, x + width, y + 1, argb(0x1E1E1F, 255));
+            groove.rect(x, y + 1, x + width, y + 2, argb(0x5A5B5C, 255));
+            ((GraphicsAccessor) graphics).astra$state().addGuiElement(groove);
+            return;
+        }
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
         mesh.horizontal(x, y, x + width, y + 1, argb(color, 170), argb(color, 0));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
@@ -196,8 +206,9 @@ public final class Painter {
         // The same colors as the bar under a worn item in the inventory.
         int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
         if (theme == Theme.BEDROCK) {
-            int end = x + 2 + Math.round((width - 4) * level);
-            gilded(graphics, x, y, width, 3, kind, color, fill, Math.max(end, x + 4), alpha);
+            var bar = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
+            block(bar, x, y, width, 5, x + 1 + Math.max(1, Math.round((width - 2) * level)), fill);
+            ((GraphicsAccessor) graphics).astra$state().addGuiElement(bar);
             return;
         }
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
@@ -237,36 +248,6 @@ public final class Painter {
         mesh.rect(x + width - 1, y + 1, x + width, y + height - 1, color);
     }
 
-    /** Bedrock's bar has pointed ends and wears the same trim and dark outline as the card's ornaments. */
-    private static void gilded(GuiGraphicsExtractor graphics, int x, int y, int width, int rows, Kind kind, int color, int fill, int end, float alpha) {
-        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 1, width, rows + 4), alpha);
-        int trim = kind == Kind.COMMON ? mix(color, 0xFFFFFF, 0.45f) : trim(kind, color);
-        int light = argb(trim, 255);
-        int shade = argb(mix(trim, 0x000000, 0.35f), 255);
-        int outline = argb(0x0A0610, 255);
-        for (int row = 0; row < rows; row++) {
-            // How far in from the tips each row of the inside starts.
-            int in = 2 + Math.abs(row - rows / 2);
-            int left = x + in;
-            int right = x + width - in;
-            int line = y + 1 + row;
-            mesh.rect(left - 2, line, left - 1, line + 1, outline);
-            mesh.rect(right + 1, line, right + 2, line + 1, outline);
-            mesh.rect(left - 1, line, left, line + 1, light);
-            mesh.rect(right, line, right + 1, line + 1, light);
-            mesh.rect(left, line, right, line + 1, argb(mix(color, 0x100110, 0.8f), 255));
-            int shown = Math.min(end, right);
-            mesh.rect(left, line, shown, line + 1, argb(row == 0 ? mix(fill, 0xFFFFFF, 0.45f) : row == rows - 1 ? mix(fill, 0x000000, 0.3f) : fill, 255));
-        }
-        int tip = x + 2 + rows / 2;
-        int far = x + width - 2 - rows / 2;
-        mesh.rect(tip, y - 1, far, y, outline);
-        mesh.rect(tip, y, far, y + 1, light);
-        mesh.rect(tip, y + rows + 1, far, y + rows + 2, shade);
-        mesh.rect(tip, y + rows + 2, far, y + rows + 3, outline);
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
-    }
-
     /** How far a bundle's slots and bar stay in from the sides of its grid. Dungeons and Bedrock reach right to them. */
     static int bundleInset() {
         var theme = Config.get().theme;
@@ -284,11 +265,6 @@ public final class Painter {
         int fill = full ? fullColor(theme) : accent(theme, kind, color);
         x += bundleInset();
         int width = 96 - bundleInset() * 2;
-        if (theme == Theme.BEDROCK) {
-            int end = level <= 0 ? x : Math.max(x + 2 + Math.round((width - 4) * level), x + 8);
-            gilded(graphics, x, y + 1, width, 9, kind, color, fill, end, alpha);
-            return;
-        }
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 1, width + 2, 15), alpha);
         int end = level <= 0 ? x : x + 1 + Math.max(1, Math.round((width - 2) * level));
         if (theme == Theme.ASTRA) {
@@ -297,6 +273,8 @@ public final class Painter {
             if (level > 0) round(mesh, x + 1.5f, y + 1.5f, x + 1.5f + Math.max(10, (width - 3) * level), y + 11.5f, 5, argb(mix(fill, 0x000000, 0.12f), 215));
         } else if (theme == Theme.COZY) {
             CozyArt.bar(mesh, x, y, width, 13, end, fill);
+        } else if (theme == Theme.BEDROCK) {
+            block(mesh, x, y, width, 13, end, fill);
         } else {
             framed(mesh, x, y, width, 13, frame(theme), end, fill, theme != Theme.JADE, theme == Theme.DUNGEONS ? 8 : 0);
         }
@@ -306,7 +284,6 @@ public final class Painter {
     private static int accent(Theme theme, Kind kind, int color) {
         // Jade's own dark grey would not show on its track.
         if (theme == Theme.JADE && color == Theme.JADE.color(kind)) color = mix(Theme.ASTRA.color(kind), 0x000000, 0.2f);
-        if (theme == Theme.BEDROCK && kind == Kind.COMMON) color = mix(color, 0xC0A0FF, 0.4f);
         // Green is what durability looks like, so green rarities turn teal here.
         int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
         return g > r * 1.15f && g > b * 1.15f ? mix(color, 0x2FA8E0, 0.65f) : color;
@@ -335,7 +312,7 @@ public final class Painter {
                 case COZY -> CozyArt.tile(mesh, Config.get(), left, top, size, color, false);
                 case JADE -> tile(mesh, left, top, size, size, argb(0x383838, 255), argb(0x1C1C1C, 255));
                 case DUNGEONS -> tile(mesh, left, top, size, size, argb(0x6B645C, 255), argb(0x17141A, 255));
-                case BEDROCK -> tile(mesh, left, top, size, size, argb(mix(color, 0x000000, 0.25f), 255), argb(0x14081F, 255));
+                case BEDROCK -> inset(mesh, left, top, size, size, 0x0B0B0C);
                 case VANILLA -> tile(mesh, left, top, size, size, argb(mix(0x201C22, color, 0.3f), 255), argb(0x1A161D, 255));
             }
         }
@@ -347,12 +324,16 @@ public final class Painter {
         var theme = Config.get().theme;
         float alpha = Tooltips.alpha();
         int color = Tooltips.color();
-        if (theme == Theme.DUNGEONS || theme == Theme.BEDROCK) sprite(graphics, theme, "slot", x, y, 24, 24, color, alpha);
+        if (theme == Theme.DUNGEONS) sprite(graphics, theme, "slot", x, y, 24, 24, color, alpha);
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 1, y - 1, 26, 26), alpha);
         switch (theme) {
             case ASTRA -> round(mesh, x + 1, y + 1, x + 23, y + 23, 7, argb(mix(color, 0xFFFFFF, 0.55f), selected ? 75 : 24));
-            case DUNGEONS, BEDROCK -> {
+            case DUNGEONS -> {
                 if (selected) mesh.rect(x + 3, y + 3, x + 21, y + 21, argb(mix(color, 0xFFFFFF, 0.5f), 90));
+            }
+            case BEDROCK -> {
+                inset(mesh, x + 1, y + 1, 22, 22, 0x0B0B0C);
+                if (selected) mesh.rect(x + 3, y + 3, x + 21, y + 21, argb(0xFFFFFF, 60));
             }
             case JADE -> tile(mesh, x + 1, y + 1, 22, 22, argb(0x383838, 255), argb(selected ? 0x3C3C3C : 0x1C1C1C, 255));
             case VANILLA -> tile(mesh, x + 1, y + 1, 22, 22, argb(mix(0x201C22, color, 0.3f), 255), argb(selected ? mix(0x201C22, color, 0.35f) : 0x1A161D, 255));
@@ -406,18 +387,7 @@ public final class Painter {
             sprite(graphics, theme, "gem", (left + right) / 2 - 4.5f, top - 6, 9, 9, gem, alpha);
             if (config.animation) gleam(graphics, config, kind, color, left, top, right, alpha, now);
         }
-        if (theme == Theme.BEDROCK && kind != Kind.COMMON) {
-            int trim = trim(kind, color);
-            sprite(graphics, theme, "corner_top_left", left - 2, top - 2, 10, 10, trim, alpha);
-            sprite(graphics, theme, "corner_top_right", right - 8, top - 2, 10, 10, trim, alpha);
-            sprite(graphics, theme, "corner_bottom_left", left - 2, bottom - 8, 10, 10, trim, alpha);
-            sprite(graphics, theme, "corner_bottom_right", right - 8, bottom - 8, 10, 10, trim, alpha);
-            if (right - left > 56) {
-                float x = (left + right) / 2 - 13.5f;
-                sprite(graphics, theme, "crest_top", x, top - 5, 27, 8, trim, alpha);
-                sprite(graphics, theme, "crest_bottom", x, bottom - 3, 27, 8, trim, alpha);
-            }
-        }
+
     }
 
     /** The glint across Dungeons' gem, and now and then a run of light from it along the top of the frame into both corners. */
@@ -856,25 +826,42 @@ public final class Painter {
         }
     }
 
+    /** The flat, bevelled grey of the Bedrock Edition's menus, with the rank as a stripe along the top. */
     private void bedrock() {
         boolean plain = kind == Kind.COMMON;
         OUTLINE.set(left, top, right, bottom, 1);
-        if (config.has(Effect.GLOW) && !plain) glow(0.4f, 8);
+        if (config.has(Effect.GLOW) && !plain) glow(0.25f, 6);
 
-        int back = argb(mix(0x100110, color, 0.06f), panel(244));
-        mesh.rect(left + 1, top, right - 1, top + 1, back);
-        mesh.rect(left + 1, bottom - 1, right - 1, bottom, back);
-        mesh.rect(left, top + 1, right, bottom - 1, back);
-
+        int edge = argb(0x0B0B0C, panel(255));
+        mesh.rect(left, top - 1, right, top, edge);
+        mesh.rect(left, bottom, right, bottom + 1, edge);
+        mesh.rect(left - 1, top, left, bottom, edge);
+        mesh.rect(right, top, right + 1, bottom, edge);
+        mesh.rect(left, top, right, bottom, argb(0x313233, panel(248)));
         lights(1);
-        int trim = trim(kind, color);
 
-        if (plain) {
-            int line = argb(color, panel(255));
-            frame(line, line);
-        } else {
-            gild(argb(trim, panel(255)), argb(color, panel(255)));
-        }
+        // Lit from above and standing on a thick lip, as their buttons do.
+        mesh.rect(left, top, right, top + 1, argb(mix(color, 0xFFFFFF, 0.4f), panel(255)));
+        mesh.rect(left, top + 1, right, top + 2, argb(color, panel(255)));
+        mesh.rect(left, top + 2, right, top + 3, argb(mix(color, 0x000000, 0.35f), panel(255)));
+        mesh.rect(left, top + 3, left + 1, bottom - 2, argb(0x5A5B5C, panel(255)));
+        mesh.rect(right - 1, top + 3, right, bottom - 2, argb(0x48494A, panel(255)));
+        mesh.rect(left, bottom - 2, right, bottom, argb(0x1E1E1F, panel(255)));
+    }
+
+    /** A square pressed into the panel, the shape of every slot and bar in this theme. */
+    private static void inset(Mesh mesh, int x, int y, int width, int height, int frame) {
+        mesh.rect(x, y, x + width, y + height, argb(frame, 255));
+        mesh.rect(x + 1, y + 1, x + width - 1, y + height - 1, argb(0x1E1E1F, 255));
+        mesh.rect(x + 1, y + height - 1, x + width - 1, y + height, argb(mix(frame, 0xFFFFFF, 0.35f), 255));
+    }
+
+    private static void block(Mesh mesh, int x, int y, int width, int height, int end, int fill) {
+        inset(mesh, x, y, width, height, 0x0B0B0C);
+        if (end <= x + 1) return;
+        mesh.rect(x + 1, y + 1, end, y + height - 1, argb(fill, 255));
+        mesh.rect(x + 1, y + 1, end, y + 2, argb(mix(fill, 0xFFFFFF, 0.45f), 255));
+        mesh.rect(x + 1, y + height - 2, end, y + height - 1, argb(mix(fill, 0x000000, 0.3f), 255));
     }
 
     /** Little stars that come and go around the item. */
@@ -901,28 +888,6 @@ public final class Painter {
             }
             mesh.rect(x, y, x + 1, y + 1, argb(mix(color, 0xFFFFFF, 0.85f), (int) (255 * fade)));
         }
-    }
-
-    private void gild(int corner, int middle) {
-        float cx = (left + right) / 2;
-        float cy = (top + bottom) / 2;
-        for (int i = 0; i < 2; i++) {
-            float y = i == 0 ? top + 1 : bottom - 2;
-            mesh.horizontal(left + 1, y, cx, y + 1, corner, middle);
-            mesh.horizontal(cx, y, right - 1, y + 1, middle, corner);
-            float x = i == 0 ? left + 1 : right - 2;
-            mesh.vertical(x, top + 2, x + 1, cy, corner, middle);
-            mesh.vertical(x, cy, x + 1, bottom - 2, middle, corner);
-        }
-    }
-
-    private static int trim(Kind kind, int color) {
-        return switch (kind) {
-            case RARE -> mix(color, 0xFFFFFF, 0.68f);
-            case CURSED -> mix(color, 0xFFB060, 0.7f);
-            case ANCIENT -> mix(color, 0xFFC090, 0.55f);
-            default -> 0xFFD060;
-        };
     }
 
     private void jade() {
@@ -1090,7 +1055,7 @@ public final class Painter {
     private void rim() {
         boolean plain = kind == Kind.COMMON;
         // Astra bends it around its corners by itself.
-        if (!config.has(Effect.GLOW) || config.theme == Theme.ASTRA || plain && config.theme != Theme.BEDROCK) return;
+        if (!config.has(Effect.GLOW) || config.theme == Theme.ASTRA || plain || config.theme == Theme.BEDROCK) return;
         float strength = (plain ? 85 : 175) * Math.min(config.amount, 1.4f);
         float depth = Math.min(13, Math.min(right - left, bottom - top) * 0.2f);
         for (int side = 0; side < 4; side++) {
