@@ -1,5 +1,6 @@
 package dev.astra.tooltips;
 
+import dev.astra.tooltips.mixin.TextTooltipAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,12 +14,15 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class Card implements ClientTooltipComponent {
 
     static final int BADGE = 24;
     private static final int SMALLEST = 40;
+    // Text past this wraps, so that long lore does not stretch the card across the screen.
+    private static final int WIDEST = 200;
     // Enhanced Vanilla: the bar and the room under it.
     private static final int BAR = 9;
     // Enhanced Vanilla: the title, the line under it, the tags and the room under them.
@@ -64,7 +68,7 @@ public final class Card implements ClientTooltipComponent {
         var named = Tags.enchantments(stack, rest, config.enchantEffects, vanilla);
         var iconed = config.statIcons ? Stats.icons(named) : named;
         // The hotbar card has no models and keeps to the item itself.
-        body = models ? Contents.add(stack, iconed) : iconed;
+        body = wrapped(models ? Contents.add(stack, iconed) : iconed, font);
         boolean hidden = brief || config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(Kind.of(stack)) : null;
         type = vanilla && !brief ? Tags.type(stack) : null;
@@ -128,6 +132,23 @@ public final class Card implements ClientTooltipComponent {
         this.content = content;
         height = side > 0 ? Math.max(content, modelHeight) : content;
         inset = separate || vanilla ? 0 : (height - content) / 2;
+    }
+
+    private static List<ClientTooltipComponent> wrapped(List<ClientTooltipComponent> lines, Font font) {
+        var result = new ArrayList<ClientTooltipComponent>();
+        for (var line : lines) {
+            if (!(line instanceof ClientTextTooltip) || line.getWidth(font) <= WIDEST) {
+                result.add(line);
+                continue;
+            }
+            var text = Component.empty();
+            ((TextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
+                text.append(Component.literal(Character.toString(point)).withStyle(style));
+                return true;
+            });
+            for (var part : font.split(text, WIDEST)) result.add(ClientTooltipComponent.create(part));
+        }
+        return result;
     }
 
     private static int kind(int color) {
