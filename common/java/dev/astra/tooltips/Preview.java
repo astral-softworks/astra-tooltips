@@ -55,7 +55,7 @@ public final class Preview {
         float fit = Math.min(boxHeight * 0.87f / height, boxWidth * 0.9f / length);
         if (last.is(Items.DRAGON_HEAD)) fit *= 0.68f;
         if (entity.getType() == EntityType.NAUTILUS) fit *= 0.82f;
-        if (last.has(DataComponents.GLIDER)) fit *= 0.82f;
+        if (last.has(DataComponents.GLIDER)) fit *= 0.72f;
         if (boxWidth == boxHeight) fit *= entity.getType() == EntityType.HORSE ? 0.7f : 0.86f;
         if (entity instanceof EndCrystal) fit = Math.min(boxWidth, boxHeight) * 0.45f;
         // A card drawn smaller, like the sample in the settings, takes its model with it.

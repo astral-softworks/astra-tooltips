@@ -157,6 +157,12 @@ public final class Painter {
     /** The beams and stars around an item in its slot, given the card's sides so that they stay near it. */
     static void shine(GuiGraphicsExtractor graphics, Kind kind, int color, float x, float y, float left, float top, float right, float bottom, float alpha, long now) {
         var config = Config.get();
+        // Soft beams smear across Bedrock's flat panels.
+        if (config.theme == Theme.BEDROCK) {
+            element = Element.NONE;
+            stars = 0;
+            return;
+        }
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle((int) left - MARGIN, (int) top - MARGIN, (int) (right - left) + MARGIN * 2, (int) (bottom - top) + MARGIN * 2), alpha);
         if (config.theme == Theme.JADE && color == Theme.JADE.color(kind)) color = Theme.ASTRA.color(kind);
         var painter = new Painter(mesh, config, kind, false, color, left, top, right, bottom, x, y, now);
@@ -847,7 +853,44 @@ public final class Painter {
         mesh.rect(left, top + 3, left + 1, bottom - 2, argb(0x5A5B5C, panel(255)));
         mesh.rect(right - 1, top + 3, right, bottom - 2, argb(0x48494A, panel(255)));
         mesh.rect(left, bottom - 2, right, bottom, argb(0x1E1E1F, panel(255)));
-        if (!plain) bedrockLife();
+        if (plain) return;
+        // A card made of something in particular already has that to show, so its middle is left to it.
+        if (element == Element.NONE || !config.has(Effect.WAVES)) bedrockLife();
+        bedrockEdges();
+    }
+
+    /** The rank's color carried round the frame: a thin line, a stud on each corner and two lights that chase each other. */
+    private void bedrockEdges() {
+        int line = argb(mix(color, 0x000000, 0.3f), panel(255));
+        mesh.rect(left, top + 3, left + 1, bottom - 2, line);
+        mesh.rect(right - 1, top + 3, right, bottom - 2, line);
+        mesh.rect(left, bottom - 2, right, bottom - 1, line);
+
+        float wide = right - left - 1, tall = bottom - top - 1;
+        if (config.animation && kind.sparkles > 0 && wide > 0 && tall > 0) {
+            float around = (wide + tall) * 2;
+            float head = now % 4200 / 4200f * around;
+            for (int runner = 0; runner < 2; runner++) {
+                for (int i = 0; i < 18; i++) {
+                    float at = Mth.positiveModulo(head + runner * around / 2 - i * 1.5f, around);
+                    float x, y;
+                    if (at < wide) { x = left + at; y = top; }
+                    else if (at < wide + tall) { x = right - 1; y = top + at - wide; }
+                    else if (at < wide * 2 + tall) { x = right - 1 - (at - wide - tall); y = bottom - 1; }
+                    else { x = left; y = bottom - 1 - (at - wide * 2 - tall); }
+                    float fade = 1 - i / 18f;
+                    int x0 = Math.round(x), y0 = Math.round(y);
+                    mesh.rect(x0, y0, x0 + 1, y0 + 1, argb(mix(color, 0xFFFFFF, fade), (int) (255 * fade)));
+                }
+            }
+        }
+        for (int corner = 0; corner < 4; corner++) {
+            float x = corner % 2 == 0 ? left - 2 : right - 3, y = corner < 2 ? top - 2 : bottom - 3;
+            mesh.rect(x, y, x + 5, y + 5, argb(0x0B0B0C, panel(255)));
+            mesh.rect(x + 1, y + 1, x + 4, y + 4, argb(color, panel(255)));
+            mesh.rect(x + 1, y + 1, x + 3, y + 2, argb(mix(color, 0xFFFFFF, 0.6f), panel(255)));
+            mesh.rect(x + 1, y + 3, x + 4, y + 4, argb(mix(color, 0x000000, 0.35f), panel(255)));
+        }
     }
 
     /** The stripe's light falling into the panel, a glint that runs along it, and square motes rising from the foot. */
@@ -1064,7 +1107,7 @@ public final class Painter {
         rim();
         // With Astra's glow on, shimmer shows as the glow coming alive instead.
         if (config.theme != Theme.ASTRA || !config.has(Effect.GLOW)) shimmer();
-        if (stage && (bare || config.theme != Theme.VANILLA)) {
+        if (stage && config.theme != Theme.BEDROCK && (bare || config.theme != Theme.VANILLA)) {
             rays();
             twinkles();
         }
