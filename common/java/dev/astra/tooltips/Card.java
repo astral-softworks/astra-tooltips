@@ -282,6 +282,7 @@ public final class Card implements ClientTooltipComponent {
             int text = x + badge + space();
             int middle = y + badge / 2;
             title.extractText(graphics, font, text, label == null ? middle - 4 : middle - 9);
+            if (label != null && Config.get().theme == Theme.SIGIL) graphics.fill(text - 2, middle, text + font.width(label) + 2, middle + 10, Tooltips.fade(0x40000000 | Tooltips.color()));
             if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, Config.get().theme == Theme.BEDROCK && Kind.of(stack) == Kind.COMMON ? 0.8f : 0.45f));
             if (label != null) Tags.stars(graphics, stars, text + font.width(label) + 3, middle + 2);
         } else {

@@ -114,6 +114,7 @@ public final class Painter {
             case BEDROCK -> painter.bedrock();
             case JADE -> painter.jade();
             case VANILLA -> painter.vanilla();
+            case SIGIL -> painter.sigil(seconds);
             case COZY -> {
                 int across = Math.round(width) + padX * 2;
                 int down = Math.round(height) + padY * 2;
@@ -147,6 +148,7 @@ public final class Painter {
         var theme = Config.get().theme;
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
         else if (theme == Theme.COZY) CozyArt.slot(graphics, x, y, color, alpha);
+        else if (theme == Theme.SIGIL) sigil(graphics, x, y, color, alpha);
         else if (theme == Theme.BEDROCK) {
             var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, Card.BADGE, Card.BADGE), alpha);
             inset(mesh, x, y, Card.BADGE, Card.BADGE, mix(color, 0x000000, 0.2f));
@@ -182,6 +184,16 @@ public final class Painter {
         }
         if (theme == Theme.COZY) {
             CozyArt.divider(graphics, x, y, width, alpha);
+            return;
+        }
+        if (theme == Theme.SIGIL) {
+            // Two rules that stop short of a small cross in the middle.
+            var rules = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 2, width, 5), alpha);
+            int middle = x + width / 2;
+            rules.horizontal(x, y, middle - 5, y + 1, argb(color, 40), argb(color, 170));
+            rules.horizontal(middle + 5, y, x + width, y + 1, argb(color, 170), argb(color, 40));
+            cross(rules, middle, y, 1, argb(mix(color, 0xFFFFFF, 0.4f), 255));
+            ((GraphicsAccessor) graphics).astra$state().addGuiElement(rules);
             return;
         }
         if (theme == Theme.VANILLA) {
@@ -302,6 +314,7 @@ public final class Painter {
             case BEDROCK -> 0xC93A2C;
             case JADE -> 0xC8552D;
             case VANILLA -> 0xE0572A;
+            case SIGIL -> 0xE8665A;
             case COZY -> 0xE06A52;
         };
     }
@@ -319,6 +332,7 @@ public final class Painter {
                 case JADE -> tile(mesh, left, top, size, size, argb(0x383838, 255), argb(0x1C1C1C, 255));
                 case DUNGEONS -> tile(mesh, left, top, size, size, argb(0x6B645C, 255), argb(0x17141A, 255));
                 case BEDROCK -> inset(mesh, left, top, size, size, 0x0B0B0C);
+                case SIGIL -> tile(mesh, left, top, size, size, argb(mix(0x0A0C10, color, 0.45f), 255), argb(0x0A0C10, 255));
                 case VANILLA -> tile(mesh, left, top, size, size, argb(mix(0x201C22, color, 0.3f), 255), argb(0x1A161D, 255));
             }
         }
@@ -342,6 +356,7 @@ public final class Painter {
                 if (selected) mesh.rect(x + 3, y + 3, x + 21, y + 21, argb(0xFFFFFF, 60));
             }
             case JADE -> tile(mesh, x + 1, y + 1, 22, 22, argb(0x383838, 255), argb(selected ? 0x3C3C3C : 0x1C1C1C, 255));
+            case SIGIL -> tile(mesh, x + 1, y + 1, 22, 22, argb(mix(0x0A0C10, color, selected ? 0.9f : 0.45f), 255), argb(0x0A0C10, 255));
             case VANILLA -> tile(mesh, x + 1, y + 1, 22, 22, argb(mix(0x201C22, color, 0.3f), 255), argb(selected ? mix(0x201C22, color, 0.35f) : 0x1A161D, 255));
             case COZY -> CozyArt.tile(mesh, Config.get(), x + 1, y + 1, 22, color, selected);
         }
@@ -357,7 +372,7 @@ public final class Painter {
             case ASTRA -> edge(mesh, x + 1, y + 1, x + 23, y + 23, 7, argb(mix(color, 0xFFFFFF, 0.45f), 235));
             case DUNGEONS, BEDROCK -> border(mesh, x, y, 24, 24, argb(0xFFFFFF, 255));
             case JADE -> border(mesh, x + 1, y + 1, 22, 22, argb(0xE0E0E0, 255));
-            case VANILLA -> border(mesh, x + 1, y + 1, 22, 22, argb(mix(color, 0xFFFFFF, 0.4f), 255));
+            case SIGIL, VANILLA -> border(mesh, x + 1, y + 1, 22, 22, argb(mix(color, 0xFFFFFF, 0.4f), 255));
             case COZY -> border(mesh, x + 1, y + 1, 22, 22, argb(Config.get().color(Cozy.Part.TITLE), 255));
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
@@ -956,6 +971,83 @@ public final class Painter {
         mesh.rect(left + 2, top + 2, right - 2, bottom - 2, back);
         lights(1);
         frame(argb(edge, panel(255)), argb(mix(0, edge, 0.643f), panel(255)));
+    }
+
+    /** A dark card tinted by its rank, edged with small crosses, with a faint pattern for what the item is drifting behind the text. */
+    private void sigil(float seconds) {
+        mesh.vertical(left, top, right, bottom, argb(mix(0x080A0E, color, 0.07f), panel(250)), argb(mix(0x080A0E, color, 0.17f), panel(250)));
+        pattern(seconds);
+        border(mesh, Math.round(left), Math.round(top), Math.round(right - left), Math.round(bottom - top), argb(color, 235));
+        int count = Math.max(2, Math.round((right - left) / 30));
+        for (int i = 0; i < count; i++) {
+            float x = Math.round(left + (right - left) * (i + 0.5f) / count);
+            int bright = argb(mix(color, 0xFFFFFF, 0.35f + 0.25f * Mth.sin(seconds * 2 + i)), 255);
+            cross(mesh, x, top, 2, bright);
+            cross(mesh, x, bottom - 1, 2, bright);
+        }
+    }
+
+    private void pattern(float seconds) {
+        float width = right - left - 8, height = bottom - top - 8;
+        if (width <= 8 || height <= 8) return;
+        int faint = argb(color, 55);
+        if (element == Element.NATURE) {
+            // Three vines with a leaf to one side and then the other.
+            for (int vine = 0; vine < 3; vine++) {
+                for (int step = 0; step < height; step++) {
+                    float x = left + 4 + width * (0.35f + vine * 0.25f) + Math.round(Mth.sin(step * 0.12f + vine + seconds * 0.6f) * 2);
+                    float y = top + 4 + step;
+                    mesh.rect(x, y, x + 1, y + 1, faint);
+                    if (step % 9 == 4) mesh.rect(step % 18 < 9 ? x - 3 : x + 1, y - 1, step % 18 < 9 ? x : x + 4, y + 1, faint);
+                }
+            }
+            return;
+        }
+        for (int i = 0; i < 7; i++) {
+            float way = Mth.frac(i * 0.381f + seconds * (element == Element.FROST ? 0.03f : -0.025f) * (1 + i % 3 * 0.3f));
+            float x = Math.round(left + 4 + width * Mth.frac(i * 0.618f));
+            float y = Math.round(top + 4 + height * way);
+            if (element == Element.FROST) {
+                cross(mesh, x, y, 3, faint);
+                for (int d = -2; d <= 2; d += 4) {
+                    mesh.rect(x + d, y + d, x + d + 1, y + d + 1, faint);
+                    mesh.rect(x + d, y - d, x + d + 1, y - d + 1, faint);
+                }
+            } else if (element == Element.FIRE) {
+                mesh.rect(x, y, x + 2, y + 2, argb(0xFF8A3C, 90));
+            } else {
+                // A hollow triangle.
+                for (int row = 0; row < 4; row++) {
+                    mesh.rect(x - row, y + row, x - row + 1, y + row + 1, faint);
+                    mesh.rect(x + row, y + row, x + row + 1, y + row + 1, faint);
+                }
+                mesh.rect(x - 3, y + 3, x + 4, y + 4, faint);
+            }
+        }
+    }
+
+    private static void cross(Mesh mesh, float x, float y, int arm, int color) {
+        mesh.rect(x - arm, y, x + arm + 1, y + 1, color);
+        mesh.rect(x, y - arm, x + 1, y, color);
+        mesh.rect(x, y + 1, x + 1, y + arm + 1, color);
+    }
+
+    /** The item sits in a diamond, with a second one breathing around it. */
+    private static void sigil(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 5, y - 5, Card.BADGE + 10, Card.BADGE + 10), alpha);
+        float breath = Config.get().animation ? 0.5f + 0.5f * Mth.sin(Tooltips.now() % 6283 / 1000f * 2) : 0.5f;
+        diamond(mesh, x + 12, y + 12, 12, argb(mix(color, 0xFFFFFF, 0.3f), 255));
+        diamond(mesh, x + 12, y + 12, 14 + Math.round(breath * 2), argb(color, 50 + (int) (60 * breath)));
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    private static void diamond(Mesh mesh, int x, int y, int radius, int color) {
+        for (int d = 0; d < radius; d++) {
+            mesh.rect(x + d, y - radius + d, x + d + 1, y - radius + d + 1, color);
+            mesh.rect(x + radius - d, y + d, x + radius - d + 1, y + d + 1, color);
+            mesh.rect(x - d, y + radius - d, x - d + 1, y + radius - d + 1, color);
+            mesh.rect(x - radius + d, y - d, x - radius + d + 1, y - d + 1, color);
+        }
     }
 
     // Corner of the Enhanced Vanilla frame, a small square knot the lines run into. Mirrored for the other three.
