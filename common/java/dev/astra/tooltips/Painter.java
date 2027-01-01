@@ -847,6 +847,35 @@ public final class Painter {
         mesh.rect(left, top + 3, left + 1, bottom - 2, argb(0x5A5B5C, panel(255)));
         mesh.rect(right - 1, top + 3, right, bottom - 2, argb(0x48494A, panel(255)));
         mesh.rect(left, bottom - 2, right, bottom, argb(0x1E1E1F, panel(255)));
+        if (!plain) bedrockLife();
+    }
+
+    /** The stripe's light falling into the panel, a glint that runs along it, and square motes rising from the foot. */
+    private void bedrockLife() {
+        float time = config.animation ? now % 6283185 / 1000f : 0;
+        float wide = right - left, tall = bottom - top;
+        if (config.has(Effect.GLOW)) {
+            float pulse = 0.85f + 0.15f * Mth.sin(time * 2);
+            mesh.vertical(left + 1, top + 3, right - 1, top + Math.min(22, tall - 3), argb(color, (int) (80 * pulse)), argb(color, 0));
+        }
+        if (config.has(Effect.SPARKLES) && kind.sparkles > 0) {
+            float climb = Math.min(34, tall - 8);
+            for (int i = 0; i < Math.min(14, 4 + kind.sparkles); i++) {
+                float way = Mth.frac(noise(i, 61) + time * (0.18f + noise(i, 62) * 0.22f));
+                int size = noise(i, 63) < 0.3f ? 2 : 1;
+                int x = (int) (left + 3 + Mth.frac(i * 0.618f + noise(i, 64) * 0.2f) * (wide - 8));
+                int y = (int) (bottom - 3 - size - way * climb);
+                float fade = Math.min(1, way * 6) * (1 - way);
+                mesh.rect(x, y, x + size, y + size, argb(mix(color, 0xFFFFFF, noise(i, 65) * 0.5f), (int) (235 * fade)));
+            }
+        }
+        if (!config.animation) return;
+        float run = now % 2800 / 900f;
+        if (run >= 1) return;
+        float at = left - 14 + run * (wide + 28);
+        float from = Math.max(left, at - 14), middle = Mth.clamp(at, left, right), to = Math.min(right, at + 14);
+        if (middle > from) mesh.horizontal(from, top, middle, top + 3, argb(0xFFFFFF, 0), argb(0xFFFFFF, 220));
+        if (to > middle) mesh.horizontal(middle, top, to, top + 3, argb(0xFFFFFF, 220), argb(0xFFFFFF, 0));
     }
 
     /** A square pressed into the panel, the shape of every slot and bar in this theme. */
