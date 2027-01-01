@@ -96,7 +96,7 @@ final class Sigil {
         if (!plain && width > 60 && height > 30) scene(mesh, mood, color, x + 2, y + 2, width - 4, height - 4, time);
         frame(mesh, x + 1, y + 1, width - 2, height - 2, argb(mood.under, 255));
         frame(mesh, x, y, width, height, argb(color, 255));
-        if (width < 50) return;
+        if (width < 36) return;
         var crest = switch (mood) {
             case NATURE -> LEAF;
             case FROST -> SNOW;
@@ -165,7 +165,18 @@ final class Sigil {
     /** A great seal behind the text, half off the card's right side. Grander ranks have more squares turning in it. */
     private static void seal(Mesh mesh, int color, int x, int y, int width, int height, int squares, float time) {
         int radius = Mth.clamp(Math.round(height * 0.62f), 24, 56);
-        int cx = x + width - radius / 2, cy = y + height / 2;
+        seal(mesh, color, x + width - radius / 2, y + height / 2, radius, x, y, width, height, squares, time);
+    }
+
+    /** The same seal upright behind the 3D model, one square for each pair of ranks. */
+    static void stage(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y, int width, int height, int color, float alpha) {
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 5, y - 5, width + 10, height + 10), alpha);
+        int radius = Math.min(width / 2 + 3, height / 2 + 3);
+        seal(mesh, color, x + width / 2, y + height / 2, radius, x - 5, y - 5, width + 10, height + 10, 1 + Math.min(2, Kind.of(stack).ordinal() / 2), time());
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+    }
+
+    private static void seal(Mesh mesh, int color, int cx, int cy, int radius, int x, int y, int width, int height, int squares, float time) {
         for (int ring : new int[]{radius, radius - 3, radius * 2 / 3}) {
             int count = Math.round(ring * 5.66f);
             for (int i = 0; i < count; i++) {

@@ -87,8 +87,7 @@ public final class Card implements ClientTooltipComponent {
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).withStyle(style -> style.withColor(tint)).getVisualOrderText())
                 : CENTRED_ELSEWHERE ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).getVisualOrderText()) : lines.getFirst();
         var view = config.view();
-        // The seal is this theme's stage, so it has no model beside it.
-        solid = models && !sigil && (view == Config.View.MODEL || view == Config.View.SPLIT) && Preview.has(stack);
+        solid = models && (view == Config.View.MODEL || view == Config.View.SPLIT) && Preview.has(stack);
         icon = !vanilla && config.icon;
         boolean astra = config.theme == Theme.ASTRA || cozy;
         badge = config.theme == Theme.JADE ? 20 : BADGE;
@@ -136,7 +135,7 @@ public final class Card implements ClientTooltipComponent {
         modelHeight = vanilla && !separate ? head : Math.clamp(content, SMALLEST, Preview.HEIGHT);
         modelWidth = vanilla && !separate ? head : Preview.WIDTH * modelHeight / Preview.HEIGHT | (separate && centered ? 1 : 0);
         int padding = Painter.padX();
-        side = model && (separate || !vanilla) ? modelWidth + (separate ? padding * 2 + 7 : astra ? 4 : 2) : 0;
+        side = model && (separate || !vanilla) ? modelWidth + (separate ? padding * 2 + 7 : sigil ? 9 : astra ? 4 : 2) : 0;
         split = separate ? side : 0;
         this.content = content;
         height = side > 0 ? Math.max(content, modelHeight) : content;
@@ -272,7 +271,9 @@ public final class Card implements ClientTooltipComponent {
 
     @Override
     public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-        if (side > 0) Painter.stage(graphics, x, y + lift(), modelWidth, modelHeight, Tooltips.color(), Tooltips.alpha());
+        boolean sigil = Config.get().theme == Theme.SIGIL;
+        if (side > 0 && sigil) Sigil.stage(graphics, stack, x, y + lift(), modelWidth, modelHeight, Tooltips.color(), Tooltips.alpha());
+        else if (side > 0) Painter.stage(graphics, x, y + lift(), modelWidth, modelHeight, Tooltips.color(), Tooltips.alpha());
         x += side;
         y += inset;
         int width = getWidth(font) - side;
@@ -280,7 +281,6 @@ public final class Card implements ClientTooltipComponent {
             banner(graphics, font, x, y, width);
             return;
         }
-        boolean sigil = Config.get().theme == Theme.SIGIL;
         if (icon) {
             if (sigil) Sigil.slot(graphics, stack, x, y, Tooltips.color(), Tooltips.alpha());
             else Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
