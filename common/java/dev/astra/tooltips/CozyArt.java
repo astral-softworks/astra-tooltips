@@ -369,7 +369,7 @@ final class CozyArt {
         }
     }
 
-    static void picture(Mesh mesh, String[] rows, int x, int y, int color) {
+    private static void picture(Mesh mesh, String[] rows, int x, int y, int color) {
         picture(mesh, rows, x, y, color, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
     }
 

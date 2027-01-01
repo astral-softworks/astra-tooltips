@@ -114,7 +114,7 @@ public final class Painter {
             case BEDROCK -> painter.bedrock();
             case JADE -> painter.jade();
             case VANILLA -> painter.vanilla();
-            case SIGIL -> painter.sigil(seconds);
+            case SIGIL -> painter.sigil();
             case COZY -> {
                 int across = Math.round(width) + padX * 2;
                 int down = Math.round(height) + padY * 2;
@@ -137,7 +137,8 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
-        if (!plain && scenery) Scenery.over(graphics, element, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
+        if (config.theme == Theme.SIGIL) studs(graphics, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, seconds);
+        if (!plain && (scenery || config.theme == Theme.SIGIL)) Scenery.over(graphics, element, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         element = Element.NONE;
         stars = 0;
@@ -981,63 +982,13 @@ public final class Painter {
         frame(argb(edge, panel(255)), argb(mix(0, edge, 0.643f), panel(255)));
     }
 
-    // Sigil's art, drawn pixel by pixel. The sprig takes a plus's place on plants.
-    private static final String[] PLUS = {"..#..", "..#..", "#####", "..#..", "..#.."};
-    private static final String[] SPRIG = {"##...", ".##..", "...##", "....#", "....."};
-    private static final String[] STEM = {"..#..", "..#..", "..#..", "..#..", "..#.."};
-    private static final String[] VINE = {
-            "...#...", "...#...", "...##..", "...#.##", "...####", "...#...", "...#...",
-            "...#...", "..##...", "##.#...", "####...", "...#...", "...#...", "...#...",
-    };
-    private static final String[] FLAKE = {
-            "....#....", ".#..#..#.", "..#.#.#..", "...###...", "####.####", "...###...", "..#.#.#..", ".#..#..#.", "....#....",
-    };
-    private static final String[] TRIANGLE = {"....#....", "...#.#...", "...#.#...", "..#...#..", "..#...#..", ".#.....#.", "#########"};
-    private static final String[] FLOWER = {".#.", "#.#", ".#."};
-
-    /** Sigil's second color: the rank's, turned round the wheel and deepened, for the inner frame and the shadows. */
-    private static int under(int color) {
-        return mix((color << 8 & 0xFFFF00) | (color >> 16 & 0xFF), 0x000000, 0.55f);
-    }
-
-    private void sigil(float seconds) {
-        mesh.vertical(left, top, right, bottom, argb(mix(0x07080D, color, 0.13f), panel(250)), argb(mix(0x07080D, color, 0.05f), panel(250)));
-        pattern(seconds);
+    private void sigil() {
+        mesh.vertical(left, top, right, bottom, argb(mix(0x07080D, color, 0.15f), panel(250)), argb(mix(0x07080D, color, 0.05f), panel(250)));
         int x = Math.round(left), y = Math.round(top), width = Math.round(right) - x, height = Math.round(bottom) - y;
-        border(mesh, x + 1, y + 1, width - 2, height - 2, argb(under(color), 255));
+        // A dark rim outside and a shaded one inside, the way the game's own windows are bevelled.
+        border(mesh, x - 1, y - 1, width + 2, height + 2, argb(0x05050A, 255));
+        border(mesh, x + 1, y + 1, width - 2, height - 2, argb(mix(color, 0x000000, 0.68f), 255));
         border(mesh, x, y, width, height, argb(color, 255));
-        int count = Math.max(2, width / 36);
-        boolean plant = element == Element.NATURE;
-        for (int i = 0; i < count; i++) {
-            int at = x + Math.round(width * (i + 0.5f) / count) - 2;
-            for (int edge : new int[]{y - 1, y + height - 4}) {
-                CozyArt.picture(mesh, plant ? SPRIG : PLUS, at + 1, edge + 1, argb(under(color), 255));
-                CozyArt.picture(mesh, plant ? SPRIG : PLUS, at, edge, argb(mix(color, 0xFFFFFF, 0.45f + 0.3f * Mth.sin(seconds * 2 + i * 1.7f)), 255));
-                if (plant) CozyArt.picture(mesh, STEM, at, edge, argb(0xD8606A, 255));
-            }
-        }
-    }
-
-    private void pattern(float seconds) {
-        int x = Math.round(left) + 4, y = Math.round(top) + 5, width = Math.round(right - left) - 8, height = Math.round(bottom - top) - 10;
-        if (width < 20 || height < 20) return;
-        if (element == Element.NATURE) {
-            for (int vine = 0; vine < 3; vine++) {
-                int at = x + Math.round(width * (0.4f + vine * 0.22f));
-                for (int row = 0; row + VINE.length <= height; row += VINE.length) {
-                    CozyArt.picture(mesh, VINE, at + Math.round(Mth.sin(seconds + vine + row * 0.1f)), y + row, argb(mix(0x2E8B34, color, 0.25f), 110 - vine * 15));
-                }
-            }
-            return;
-        }
-        var art = element == Element.FROST ? FLAKE : element == Element.FIRE || element == Element.WATER ? PLUS : TRIANGLE;
-        int tint = element == Element.FIRE ? 0xFF8A3C : element == Element.WATER ? 0x5AA8FF : mix(color, 0xFFFFFF, 0.2f);
-        for (int i = 0; i < 6; i++) {
-            float way = Mth.frac(i * 0.381f + seconds * (element == Element.FROST || element == Element.WATER ? 0.03f : -0.025f) * (1 + i % 3 * 0.3f));
-            int alpha = (int) (60 * Math.min(1, Math.min(way, 1 - way) * 6));
-            if (alpha < 8) continue;
-            CozyArt.picture(mesh, art, x + Math.round((width - 9) * Mth.frac(i * 0.618f + 0.3f)), y + Math.round((height - 9) * way), argb(tint, alpha));
-        }
     }
 
     private static void cross(Mesh mesh, float x, float y, int arm, int color) {
@@ -1046,58 +997,24 @@ public final class Painter {
         mesh.rect(x, y + 1, x + 1, y + arm + 1, color);
     }
 
-    /** The item sits in a dark diamond, with something of its own moving round it. */
+    /** The item sits in one of the game's advancement frames, grander the rarer it is. */
     private static void sigil(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
-        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 7, y - 7, Card.BADGE + 14, Card.BADGE + 14), alpha);
-        float seconds = Config.get().animation ? Tooltips.now() % 6283185 / 1000f : 0;
-        int cx = x + 12, cy = y + 12;
-        var about = Element.of(Tooltips.stack());
         var kind = Kind.of(Tooltips.stack());
-        for (int row = -12; row <= 12; row++) {
-            mesh.rect(cx - (12 - Math.abs(row)), cy + row, cx + (12 - Math.abs(row)) + 1, cy + row + 1, argb(mix(0x05060A, color, 0.17f), 235));
-        }
-        if (about == Element.NATURE) {
-            // A vine winds round the frame and flowers at its tip, over and over.
-            int length = (int) (seconds * 14 % 44);
-            for (int i = 0; i < length; i++) {
-                float turn = -Mth.HALF_PI + i * 0.09f;
-                int px = cx + Math.round(Mth.cos(turn) * (13 + i % 5 / 4)), py = cy + Math.round(Mth.sin(turn) * 13);
-                mesh.rect(px, py, px + 1, py + 1, argb(0x49C455, 255));
-                if (i % 9 == 5) cross(mesh, px + 1, py - 1, 1, argb(0x6FE06A, 220));
-            }
-            CozyArt.picture(mesh, FLOWER, cx - 2, cy - 15, argb(0xF07888, 255));
-        } else if (kind.rays > 0) {
-            // Two rings of dots, turning against each other.
-            for (int ring = 0; ring < 2; ring++) {
-                for (int i = 0; i < 18 + ring * 6; i++) {
-                    float turn = i * Mth.TWO_PI / (18 + ring * 6) + seconds * (ring == 0 ? 0.5f : -0.35f);
-                    int px = cx + Math.round(Mth.cos(turn) * (13 + ring * 4)), py = cy + Math.round(Mth.sin(turn) * (13 + ring * 4));
-                    mesh.rect(px, py, px + 1, py + 1, argb(color, i % 3 == 0 ? 200 : 90));
-                }
-            }
-        } else {
-            // Two triangles turning into a star and out of it.
-            for (int triangle = 0; triangle < 2; triangle++) {
-                float turn = -Mth.HALF_PI + triangle * Mth.PI + seconds * (triangle == 0 ? 0.6f : -0.6f);
-                for (int side = 0; side < 3; side++) {
-                    float a = turn + side * Mth.TWO_PI / 3, b = turn + (side + 1) * Mth.TWO_PI / 3;
-                    for (int i = 0; i < 26; i++) {
-                        int px = cx + Math.round(Mth.lerp(i / 26f, Mth.cos(a), Mth.cos(b)) * 16), py = cy + Math.round(Mth.lerp(i / 26f, Mth.sin(a), Mth.sin(b)) * 16);
-                        mesh.rect(px, py, px + 1, py + 1, argb(triangle == 0 ? color : under(color) | 0x404040, 110));
-                    }
-                }
-            }
-        }
-        diamond(mesh, cx, cy, 12, argb(mix(color, 0xFFFFFF, 0.3f), 255));
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        var frame = kind.rays == 0 ? "task" : kind.ordinal() < Kind.ANCIENT.ordinal() ? "goal" : "challenge";
+        // The plain frame is light grey art, so the rank's color dyes it without losing its bevel.
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("advancements/" + frame + "_frame_unobtained"),
+                x - 1, y - 1, Card.BADGE + 2, Card.BADGE + 2, argb(mix(color, 0x101018, 0.4f), (int) (255 * alpha)));
     }
 
-    private static void diamond(Mesh mesh, int x, int y, int radius, int color) {
-        for (int d = 0; d < radius; d++) {
-            mesh.rect(x + d, y - radius + d, x + d + 1, y - radius + d + 1, color);
-            mesh.rect(x + radius - d, y + d, x + radius - d + 1, y + d + 1, color);
-            mesh.rect(x - d, y + radius - d, x - d + 1, y + radius - d + 1, color);
-            mesh.rect(x - radius + d, y - d, x - radius + d + 1, y - d + 1, color);
+    /** The game's sparkle at each corner of the card, winking in turn. */
+    private static void studs(GuiGraphicsExtractor graphics, int color, float left, float top, float right, float bottom, float alpha, float seconds) {
+        int x = Math.round(left), y = Math.round(top), x1 = Math.round(right), y1 = Math.round(bottom);
+        int[][] corners = {{x, y}, {x1, y}, {x1, y1}, {x, y1}};
+        for (int i = 0; i < 4; i++) {
+            // Mostly the full four-pointed star, shrinking for a moment now and then.
+            int frame = Math.max(5, 7 - (int) (Math.max(0, Mth.sin(seconds * 1.5f - i * 1.6f)) * 3));
+            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("textures/particle/spark_" + frame + ".png"),
+                    corners[i][0] - 4, corners[i][1] - 4, 0, 0, 8, 8, 8, 8, argb(mix(color, 0xFFFFFF, 0.5f), (int) (255 * alpha)));
         }
     }
 
