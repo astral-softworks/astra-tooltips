@@ -78,13 +78,14 @@ final class Sigil {
 
     /** The color the card, and everything that borrows it, takes for an item. */
     static int color(ItemStack stack, Kind kind) {
+        if (Config.get().theme != Theme.SIGIL) return Config.get().color(kind);
         var mood = Mood.of(Element.of(stack), kind);
         return mood.name().equals(kind.name()) ? Config.get().color(kind) : mood.frame;
     }
 
     // ---- The card ----
 
-    static void card(Mesh mesh, Element element, Kind kind, int color, int x, int y, int width, int height, boolean plain, int panel, float time) {
+    static void card(Mesh mesh, Element element, Kind kind, int color, int x, int y, float width, float height, boolean plain, int panel, float time) {
         var mood = Mood.of(element, kind);
         int foot = mix(mood.back, 0x020305, 0.78f);
         // The corners are cut off in steps.
@@ -93,7 +94,7 @@ final class Sigil {
             mesh.rect(x + CUT - i, y + height - 1 - i, x + width - CUT + i, y + height - i, argb(foot, panel));
         }
         mesh.vertical(x, y + CUT, x + width, y + height - CUT, argb(mood.back, panel), argb(foot, panel));
-        if (!plain && width > 60 && height > 30) scene(mesh, mood, color, x + 2, y + 2, width - 4, height - 4, time);
+        if (!plain && width > 60 && height > 30) scene(mesh, mood, color, x + 2, y + 2, Math.round(width) - 4, Math.round(height) - 4, time);
         frame(mesh, x + 1, y + 1, width - 2, height - 2, argb(mood.under, 255));
         frame(mesh, x, y, width, height, argb(color, 255));
         if (width < 36) return;
@@ -105,7 +106,8 @@ final class Sigil {
             case CURSED -> EYE;
             default -> GEM;
         };
-        int middle = x + width / 2;
+        // On a whole screen pixel, so that it glides with the sides while the card resizes.
+        float middle = x + Tooltips.snap((width - 1) / 2);
         // The frame stops short of the crest on both sides.
         mesh.rect(middle - 7, y, middle + 8, y + 2, argb(mood.back, 255));
         art(mesh, crest, middle - 4, y - 3, color, mood.accent, mood.under);
@@ -113,7 +115,7 @@ final class Sigil {
         int line = argb(mix(mood.under, color, 0.35f), 255);
         for (int side = 0; side < 4; side++) {
             boolean far = side % 2 == 1, low = side > 1;
-            int bx = far ? x + width - 5 : x + 4, by = low ? y + height - 5 : y + 4;
+            float bx = far ? x + width - 5 : x + 4, by = low ? y + height - 5 : y + 4;
             mesh.rect(far ? bx - 7 : bx + 2, by, far ? bx - 1 : bx + 8, by + 1, line);
             mesh.rect(bx, low ? by - 7 : by + 2, bx + 1, low ? by - 1 : by + 8, line);
             dot(mesh, bx, by, argb(mood.accent, 255));
@@ -426,7 +428,7 @@ final class Sigil {
 
     // ---- Pixels ----
 
-    private static void art(Mesh mesh, String[] rows, int x, int y, int color, int accent, int under) {
+    private static void art(Mesh mesh, String[] rows, float x, float y, int color, int accent, int under) {
         for (int row = 0; row < rows.length; row++) {
             for (int i = 0; i < rows[row].length(); i++) {
                 int ink = switch (rows[row].charAt(i)) {
@@ -441,7 +443,7 @@ final class Sigil {
         }
     }
 
-    private static void dot(Mesh mesh, int x, int y, int color) {
+    private static void dot(Mesh mesh, float x, float y, int color) {
         mesh.rect(x, y, x + 1, y + 1, color);
     }
 
@@ -451,7 +453,7 @@ final class Sigil {
         mesh.rect(x, y + 1, x + 1, y + arm + 1, color);
     }
 
-    private static void frame(Mesh mesh, int x, int y, int width, int height, int color) {
+    private static void frame(Mesh mesh, int x, int y, float width, float height, int color) {
         mesh.rect(x + CUT, y, x + width - CUT, y + 1, color);
         mesh.rect(x + CUT, y + height - 1, x + width - CUT, y + height, color);
         mesh.rect(x, y + CUT, x + 1, y + height - CUT, color);

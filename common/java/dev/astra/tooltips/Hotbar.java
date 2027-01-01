@@ -79,7 +79,7 @@ public final class Hotbar {
 
         var kind = Kind.of(stack);
         if (different) {
-            LOOK.oldColor = fresh ? config.color(kind) : Painter.mix(LOOK.oldColor, LOOK.color, LOOK.recolor);
+            LOOK.oldColor = fresh ? Sigil.color(stack, kind) : Painter.mix(LOOK.oldColor, LOOK.color, LOOK.recolor);
             LOOK.recolor = fresh ? 1 : 0;
             if (fresh) {
                 shown = 0;
@@ -98,13 +98,13 @@ public final class Hotbar {
             if (config.animation) {
                 if (LOOK.ripples.size() == 5) LOOK.ripples.removeFirst();
                 var card = lines.getFirst() instanceof Card v ? v : null;
-                LOOK.ripples.add(new Tooltips.Ripple(now, Painter.padX() + (card == null ? 10 : card.focusX()), Painter.padY() + (card == null ? 10 : card.focusY()), config.color(kind)));
+                LOOK.ripples.add(new Tooltips.Ripple(now, Painter.padX() + (card == null ? 10 : card.focusX()), Painter.padY() + (card == null ? 10 : card.focusY()), Sigil.color(stack, kind)));
             }
         }
         last = stack.copy();
         LOOK.kind = kind;
         LOOK.foil = Kind.foil(stack);
-        LOOK.color = config.color(kind);
+        LOOK.color = Sigil.color(stack, kind);
         LOOK.recolor = Math.min(1, LOOK.recolor + delta / 180);
 
         if (!different) LOOK.swap = Math.min(1, LOOK.swap + Math.min(delta, 100) / Tooltips.SWAP);

@@ -165,7 +165,7 @@ public final class LootCard {
         var look = card.look;
         look.kind = kind;
         look.foil = Kind.foil(stack);
-        look.color = look.oldColor = Config.get().color(kind);
+        look.color = look.oldColor = Sigil.color(stack, kind);
         look.alpha = alpha;
         look.level = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
         look.swing = stack.isDamageableItem() ? 1 : 0;

@@ -177,7 +177,7 @@ public final class Compare {
         var kind = Kind.of(beside);
         LOOK.kind = kind;
         LOOK.foil = Kind.foil(beside);
-        LOOK.color = LOOK.oldColor = Config.get().color(kind);
+        LOOK.color = LOOK.oldColor = Sigil.color(beside, kind);
         LOOK.alpha = alpha;
         LOOK.level = beside.isDamageableItem() ? left(beside) / (float) beside.getMaxDamage() : 1;
         LOOK.swing = beside.isDamageableItem() ? 1 : 0;

@@ -23,6 +23,9 @@ public final class JadePanel {
     /** The outermost box of the overlay being drawn. The boxes nested in it stay Jade's own. */
     public static Object box;
 
+    // Where the panel stands, in screen pixels: its middle, top, half width and height.
+    private static final float[] PLACE = new float[4];
+
     private JadePanel() {}
 
     /** Whether Jade should stay away: the item you are aiming at already has a card of its own. */
@@ -43,12 +46,25 @@ public final class JadePanel {
         if (top < room) pose.translate(0, (room - top) / pose.m11());
         var stack = lookedAt();
         var kind = Kind.of(stack);
-        int across = Math.round(width) - 2 * INSET - 1, down = Math.round(height) - 2 * INSET - 1;
+        // Jade resizes its box a hair at a time. Both sides move by the same whole screen pixels here, or they take turns and jitter.
+        float unit = Minecraft.getInstance().getWindow().getGuiScale() * pose.m00();
+        float middle = place(0, (x + width / 2) * unit) / unit, upper = place(1, y * unit) / unit;
+        float half = place(2, width / 2 * unit) / unit, tall = place(3, height * unit) / unit;
+        float across = 2 * half - 2 * INSET - 1, down = tall - 2 * INSET - 1;
+        pose.pushMatrix();
+        pose.translate(middle - half + INSET, upper + INSET);
         Painter.bare();
         Painter.about(stack);
-        Painter.draw(graphics, kind, false, config.color(kind), Math.round(x) + INSET, Math.round(y) + INSET, across, down,
-                across / 2, down / 2, Math.min(1, alpha / USUAL_ALPHA), Util.getMillis());
+        Painter.draw(graphics, kind, false, Sigil.color(stack, kind), 0, 0, across, down,
+                (int) across / 2, (int) down / 2, Math.min(1, alpha / USUAL_ALPHA), Util.getMillis());
+        pose.popMatrix();
         return true;
+    }
+
+    /** The nearest whole pixel, but it stays put until the value has clearly left it. */
+    private static float place(int index, float value) {
+        if (Math.abs(value - PLACE[index]) > 0.75f) PLACE[index] = Math.round(value);
+        return PLACE[index];
     }
 
     /** What the panel takes its rarity color from. */

@@ -115,8 +115,8 @@ public final class Painter {
             case BEDROCK -> painter.bedrock();
             case JADE -> painter.jade();
             case VANILLA -> painter.vanilla();
-            case SIGIL -> Sigil.card(mesh, element, kind, color, Math.round(painter.left), Math.round(painter.top), Math.round(painter.right) - Math.round(painter.left),
-                    Math.round(painter.bottom) - Math.round(painter.top), bare, painter.panel(250), seconds);
+            case SIGIL -> Sigil.card(mesh, element, kind, color, Math.round(painter.left), Math.round(painter.top),
+                    painter.right - painter.left, painter.bottom - painter.top, bare, painter.panel(250), seconds);
             case COZY -> {
                 int across = Math.round(width) + padX * 2;
                 int down = Math.round(height) + padY * 2;
