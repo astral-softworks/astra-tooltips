@@ -87,7 +87,7 @@ public final class Card implements ClientTooltipComponent {
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).withStyle(style -> style.withColor(tint)).getVisualOrderText())
                 : CENTRED_ELSEWHERE ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).getVisualOrderText()) : lines.getFirst();
         var view = config.view();
-        // The diamond is this theme's stage, so it has no model beside it.
+        // The seal is this theme's stage, so it has no model beside it.
         solid = models && !sigil && (view == Config.View.MODEL || view == Config.View.SPLIT) && Preview.has(stack);
         icon = !vanilla && config.icon;
         boolean astra = config.theme == Theme.ASTRA || cozy;
@@ -105,8 +105,6 @@ public final class Card implements ClientTooltipComponent {
         int content = header(font);
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += sigil ? 15 : gap / 2 + 3;
-        // Room for the stars at the foot.
-        if (sigil) content += 9;
         content -= lead;
         for (var line : body) content += line.getHeight(font);
         // A bundle ends in empty rows of its own. What is left under its bar matches the room beside it.
@@ -260,7 +258,7 @@ public final class Card implements ClientTooltipComponent {
     public int getWidth(Font font) {
         int width = title.getWidth(font);
         if (icon) {
-            if (label != null) width = Math.max(width, font.width(label) + Tags.starsWidth(stars) + (Config.get().theme == Theme.SIGIL ? 7 : 0));
+            if (label != null) width = Math.max(width, font.width(label) + Tags.starsWidth(stars) + (Config.get().theme == Theme.SIGIL ? 12 : 0));
             // Jade has no slot, so its item needs no more room on the left than the name gets on the right.
             width += badge + space() + (Config.get().theme == Theme.JADE ? 2 : 0);
         }
@@ -283,7 +281,6 @@ public final class Card implements ClientTooltipComponent {
             return;
         }
         boolean sigil = Config.get().theme == Theme.SIGIL;
-        if (sigil) Sigil.foot(graphics, stack, x + width / 2, y + content + 1, Tooltips.alpha());
         if (icon) {
             if (sigil) Sigil.slot(graphics, stack, x, y, Tooltips.color(), Tooltips.alpha());
             else Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
@@ -297,7 +294,7 @@ public final class Card implements ClientTooltipComponent {
             title.extractText(graphics, font, text, label == null ? middle - 4 : sigil ? y + 2 : middle - 9);
             if (label != null && sigil) Sigil.tag(graphics, font, stack, label, text, y + 14);
             else if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, Config.get().theme == Theme.BEDROCK && Kind.of(stack) == Kind.COMMON ? 0.8f : 0.45f));
-            if (label != null) Tags.stars(graphics, stars, text + font.width(label) + (sigil ? 10 : 3), middle + (sigil ? 4 : 2));
+            if (label != null) Tags.stars(graphics, stars, text + font.width(label) + (sigil ? 14 : 3), middle + (sigil ? 4 : 2));
         } else {
             title.extractText(graphics, font, x, y);
         }

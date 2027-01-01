@@ -20,22 +20,22 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The Sigil theme: an illuminated card. Two metals in the frame with studs hanging from it, the item in a diamond with
- * something turning round it, airy text between rules, and a scene behind it all that tells what the item is.
+ * The Sigil theme: each item is set in a round seal that counts out its rank, a larger seal turns behind the text,
+ * and a crest on the top edge tells what the item is made of.
  */
 final class Sigil {
 
-    /** The frame, the second metal under it, the accent of the tag and the studs, and the card's back. */
+    /** The frame, the darker line inside it, the accent, and the card's back. */
     private enum Mood {
         COMMON(0xC4DAD6, 0x46585C, 0xE6D6A4, 0x131D21),
-        UNCOMMON(0xB8FFE2, 0x7C5619, 0xF6D47C, 0x0E2626),
+        UNCOMMON(0x9BE070, 0x2E5A3A, 0xE2F7A8, 0x10211A),
         RARE(0x92CAFF, 0x2B3C9C, 0xAEEBFF, 0x0F1B36),
-        EPIC(0xE8A4EE, 0x2D2D80, 0xF0AAF2, 0x1D122F),
+        EPIC(0xB896FF, 0x55266E, 0xFFBCE2, 0x1A1230),
         ANCIENT(0xF2A880, 0x6C2739, 0xFFD38E, 0x2A1416),
         LEGENDARY(0xFFDD80, 0x8C4B17, 0xFFF1B4, 0x2A1D0D),
         CURSED(0xF2727A, 0x5A183A, 0xFFA2A6, 0x250C16),
-        FROST(0xC6F3FF, 0x2A70A6, 0x92E2FF, 0x102330),
-        NATURE(0x70DA72, 0x245C23, 0xF2717D, 0x0E2415),
+        FROST(0xDCE8FF, 0x5268B0, 0xB9CBFF, 0x141D34),
+        NATURE(0xA9D65E, 0x5E4522, 0xFFE28C, 0x17200D),
         FIRE(0xFFB762, 0x8C2F13, 0xFFDE78, 0x2D140C),
         WATER(0x88DEEC, 0x1F4E94, 0xA8F4D6, 0x0C2136);
 
@@ -60,19 +60,18 @@ final class Sigil {
         }
     }
 
-    private static final int[][] CORNERS = {{-11, -9}, {-9, 10}, {11, 8}};
     private static final Set<ChatFormatting> PLAIN = Set.of(ChatFormatting.WHITE, ChatFormatting.GRAY, ChatFormatting.BLUE, ChatFormatting.DARK_GREEN, ChatFormatting.DARK_PURPLE);
     private static final Pattern STAT = Pattern.compile("\\s*[+-]?\\d[\\d.,]*%? .*");
 
-    // # the metal, o the accent, drawn hanging from the top edge and flipped for the bottom one.
-    private static final String[] PLUS = {"...o...", "...o...", "###o###", "...o...", "...o..."};
-    private static final String[] SPRIG = {"...o...", ".#.o...", "###o.#.", "..#o###", "...o#..", "...o..."};
-    private static final String[] ICICLE = {".#ooo#.", "..#o#..", "..#o#..", "...o...", "...o..."};
-    private static final String[] TONGUE = {"..ooo..", ".#ooo..", "..#oo..", "..#o...", "...o...", "...#..."};
-    private static final String[] DROP = {"...#...", "...o...", "..#o#..", ".#ooo#.", "..#o#.."};
+    // Crests for the middle of the top edge, which runs through their fourth row. # frame, o accent, w light, u dark.
+    private static final String[] GEM = {"....#....", "...#o#...", "..#owo#..", "###ooo###", "..#uou#..", "...#u#...", "....#...."};
+    private static final String[] LEAF = {"......##.", "...#####.", "..##o###.", ".##o###..", ".#o###...", ".o##.....", "u........"};
+    private static final String[] FLAME = {"....#....", "...##....", "...###.#.", "..##o###.", ".##ooo##.", ".##owo##.", "..#####.."};
+    private static final String[] SNOW = {"....o....", "..#.o.#..", "...#o#...", ".ooowooo.", "...#o#...", "..#.o.#..", "....o...."};
+    private static final String[] DROP = {"....#....", "....#....", "...###...", "..#w###..", ".#wo####.", ".#oo###u.", "..###uu.."};
+    private static final String[] EYE = {".........", "..#####..", ".#uuuuu#.", "#uuowouu#", ".#uuuuu#.", "..#####..", "........."};
 
-    private static final String[] FLAKE = {"...#...", ".#.#.#.", "..#.#..", "##.o.##", "..#.#..", ".#.#.#.", "...#..."};
-    private static final String[] BUD = {".oo.", "o##o", "o##o", ".oo."};
+    private static final int CUT = 3;
 
     private Sigil() {
     }
@@ -83,40 +82,41 @@ final class Sigil {
         return mood.name().equals(kind.name()) ? Config.get().color(kind) : mood.frame;
     }
 
-    private static int accent(ItemStack stack) {
-        return Mood.of(Element.of(stack), Kind.of(stack)).accent;
-    }
-
     // ---- The card ----
 
     static void card(Mesh mesh, Element element, Kind kind, int color, int x, int y, int width, int height, boolean plain, int panel, float time) {
         var mood = Mood.of(element, kind);
-        mesh.vertical(x, y, x + width, y + height, argb(mood.back, panel), argb(mix(mood.back, 0x020305, 0.78f), panel));
+        int foot = mix(mood.back, 0x020305, 0.78f);
+        // The corners are cut off in steps.
+        for (int i = 0; i < CUT; i++) {
+            mesh.rect(x + CUT - i, y + i, x + width - CUT + i, y + i + 1, argb(mood.back, panel));
+            mesh.rect(x + CUT - i, y + height - 1 - i, x + width - CUT + i, y + height - i, argb(foot, panel));
+        }
+        mesh.vertical(x, y + CUT, x + width, y + height - CUT, argb(mood.back, panel), argb(foot, panel));
         if (!plain && width > 60 && height > 30) scene(mesh, mood, color, x + 2, y + 2, width - 4, height - 4, time);
         frame(mesh, x + 1, y + 1, width - 2, height - 2, argb(mood.under, 255));
         frame(mesh, x, y, width, height, argb(color, 255));
         if (width < 50) return;
-        var stud = switch (mood) {
-            case NATURE -> SPRIG;
-            case FROST -> ICICLE;
-            case FIRE -> TONGUE;
+        var crest = switch (mood) {
+            case NATURE -> LEAF;
+            case FROST -> SNOW;
+            case FIRE -> FLAME;
             case WATER -> DROP;
-            default -> PLUS;
+            case CURSED -> EYE;
+            default -> GEM;
         };
-        // An even number, so that one always hangs in the middle.
-        int spans = Math.max(1, Math.round((width - 25) / 76f)) * 2;
-        for (int i = 0; i <= spans; i++) {
-            int at = x + 12 + Math.round((width - 25) * i / (float) spans) - 3;
-            for (boolean flip : new boolean[]{false, true}) {
-                int top = flip ? y + height - 1 - stud.length : y + 1;
-                art(mesh, stud, at + 1, top + (flip ? -1 : 1), argb(mood.under, 255), argb(mood.under, 255), flip);
-                art(mesh, stud, at, top, argb(color, 255), argb(mood == Mood.NATURE ? mood.accent : mix(color, 0xFFFFFF, 0.6f), 255), flip);
-            }
-        }
-        // Notches beside the corners.
-        for (int at : new int[]{x + 6, x + width - 7}) {
-            mesh.rect(at, y - 1, at + 1, y, argb(color, 255));
-            mesh.rect(at, y + height, at + 1, y + height + 1, argb(color, 255));
+        int middle = x + width / 2;
+        // The frame stops short of the crest on both sides.
+        mesh.rect(middle - 7, y, middle + 8, y + 2, argb(mood.back, 255));
+        art(mesh, crest, middle - 4, y - 3, color, mood.accent, mood.under);
+        // A bracket inside each corner.
+        int line = argb(mix(mood.under, color, 0.35f), 255);
+        for (int side = 0; side < 4; side++) {
+            boolean far = side % 2 == 1, low = side > 1;
+            int bx = far ? x + width - 5 : x + 4, by = low ? y + height - 5 : y + 4;
+            mesh.rect(far ? bx - 7 : bx + 2, by, far ? bx - 1 : bx + 8, by + 1, line);
+            mesh.rect(bx, low ? by - 7 : by + 2, bx + 1, low ? by - 1 : by + 8, line);
+            dot(mesh, bx, by, argb(mood.accent, 255));
         }
     }
 
@@ -124,19 +124,20 @@ final class Sigil {
         switch (mood) {
             case COMMON -> motes(mesh, mood.accent, x, y, width, height, 7, 3, time, 90);
             case UNCOMMON -> {
-                triangles(mesh, color, mood.accent, x, y, width, height, time);
+                seal(mesh, color, x, y, width, height, 1, time);
                 motes(mesh, mood.accent, x, y, width, height, 6, 5, time, 100);
             }
             case RARE -> constellation(mesh, color, x, y, width, height, time);
             case EPIC -> {
-                threads(mesh, color, 0x5FA8C8, x, y, width, height, time);
-                stars(mesh, 0x6FC4E0, x, y, width, height, time);
+                seal(mesh, color, x, y, width, height, 2, time);
+                motes(mesh, mood.accent, x, y, width, height, 8, 4, time, 130);
             }
             case LEGENDARY -> {
-                threads(mesh, color, 0xFF9A3C, x, y, width, height, time);
+                seal(mesh, color, x, y, width, height, 3, time);
                 motes(mesh, mood.accent, x, y, width, height, 10, 5, time, 150);
             }
             case ANCIENT, FIRE -> {
+                if (mood == Mood.ANCIENT) seal(mesh, color, x, y, width, height, 2, time);
                 int glow = mood == Mood.FIRE ? 0xFF6A1E : 0xB0402C;
                 mesh.vertical(x, y + height * 0.55f, x + width, y + height, argb(glow, 0), argb(glow, 46 + (int) (8 * Mth.sin(time * 2.3f))));
                 motes(mesh, mood.accent, x, y, width, height, width * height / 700 + 6, 11, time, 190);
@@ -146,7 +147,7 @@ final class Sigil {
                 motes(mesh, color, x, y, width, height, 9, 7, time, 120);
             }
             case FROST -> frost(mesh, x, y, width, height, time);
-            case NATURE -> vines(mesh, x, y, width, height, time);
+            case NATURE -> meadow(mesh, mood.accent, x, y, width, height, time);
             case WATER -> water(mesh, x, y, width, height, time);
         }
     }
@@ -161,52 +162,39 @@ final class Sigil {
         }
     }
 
-    private static void triangles(Mesh mesh, int color, int accent, int x, int y, int width, int height, float time) {
-        int count = Mth.clamp(width * height / 2200, 3, 8);
-        for (int i = 0; i < count; i++) {
-            float way = Mth.frac(noise(i, 5) + time * (2 + noise(i, 6) * 2) / height);
-            int size = 3 + i % 2;
-            int px = x + 7 + (int) (Mth.frac(i * 0.618f + 0.35f) * (width - 14)), py = y + height - 4 - (int) (way * (height - 14));
-            int shade = argb(i % 2 == 0 ? accent : color, (int) (85 * ends(way)));
-            // Two rows to each step, for the tall pixel slope.
-            for (int row = 0; row < size; row++) {
-                int top = py - 2 * size + row * 2;
-                mesh.rect(px - row, top, px - row + 1, top + 2, shade);
-                if (row > 0) mesh.rect(px + row, top, px + row + 1, top + 2, shade);
+    /** A great seal behind the text, half off the card's right side. Grander ranks have more squares turning in it. */
+    private static void seal(Mesh mesh, int color, int x, int y, int width, int height, int squares, float time) {
+        int radius = Mth.clamp(Math.round(height * 0.62f), 24, 56);
+        int cx = x + width - radius / 2, cy = y + height / 2;
+        for (int ring : new int[]{radius, radius - 3, radius * 2 / 3}) {
+            int count = Math.round(ring * 5.66f);
+            for (int i = 0; i < count; i++) {
+                float angle = i * Mth.TWO_PI / count;
+                // A light goes round the rim.
+                float lit = Math.max(0, 1 - Mth.frac(angle / Mth.TWO_PI - time * 0.08f) * 4);
+                inside(mesh, cx + Mth.cos(angle) * ring, cy + Mth.sin(angle) * ring, x, y, width, height, argb(color, (int) (30 + 60 * lit)));
             }
-            mesh.rect(px - size, py, px + size + 1, py + 1, shade);
         }
-    }
-
-    /** Lines strung out from a point, with light running along them. */
-    private static void threads(Mesh mesh, int near, int far, int x, int y, int width, int height, float time) {
-        // On a short card the name and the item take up the left.
-        float cx = x + width * (height < 70 ? 0.72f : 0.27f), cy = y + height * 0.48f;
-        for (int i = 0; i < 13; i++) {
-            float angle = (i + noise(i, 7) * 0.7f) * Mth.TWO_PI / 13 + time * 0.02f;
-            float dx = Mth.cos(angle), dy = Mth.sin(angle);
-            // One pixel for each step along the longer side, so that the line stays one pixel thick.
-            float step = 1 / Math.max(Math.abs(dx), Math.abs(dy));
-            float length = width * (0.45f + noise(i, 8) * 0.4f);
-            float pulse = Mth.frac(time * 0.16f + noise(i, 9)) * 1.6f;
-            int shade = i % 3 == 0 ? far : near;
-            for (float d = 5; d < length; d += step) {
-                int px = Math.round(cx + dx * d), py = Math.round(cy + dy * d);
-                if (px < x || py < y || px >= x + width || py >= y + height) break;
-                float along = d / length, lit = Math.max(0, 1 - Math.abs(along - pulse) * 5);
-                mesh.rect(px, py, px + 1, py + 1, argb(shade, (int) ((1 - along) * (34 + 110 * lit))));
+        for (int i = 0; i < 24; i++) {
+            float angle = i * Mth.TWO_PI / 24 + time * 0.05f;
+            for (int d = radius * 2 / 3 + 2; d < radius * 2 / 3 + (i % 3 == 0 ? 7 : 4); d++) inside(mesh, cx + Mth.cos(angle) * d, cy + Mth.sin(angle) * d, x, y, width, height, argb(color, 48));
+        }
+        for (int i = 0; i < squares; i++) {
+            float turn = i * Mth.HALF_PI / squares + time * (i % 2 == 0 ? 0.07f : -0.07f);
+            int reach = radius * 2 / 3;
+            for (int side = 0; side < 4; side++) {
+                float a = turn + side * Mth.HALF_PI, b = a + Mth.HALF_PI;
+                for (int step = 0; step < reach; step++) {
+                    float along = step / (float) reach;
+                    inside(mesh, cx + Mth.lerp(along, Mth.cos(a), Mth.cos(b)) * reach, cy + Mth.lerp(along, Mth.sin(a), Mth.sin(b)) * reach, x, y, width, height, argb(color, 42));
+                }
             }
         }
     }
 
-    private static void stars(Mesh mesh, int color, int x, int y, int width, int height, float time) {
-        for (int i = 0; i < 6; i++) {
-            float beat = time * 0.22f + noise(i, 10);
-            int turn = Mth.floor(beat);
-            // Each star comes back somewhere else.
-            int px = x + 6 + (int) (noise(i + turn * 31, 11) * (width - 12)), py = y + 8 + (int) (noise(i + turn * 31, 12) * (height - 16));
-            star(mesh, px, py, color, Mth.sin(Mth.frac(beat) * Mth.PI));
-        }
+    private static void inside(Mesh mesh, float px, float py, int x, int y, int width, int height, int color) {
+        int ix = Math.round(px), iy = Math.round(py);
+        if (ix >= x && iy >= y && ix < x + width && iy < y + height) dot(mesh, ix, iy, color);
     }
 
     private static void star(Mesh mesh, int x, int y, int color, float open) {
@@ -237,51 +225,36 @@ final class Sigil {
     }
 
     private static void frost(Mesh mesh, int x, int y, int width, int height, float time) {
-        // Rime along the edges, in broken runs.
-        for (int at = 0, i = 0; at < width; i++) {
-            int run = 5 + (int) (noise(i, 15) * 11), deep = 1 + (int) (noise(i, 16) * 3);
-            mesh.rect(x + at, y, x + Math.min(width, at + run), y + deep, argb(0x9FD4E8, 62));
-            mesh.rect(x + at, y + height - 4 + deep, x + Math.min(width, at + run), y + height, argb(0x9FD4E8, 40));
-            at += run;
-        }
-        for (int at = 0, i = 40; at < height; i++) {
-            int run = 5 + (int) (noise(i, 15) * 9), deep = 1 + (int) (noise(i, 16) * 2);
-            mesh.rect(x, y + at, x + deep, y + Math.min(height, at + run), argb(0x9FD4E8, 48));
-            mesh.rect(x + width - 3 + deep, y + at, x + width, y + Math.min(height, at + run), argb(0x9FD4E8, 48));
-            at += run;
-        }
-        // Meltwater creeping down from the top edge.
-        for (int at = 14, i = 0; at < width - 8; i++) {
-            float length = 4 + 9 * Math.max(0, Mth.sin(time * 0.5f + i * 2.1f));
-            mesh.vertical(x + at, y + 2, x + at + 1, y + 2 + Math.round(length), argb(0x5FB4DC, 150), argb(0x5FB4DC, 20));
-            at += 15 + (int) (noise(i, 17) * 14);
-        }
-        int count = Mth.clamp(width * height / 1500, 4, 12);
+        int count = Mth.clamp(width * height / 420, 10, 40);
         for (int i = 0; i < count; i++) {
-            float way = Mth.frac(noise(i, 18) + time * (4 + noise(i, 19) * 4) / height);
-            int px = x + 2 + (int) (Mth.frac(i * 0.618f + 0.2f) * (width - 12) + Mth.sin(time * 0.7f + i) * 3);
-            art(mesh, FLAKE, px, y + (int) (way * (height - 8)), argb(0x3E94BC, (int) (135 * ends(way))), argb(0xA8E6FF, (int) (190 * ends(way))), false);
+            // The near snow is larger, brighter and faster.
+            int near = i % 3;
+            float way = Mth.frac(noise(i, 18) + time * (3 + near * 3) / height);
+            int px = x + 2 + (int) Mth.positiveModulo(noise(i, 19) * width + Mth.sin(time * 0.6f + i) * 4 + way * 14, width - 5), py = y + (int) (way * (height - 4));
+            mesh.rect(px, py, px + (near == 2 ? 2 : 1), py + (near == 2 ? 2 : 1), argb(0xDCE8FF, (int) ((55 + near * 35) * ends(way))));
+        }
+        // It settles into drifts along the bottom.
+        for (int column = 0; column < width; column++) {
+            int deep = Math.round(3.5f + 1.8f * Mth.sin(column * 0.07f + 1) + 1.2f * Mth.sin(column * 0.19f));
+            mesh.rect(x + column, y + height - deep, x + column + 1, y + height, argb(0x8FA6DC, 70));
+            dot(mesh, x + column, y + height - deep, argb(0xE6EEFF, 120));
         }
     }
 
-    private static void vines(Mesh mesh, int x, int y, int width, int height, float time) {
-        int count = Mth.clamp(width / 45, 2, 5);
-        for (int i = 0; i < count; i++) {
-            int base = x + Math.round(width * (i + 0.75f + 0.3f * noise(i, 20)) / (count + 0.4f));
-            // They creep down and draw back a little, never in step.
-            int reach = Math.round(height * (0.6f + 0.35f * noise(i, 21)) * (0.85f + 0.15f * Mth.sin(time * 0.35f + i * 2)));
-            for (int row = 0; row < reach; row++) {
-                int px = base + Math.round(Mth.sin(row * 0.075f + i * 2.2f) * 2.4f + Mth.sin(time * 0.8f + row * 0.03f + i) * row / reach * 2.2f);
-                float fade = 1 - row / (float) reach;
-                int stem = argb(0x37A53F, (int) (30 + 125 * fade)), leaf = argb(0x2C8C38, (int) (24 + 130 * fade));
-                mesh.rect(px, y + row, px + 1, y + row + 1, stem);
-                int joint = (row + i * 5) % 11;
-                int side = (row + i * 5) / 11 % 2 == 0 ? 1 : -1;
-                // A leaf widens as it nears its joint.
-                int wide = joint == 5 ? 1 : joint == 6 ? 2 : joint == 7 ? 4 : joint == 8 ? 2 : 0;
-                if (wide > 0) mesh.rect(side > 0 ? px + 1 : px - wide, y + row, side > 0 ? px + 1 + wide : px, y + row + 1, leaf);
+    /** A meadow along the bottom, leaning with the wind. */
+    private static void meadow(Mesh mesh, int accent, int x, int y, int width, int height, float time) {
+        for (int i = 0, at = 1; at < width - 2; i++) {
+            int tall = 4 + (int) (noise(i, 20) * noise(i, 21) * Math.min(16, height * 0.35f));
+            float wind = Mth.sin(time * 0.9f - at * 0.045f) * 0.5f + 0.5f;
+            int px = at, shade = mix(0x3C6A24, 0x86B23C, noise(i, 22));
+            for (int row = 0; row < tall; row++) {
+                px = Mth.clamp(at + Math.round(row * row / (float) tall * 0.35f * wind), 0, width - 1);
+                dot(mesh, x + px, y + height - 1 - row, argb(shade, 130));
             }
+            if (tall > 10) cross(mesh, x + Mth.clamp(px, 1, width - 2), y + height - 1 - tall, 1, argb(accent, 125));
+            at += 2 + (int) (noise(i, 23) * 3);
         }
+        motes(mesh, accent, x, y, width, height, 7, 4, time, 130);
     }
 
     private static void water(Mesh mesh, int x, int y, int width, int height, float time) {
@@ -320,180 +293,62 @@ final class Sigil {
         }
     }
 
-    // ---- The item's diamond ----
+    // ---- The item's seal ----
 
+    /** A round seal with six marks about it. As many are lit as the item's rank is high. */
     static void slot(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y, int color, float alpha) {
-        var mood = Mood.of(Element.of(stack), Kind.of(stack));
+        var kind = Kind.of(stack);
+        var mood = Mood.of(Element.of(stack), kind);
         float time = time();
         int cx = x + 12, cy = y + 12;
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 9, y - 9, 43, 43), alpha);
+        for (int row = -12; row <= 12; row++) {
+            int half = Math.round(Mth.sqrt(12.3f * 12.3f - row * row));
+            mesh.rect(cx - half, cy + row, cx + half + 1, cy + row + 1, argb(color, 255));
+        }
         for (int row = -11; row <= 11; row++) {
-            int half = 11 - Math.abs(row);
-            mesh.rect(cx - half, cy + row, cx + half + 1, cy + row + 1, argb(mix(mood.back, color, 0.1f), 220));
+            int half = Math.round(Mth.sqrt(11.3f * 11.3f - row * row));
+            mesh.rect(cx - half, cy + row, cx + half + 1, cy + row + 1, argb(mix(mood.back, color, 0.08f + (row + 11) * 0.005f), 255));
         }
-        int line = mood == Mood.UNCOMMON || mood == Mood.COMMON ? mood.accent : color;
-        switch (mood) {
-            case UNCOMMON -> {
-                turning(mesh, cx, cy, 3, 16, time * 0.5f - Mth.HALF_PI, argb(color, 105));
-                turning(mesh, cx, cy, 3, 16, Mth.HALF_PI - time * 0.5f, argb(mood.accent, 90));
-            }
-            case EPIC -> {
-                ring(mesh, cx, cy, 13, 26, time * 0.5f, color, 150);
-                ring(mesh, cx, cy, 16, 32, -time * 0.35f, color, 95);
-                for (int i = 0; i < 3; i++) orbit(mesh, cx, cy, 15, time * 0.9f + i * Mth.TWO_PI / 3, 0xFFFFFF);
-            }
-            case RARE -> {
-                ring(mesh, cx, cy, 15, 30, time * 0.3f, color, 100);
-                for (int i = 0; i < 2; i++) {
-                    float angle = time * 0.8f + i * Mth.PI;
-                    cross(mesh, cx + Math.round(Mth.cos(angle) * 15), cy + Math.round(Mth.sin(angle) * 15), 1, argb(mix(color, 0xFFFFFF, 0.5f), 230));
-                }
-            }
-            case LEGENDARY -> {
-                for (int i = 0; i < 16; i++) {
-                    float angle = i * Mth.TWO_PI / 16 + time * 0.25f;
-                    int reach = i % 2 == 0 ? 17 : 14;
-                    for (int d = 10; d <= reach; d++) dot(mesh, cx + Math.round(Mth.cos(angle) * d), cy + Math.round(Mth.sin(angle) * d), argb(color, 150 - (d - 10) * 12));
-                }
-            }
-            case ANCIENT -> {
-                turning(mesh, cx, cy, 4, 16, time * 0.4f, argb(color, 110));
-                turning(mesh, cx, cy, 4, 16, -time * 0.4f, argb(mood.accent, 75));
-            }
-            case FIRE -> {
-                for (int i = 0; i < 12; i++) {
-                    float way = Mth.frac(time * (0.5f + noise(i, 30) * 0.5f) + noise(i, 31));
-                    int side = Math.round((noise(i, 32) * 2 - 1) * 11);
-                    dot(mesh, cx + side + Math.round(Mth.sin(time * 3 + i)), cy - (12 - Math.abs(side)) - Math.round(way * 7), argb(mix(0xFFE08A, 0xE0401A, way), (int) (230 * (1 - way))));
-                }
-            }
-            case WATER -> {
-                for (int i = 0; i < 2; i++) {
-                    float way = Mth.frac(time * 0.45f + i * 0.5f);
-                    diamond(mesh, cx, cy, 12 + Math.round(way * 5), argb(color, (int) (150 * (1 - way))));
-                }
-            }
-            case CURSED -> {
-                int jolt = Math.floorMod((int) (time * 9), 7) < 2 ? 2 : 1;
-                diamond(mesh, cx - jolt, cy, 12, argb(0xC01040, 120));
-                diamond(mesh, cx + jolt, cy, 12, argb(0x6A4CE0, 100));
-            }
-            default -> {
-            }
+        // The light that goes round between the marks.
+        for (int i = 0; i < 22; i++) {
+            float angle = time * 0.9f - i * 0.07f;
+            dot(mesh, cx + Math.round(Mth.cos(angle) * 15), cy + Math.round(Mth.sin(angle) * 15), argb(color, 190 - i * 8));
         }
-        diamond(mesh, cx, cy, 12, argb(line, 255));
-        // A gleam running round the outline.
-        for (int i = 0; i < 5; i++) {
-            int[] at = along(Math.floorMod((int) (time * 14) - i, 96));
-            dot(mesh, cx + at[0], cy + at[1], argb(0xFFFFFF, 210 - i * 40));
-        }
-        if (mood == Mood.FROST) {
-            for (int i = 0; i < 3; i++) {
-                float open = Mth.sin(Mth.frac(time * 0.3f + i / 3f) * Mth.PI);
-                int gx = cx + CORNERS[i][0], gy = cy + CORNERS[i][1], arm = Math.round(open * 5);
-                art(mesh, FLAKE, gx - 3, gy - 3, argb(0x8FC8DC, (int) (130 * open)), argb(0xFFFFFF, (int) (255 * open)), false);
-                cross(mesh, gx, gy, arm, argb(0x7FD8FF, (int) (255 * open)));
-            }
-        } else if (mood == Mood.NATURE) {
-            creeper(mesh, cx, cy, time);
+        int lit = kind == Kind.CURSED ? 0 : kind.ordinal() + 1;
+        for (int i = 0; i < 6; i++) {
+            float angle = i * Mth.TWO_PI / 6 - Mth.HALF_PI;
+            int px = cx + Math.round(Mth.cos(angle) * 15), py = cy + Math.round(Mth.sin(angle) * 15);
+            // The marks break the ring of light.
+            cross(mesh, px, py, 1, argb(i < lit ? mood.accent : mood.under, 255));
+            if (i < lit) dot(mesh, px, py, argb(0xFFFFFF, 255));
         }
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
-    }
-
-    /** A tendril that grows round the diamond from its top, blooms, and lets go. */
-    private static void creeper(Mesh mesh, int cx, int cy, float time) {
-        float beat = Mth.frac(time / 9);
-        int length = Math.round(Math.min(1, beat / 0.6f) * 62);
-        int alpha = (int) (255 * Mth.clamp((1 - beat) * 8, 0, 1));
-        for (int i = 0; i < length; i++) {
-            int[] at = along(i);
-            // It weaves over and under the line.
-            int out = Math.round(Mth.sin(i * 0.5f) * 1.6f) + 1;
-            int px = cx + at[0] + Integer.signum(at[0]) * out, py = cy + at[1];
-            dot(mesh, px, py, argb(0x3DBB45, alpha));
-            if (i % 8 == 4) {
-                dot(mesh, px + 1, py - 1, argb(0x7BE87C, alpha));
-                dot(mesh, px + 2, py - 1, argb(0x4FD058, alpha));
-            }
-        }
-        if (beat > 0.6f) art(mesh, BUD, cx - 2, cy - 15, argb(0xFFE08A, alpha), argb(0xF2717D, alpha), false);
-    }
-
-    /** A point on the outline of the diamond, counted clockwise from its top. */
-    private static int[] along(int step) {
-        int side = step / 24 % 4;
-        float d = step % 24 / 2f;
-        int a = (int) d, b = 12 - a;
-        return switch (side) {
-            case 0 -> new int[]{a, -b};
-            case 1 -> new int[]{b, a};
-            case 2 -> new int[]{-a, b};
-            default -> new int[]{-b, -a};
-        };
-    }
-
-    private static void diamond(Mesh mesh, int x, int y, int radius, int color) {
-        for (int d = 0; d < radius; d++) {
-            dot(mesh, x + d, y - radius + d, color);
-            dot(mesh, x + radius - d, y + d, color);
-            dot(mesh, x - d, y + radius - d, color);
-            dot(mesh, x - radius + d, y - d, color);
-        }
-    }
-
-    /** The outline of a turning shape, pixel by pixel. */
-    private static void turning(Mesh mesh, int x, int y, int sides, int radius, float angle, int color) {
-        for (int side = 0; side < sides; side++) {
-            float a = angle + side * Mth.TWO_PI / sides, b = angle + (side + 1) * Mth.TWO_PI / sides;
-            int ax = Math.round(Mth.cos(a) * radius), ay = Math.round(Mth.sin(a) * radius), bx = Math.round(Mth.cos(b) * radius), by = Math.round(Mth.sin(b) * radius);
-            int steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
-            for (int i = 0; i < steps; i++) dot(mesh, x + Math.round(Mth.lerp(i / (float) steps, ax, bx)), y + Math.round(Mth.lerp(i / (float) steps, ay, by)), color);
-        }
-    }
-
-    private static void ring(Mesh mesh, int x, int y, int radius, int count, float turn, int color, int alpha) {
-        for (int i = 0; i < count; i++) {
-            float angle = turn + i * Mth.TWO_PI / count;
-            dot(mesh, x + Math.round(Mth.cos(angle) * radius), y + Math.round(Mth.sin(angle) * radius), argb(color, i % 4 == 0 ? alpha : alpha / 2));
-        }
-    }
-
-    private static void orbit(Mesh mesh, int x, int y, int radius, float angle, int color) {
-        for (int i = 0; i < 6; i++) {
-            float back = angle - i * 0.09f;
-            dot(mesh, x + Math.round(Mth.cos(back) * radius), y + Math.round(Mth.sin(back) * radius), argb(color, 230 - i * 38));
-        }
     }
 
     // ---- The text ----
 
     static void tag(GuiGraphicsExtractor graphics, Font font, ItemStack stack, Component label, int x, int y) {
         var mood = Mood.of(Element.of(stack), Kind.of(stack));
-        graphics.fill(x, y, x + font.width(label) + 7, y + 10, Tooltips.fade(0xD0000000 | mix(mood.back, mood.under, 0.42f)));
-        graphics.text(font, label, x + 3, y + 1, Tooltips.fade(0xFF000000 | mood.accent));
+        int back = Tooltips.fade(0xFF000000 | mix(mood.back, mood.under, 0.6f)), end = x + font.width(label) + 7;
+        graphics.fill(x, y, x + 1, y + 10, Tooltips.fade(0xFF000000 | mood.accent));
+        graphics.fill(x + 1, y, end, y + 10, back);
+        // A ribbon, with its end cut to a swallowtail.
+        for (int row = 0; row < 10; row++) graphics.fill(end, y + row, end + (row < 5 ? 5 - row : row - 4), y + row + 1, back);
+        graphics.text(font, label, x + 4, y + 1, Tooltips.fade(0xFF000000 | mood.accent));
     }
 
-    /** A rule broken by a small star. A level under one leaves the worn part of it dark, for the durability. */
+    /** A rule that starts from a small lozenge and fades away. Under a level of one it is the durability, and is as long as what is left. */
     static void rule(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y, int width, float level, int color, float alpha) {
         var mood = Mood.of(Element.of(stack), Kind.of(stack));
-        int lit = argb(level > 0.5f ? mix(mood.back, color, 0.55f) : Mth.hsvToRgb(level / 3, 0.65f, 0.95f) & 0xFFFFFF, 255), dark = argb(mix(mood.back, color, 0.16f), 255);
         var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 2, width, 5), alpha);
-        int middle = x + width / 2, end = x + 4 + Math.round((width - 8) * level);
-        mesh.rect(x + 4, y, middle - 5, y + 1, dark);
-        mesh.rect(middle + 6, y, x + width - 4, y + 1, dark);
-        mesh.rect(x + 4, y, Math.min(end, middle - 5), y + 1, lit);
-        mesh.rect(middle + 6, y, Math.min(end, x + width - 4), y + 1, lit);
-        cross(mesh, middle, y, 1, argb(mix(color, 0xFFFFFF, 0.35f), 255));
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
-    }
-
-    /** Three small stars at the foot of the card, lighting up in turn. */
-    static void foot(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y, float alpha) {
-        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 12, y - 3, 25, 7), alpha);
-        for (int i = 0; i < 3; i++) {
-            float lit = Math.max(0, Mth.sin(time() * 1.8f - i * 0.9f));
-            cross(mesh, x + (i - 1) * 8, y, 1, argb(accent(stack), 170 + (int) (85 * lit)));
-        }
+        int from = x + 7, line = mix(mood.back, color, 0.6f);
+        if (level < 1) {
+            mesh.rect(from, y, x + width, y + 1, argb(mix(mood.back, color, 0.2f), 255));
+            mesh.rect(from, y, from + Math.max(1, Math.round((width - 7) * level)), y + 1, argb(level > 0.5f ? line : Mth.hsvToRgb(level / 3, 0.65f, 0.95f) & 0xFFFFFF, 255));
+        } else mesh.horizontal(from, y, x + width, y + 1, argb(line, 255), argb(line, 0));
+        cross(mesh, x + 2, y, 2, argb(line, 255));
+        mesh.rect(x + 1, y - 1, x + 4, y + 2, argb(mood.accent, 255));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
@@ -560,10 +415,18 @@ final class Sigil {
 
     // ---- Pixels ----
 
-    private static void art(Mesh mesh, String[] rows, int x, int y, int main, int second, boolean flip) {
+    private static void art(Mesh mesh, String[] rows, int x, int y, int color, int accent, int under) {
         for (int row = 0; row < rows.length; row++) {
-            var line = rows[flip ? rows.length - 1 - row : row];
-            for (int i = 0; i < line.length(); i++) if (line.charAt(i) != '.') dot(mesh, x + i, y + row, line.charAt(i) == 'o' ? second : main);
+            for (int i = 0; i < rows[row].length(); i++) {
+                int ink = switch (rows[row].charAt(i)) {
+                    case '#' -> color;
+                    case 'o' -> accent;
+                    case 'u' -> under;
+                    case 'w' -> 0xFFFFFF;
+                    default -> -1;
+                };
+                if (ink >= 0) dot(mesh, x + i, y + row, argb(ink, 255));
+            }
         }
     }
 
@@ -578,10 +441,16 @@ final class Sigil {
     }
 
     private static void frame(Mesh mesh, int x, int y, int width, int height, int color) {
-        mesh.rect(x, y, x + width, y + 1, color);
-        mesh.rect(x, y + height - 1, x + width, y + height, color);
-        mesh.rect(x, y + 1, x + 1, y + height - 1, color);
-        mesh.rect(x + width - 1, y + 1, x + width, y + height - 1, color);
+        mesh.rect(x + CUT, y, x + width - CUT, y + 1, color);
+        mesh.rect(x + CUT, y + height - 1, x + width - CUT, y + height, color);
+        mesh.rect(x, y + CUT, x + 1, y + height - CUT, color);
+        mesh.rect(x + width - 1, y + CUT, x + width, y + height - CUT, color);
+        for (int i = 1; i < CUT; i++) {
+            dot(mesh, x + i, y + CUT - i, color);
+            dot(mesh, x + width - 1 - i, y + CUT - i, color);
+            dot(mesh, x + i, y + height - 1 - CUT + i, color);
+            dot(mesh, x + width - 1 - i, y + height - 1 - CUT + i, color);
+        }
     }
 
     private static float time() {

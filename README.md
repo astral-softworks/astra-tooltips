@@ -4,7 +4,7 @@ Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
 
 - Themes: Astra (default), Dungeons, Bedrock, Jade, Enhanced Vanilla (rarity banner with the item or 3D model on top, coloured enchantment levels, rarity and type tags)
 - A nod to JoJo: hover over a clock and the Cozy buddy stops time in a little black and white bubble, or over a Legendary or Ancient item for menacing letters (turn it off with JoJo references in the settings)
-- The Sigil theme is an illuminated card: studs along a two-metal frame, the item in a diamond with something turning round it, and a scene behind the text that follows the item, such as vines, snow, water, embers or constellations
+- The Sigil theme sets the item in a round seal whose marks count out its rank, under a crest for what it is made of, with a larger seal, a snowfall, a meadow, water, embers or constellations behind the text
 - The Cozy theme is a warm pixel card with a little cat, puppy, cncbunni, capybara, axolotl, bear or frog on top, and optional effects: stitches, floating hearts, stars or leaves, a shine sweep, a rarity ring, a shadow and a corner heart. Pick a palette or change every color of the card in the settings (F8, then Customize Cozy under Look) or under `cozyColors` in the config file
 - The Astra theme is a calm dark panel with a slow color glow, a wavy (or straight) line that shows the durability, and a soft ripple when you hover a new item
 - Effects by rarity, each switchable in every theme: glow, waves of color, sparkles, light rays, shimmer on enchanted items
