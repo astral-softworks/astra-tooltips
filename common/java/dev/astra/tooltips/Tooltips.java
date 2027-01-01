@@ -422,8 +422,9 @@ public final class Tooltips {
         var about = card != null ? card.stack() : stack();
         if (card != null && card.split() > 0) {
             int split = card.split();
-            float box = height - (full - card.modelHeight());
-            float body = height - (full - card.content());
+            // A card still growing out of a short one is not yet tall enough for what these take off it.
+            float box = Math.max(0, height - (full - card.modelHeight()));
+            float body = Math.max(0, height - (full - card.content()));
             int lift = Config.get().theme == Theme.VANILLA ? 3 : 0;
             Painter.bare();
             Painter.stage();

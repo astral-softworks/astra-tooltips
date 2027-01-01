@@ -97,6 +97,9 @@ public final class Painter {
 
     public static void draw(GuiGraphicsExtractor graphics, Kind kind, boolean foil, int color, int x, int y, float width, float height, int focusX, int focusY, float alpha, long now) {
         var config = Config.get();
+        // The springs that glide the card can carry a size below nothing for a moment.
+        width = Math.max(0, width);
+        height = Math.max(0, height);
         int padX = padX();
         int padY = padY();
         // Items made of something in particular are dressed up in the game's own art, on the themes made of pixels.
