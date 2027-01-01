@@ -66,7 +66,8 @@ public final class Cozy {
 
     public enum Buddy {
         CAT("Cat"),
-        BUNNY("Bunny"),
+        PUPPY("Puppy"),
+        BUNNY("cncbunni"),
         CAPYBARA("Capybara"),
         AXOLOTL("Axolotl"),
         BEAR("Bear"),

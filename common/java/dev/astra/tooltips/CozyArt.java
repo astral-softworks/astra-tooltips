@@ -27,6 +27,19 @@ final class CozyArt {
             "KLLLKKKKKKKLLLK",
             ".KKK.......KKK.",
     };
+    private static final String[] PUPPY = {
+            "....KKKKKKK....",
+            "..KKBBBBBBBKK..",
+            ".KDDKBBBBBKDDK.",
+            "KDDDKBBBBBKDDDK",
+            "KDDKBEBBBEBKDDK",
+            "KDDKBBBBBBBKDDK",
+            "KDDKBLLKLLBKDDK",
+            ".KK.KLLPLLK.KK.",
+            "...KKKKKKKKK...",
+            "KLLLKBBBBBKLLLK",
+            ".KKK.KKKKK.KKK.",
+    };
     private static final String[] BUNNY = {
             "...KK.....KK...",
             "..KBBK...KBBK..",
@@ -369,6 +382,7 @@ final class CozyArt {
     private static String[] rows(Cozy.Buddy buddy) {
         return switch (buddy) {
             case CAT -> CAT;
+            case PUPPY -> PUPPY;
             case BUNNY -> BUNNY;
             case CAPYBARA -> CAPYBARA;
             case AXOLOTL -> AXOLOTL;
@@ -562,7 +576,7 @@ final class CozyArt {
         return switch (buddy) {
             case BUNNY -> 4;
             case CAPYBARA -> 3;
-            case FROG -> 1;
+            case PUPPY, FROG -> 1;
             default -> 2;
         };
     }
