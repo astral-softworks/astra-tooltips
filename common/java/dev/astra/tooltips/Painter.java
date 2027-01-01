@@ -854,31 +854,13 @@ public final class Painter {
         bedrockEdges();
     }
 
-    /** The rank's color carried round the frame: a thin line, a stud on each corner and two lights that chase each other. */
+    /** The rank's color carried round the frame: a thin line and a stud on each corner. */
     private void bedrockEdges() {
         int line = argb(mix(color, 0x000000, 0.3f), panel(255));
         mesh.rect(left, top + 3, left + 1, bottom - 2, line);
         mesh.rect(right - 1, top + 3, right, bottom - 2, line);
         mesh.rect(left, bottom - 2, right, bottom - 1, line);
 
-        float wide = right - left - 1, tall = bottom - top - 1;
-        if (config.animation && kind.sparkles > 0 && wide > 0 && tall > 0) {
-            float around = (wide + tall) * 2;
-            float head = now % 4200 / 4200f * around;
-            for (int runner = 0; runner < 2; runner++) {
-                for (int i = 0; i < 18; i++) {
-                    float at = Mth.positiveModulo(head + runner * around / 2 - i * 1.5f, around);
-                    float x, y;
-                    if (at < wide) { x = left + at; y = top; }
-                    else if (at < wide + tall) { x = right - 1; y = top + at - wide; }
-                    else if (at < wide * 2 + tall) { x = right - 1 - (at - wide - tall); y = bottom - 1; }
-                    else { x = left; y = bottom - 1 - (at - wide * 2 - tall); }
-                    float fade = 1 - i / 18f;
-                    int x0 = Math.round(x), y0 = Math.round(y);
-                    mesh.rect(x0, y0, x0 + 1, y0 + 1, argb(mix(color, 0xFFFFFF, fade), (int) (255 * fade)));
-                }
-            }
-        }
         for (int corner = 0; corner < 4; corner++) {
             float x = corner % 2 == 0 ? left - 2 : right - 3, y = corner < 2 ? top - 2 : bottom - 3;
             mesh.rect(x, y, x + 5, y + 5, argb(0x0B0B0C, panel(255)));
