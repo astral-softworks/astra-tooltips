@@ -4,7 +4,6 @@ import dev.astra.tooltips.mixin.GraphicsAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 
 /** The Cozy theme, drawn in whole pixels with stepped corners so it sits well next to the game's own art. */
@@ -142,15 +141,14 @@ final class CozyArt {
     private static final String[] STINK = {".#", "#.", ".#", "#."};
     // The "go" of a menacing standoff.
     private static final String[] MENACE = {
-            ".......#..#.",
-            "######..#..#",
-            "######......",
-            "....##......",
-            "....##......",
-            "....##......",
-            "....##......",
-            "######......",
-            "######......",
+            "......#..#.",
+            "#####..#..#",
+            "#####......",
+            "...##......",
+            "...##......",
+            "...##......",
+            "#####......",
+            "#####......",
     };
     private static final String[] BANG = {"##", "##", "##", "..", "##"};
     private static final String[] HEART = {".#.#.", "#####", "#####", ".###.", "..#.."};
@@ -574,12 +572,13 @@ final class CozyArt {
     }
 
     private static boolean scary(ItemStack stack) {
-        return stack.is(Items.NETHERITE_SWORD) || stack.is(Items.NETHERITE_AXE) || stack.is(Items.MACE) || stack.is(Items.TRIDENT);
+        var kind = Kind.of(stack);
+        return kind == Kind.LEGENDARY || kind == Kind.ANCIENT;
     }
 
     /** Three letters that shudder and drift up around the buddy. */
     private static void menace(Mesh mesh, int x, int top, int width, long beat) {
-        int[][] spots = {{-14, -8}, {width + 1, -12}, {-5, -22}};
+        int[][] spots = {{-13, -7}, {width + 1, -11}, {-5, -20}};
         for (int i = 0; i < spots.length; i++) {
             float age = (beat / 1600f + i / 3f) % 1;
             int shake = (int) (beat / 110 + i) % 2;
