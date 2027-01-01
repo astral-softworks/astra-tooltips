@@ -223,6 +223,14 @@ public final class Painter {
         float level = Tooltips.level();
         // The same colors as the bar under a worn item in the inventory.
         int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
+        if (theme == Theme.SIGIL) {
+            var rule = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
+            rule.rect(x, y + 2, x + width, y + 3, argb(color, 70));
+            rule.rect(x, y + 2, x + Math.round(width * level), y + 3, argb(mix(fill, 0xFFFFFF, 0.2f), 255));
+            cross(rule, x + Math.round((width - 1) * level), y + 2, 2, argb(0xFFFFFF, 255));
+            ((GraphicsAccessor) graphics).astra$state().addGuiElement(rule);
+            return;
+        }
         if (theme == Theme.BEDROCK) {
             var bar = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
             block(bar, x, y, width, 5, x + 1 + Math.max(1, Math.round((width - 2) * level)), fill);
@@ -973,56 +981,62 @@ public final class Painter {
         frame(argb(edge, panel(255)), argb(mix(0, edge, 0.643f), panel(255)));
     }
 
-    /** A dark card tinted by its rank, edged with small crosses, with a faint pattern for what the item is drifting behind the text. */
+    // Sigil's art, drawn pixel by pixel. The sprig takes a plus's place on plants.
+    private static final String[] PLUS = {"..#..", "..#..", "#####", "..#..", "..#.."};
+    private static final String[] SPRIG = {"##...", ".##..", "...##", "....#", "....."};
+    private static final String[] STEM = {"..#..", "..#..", "..#..", "..#..", "..#.."};
+    private static final String[] VINE = {
+            "...#...", "...#...", "...##..", "...#.##", "...####", "...#...", "...#...",
+            "...#...", "..##...", "##.#...", "####...", "...#...", "...#...", "...#...",
+    };
+    private static final String[] FLAKE = {
+            "....#....", ".#..#..#.", "..#.#.#..", "...###...", "####.####", "...###...", "..#.#.#..", ".#..#..#.", "....#....",
+    };
+    private static final String[] TRIANGLE = {"....#....", "...#.#...", "...#.#...", "..#...#..", "..#...#..", ".#.....#.", "#########"};
+    private static final String[] FLOWER = {".#.", "#.#", ".#."};
+
+    /** Sigil's second color: the rank's, turned round the wheel and deepened, for the inner frame and the shadows. */
+    private static int under(int color) {
+        return mix((color << 8 & 0xFFFF00) | (color >> 16 & 0xFF), 0x000000, 0.55f);
+    }
+
     private void sigil(float seconds) {
-        mesh.vertical(left, top, right, bottom, argb(mix(0x080A0E, color, 0.07f), panel(250)), argb(mix(0x080A0E, color, 0.17f), panel(250)));
+        mesh.vertical(left, top, right, bottom, argb(mix(0x07080D, color, 0.13f), panel(250)), argb(mix(0x07080D, color, 0.05f), panel(250)));
         pattern(seconds);
-        border(mesh, Math.round(left), Math.round(top), Math.round(right - left), Math.round(bottom - top), argb(color, 235));
-        int count = Math.max(2, Math.round((right - left) / 30));
+        int x = Math.round(left), y = Math.round(top), width = Math.round(right) - x, height = Math.round(bottom) - y;
+        border(mesh, x + 1, y + 1, width - 2, height - 2, argb(under(color), 255));
+        border(mesh, x, y, width, height, argb(color, 255));
+        int count = Math.max(2, width / 36);
+        boolean plant = element == Element.NATURE;
         for (int i = 0; i < count; i++) {
-            float x = Math.round(left + (right - left) * (i + 0.5f) / count);
-            int bright = argb(mix(color, 0xFFFFFF, 0.35f + 0.25f * Mth.sin(seconds * 2 + i)), 255);
-            cross(mesh, x, top, 2, bright);
-            cross(mesh, x, bottom - 1, 2, bright);
+            int at = x + Math.round(width * (i + 0.5f) / count) - 2;
+            for (int edge : new int[]{y - 1, y + height - 4}) {
+                CozyArt.picture(mesh, plant ? SPRIG : PLUS, at + 1, edge + 1, argb(under(color), 255));
+                CozyArt.picture(mesh, plant ? SPRIG : PLUS, at, edge, argb(mix(color, 0xFFFFFF, 0.45f + 0.3f * Mth.sin(seconds * 2 + i * 1.7f)), 255));
+                if (plant) CozyArt.picture(mesh, STEM, at, edge, argb(0xD8606A, 255));
+            }
         }
     }
 
     private void pattern(float seconds) {
-        float width = right - left - 8, height = bottom - top - 8;
-        if (width <= 8 || height <= 8) return;
-        int faint = argb(color, 55);
+        int x = Math.round(left) + 4, y = Math.round(top) + 5, width = Math.round(right - left) - 8, height = Math.round(bottom - top) - 10;
+        if (width < 20 || height < 20) return;
         if (element == Element.NATURE) {
-            // Three vines with a leaf to one side and then the other.
             for (int vine = 0; vine < 3; vine++) {
-                for (int step = 0; step < height; step++) {
-                    float x = left + 4 + width * (0.35f + vine * 0.25f) + Math.round(Mth.sin(step * 0.12f + vine + seconds * 0.6f) * 2);
-                    float y = top + 4 + step;
-                    mesh.rect(x, y, x + 1, y + 1, faint);
-                    if (step % 9 == 4) mesh.rect(step % 18 < 9 ? x - 3 : x + 1, y - 1, step % 18 < 9 ? x : x + 4, y + 1, faint);
+                int at = x + Math.round(width * (0.4f + vine * 0.22f));
+                for (int row = 0; row + VINE.length <= height; row += VINE.length) {
+                    CozyArt.picture(mesh, VINE, at + Math.round(Mth.sin(seconds + vine + row * 0.1f)), y + row, argb(mix(0x2E8B34, color, 0.25f), 110 - vine * 15));
                 }
             }
             return;
         }
-        for (int i = 0; i < 7; i++) {
-            float way = Mth.frac(i * 0.381f + seconds * (element == Element.FROST ? 0.03f : -0.025f) * (1 + i % 3 * 0.3f));
-            float x = Math.round(left + 4 + width * Mth.frac(i * 0.618f));
-            float y = Math.round(top + 4 + height * way);
-            if (element == Element.FROST) {
-                cross(mesh, x, y, 3, faint);
-                for (int d = -2; d <= 2; d += 4) {
-                    mesh.rect(x + d, y + d, x + d + 1, y + d + 1, faint);
-                    mesh.rect(x + d, y - d, x + d + 1, y - d + 1, faint);
-                }
-            } else if (element == Element.FIRE) {
-                mesh.rect(x, y, x + 2, y + 2, argb(0xFF8A3C, 90));
-            } else {
-                // A hollow triangle.
-                for (int row = 0; row < 4; row++) {
-                    mesh.rect(x - row, y + row, x - row + 1, y + row + 1, faint);
-                    mesh.rect(x + row, y + row, x + row + 1, y + row + 1, faint);
-                }
-                mesh.rect(x - 3, y + 3, x + 4, y + 4, faint);
-            }
+        var art = element == Element.FROST ? FLAKE : element == Element.FIRE || element == Element.WATER ? PLUS : TRIANGLE;
+        int tint = element == Element.FIRE ? 0xFF8A3C : element == Element.WATER ? 0x5AA8FF : mix(color, 0xFFFFFF, 0.2f);
+        for (int i = 0; i < 6; i++) {
+            float way = Mth.frac(i * 0.381f + seconds * (element == Element.FROST || element == Element.WATER ? 0.03f : -0.025f) * (1 + i % 3 * 0.3f));
+            int alpha = (int) (60 * Math.min(1, Math.min(way, 1 - way) * 6));
+            if (alpha < 8) continue;
+            CozyArt.picture(mesh, art, x + Math.round((width - 9) * Mth.frac(i * 0.618f + 0.3f)), y + Math.round((height - 9) * way), argb(tint, alpha));
         }
     }
 
@@ -1032,12 +1046,49 @@ public final class Painter {
         mesh.rect(x, y + 1, x + 1, y + arm + 1, color);
     }
 
-    /** The item sits in a diamond, with a second one breathing around it. */
+    /** The item sits in a dark diamond, with something of its own moving round it. */
     private static void sigil(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
-        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 5, y - 5, Card.BADGE + 10, Card.BADGE + 10), alpha);
-        float breath = Config.get().animation ? 0.5f + 0.5f * Mth.sin(Tooltips.now() % 6283 / 1000f * 2) : 0.5f;
-        diamond(mesh, x + 12, y + 12, 12, argb(mix(color, 0xFFFFFF, 0.3f), 255));
-        diamond(mesh, x + 12, y + 12, 14 + Math.round(breath * 2), argb(color, 50 + (int) (60 * breath)));
+        var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x - 7, y - 7, Card.BADGE + 14, Card.BADGE + 14), alpha);
+        float seconds = Config.get().animation ? Tooltips.now() % 6283185 / 1000f : 0;
+        int cx = x + 12, cy = y + 12;
+        var about = Element.of(Tooltips.stack());
+        var kind = Kind.of(Tooltips.stack());
+        for (int row = -12; row <= 12; row++) {
+            mesh.rect(cx - (12 - Math.abs(row)), cy + row, cx + (12 - Math.abs(row)) + 1, cy + row + 1, argb(mix(0x05060A, color, 0.17f), 235));
+        }
+        if (about == Element.NATURE) {
+            // A vine winds round the frame and flowers at its tip, over and over.
+            int length = (int) (seconds * 14 % 44);
+            for (int i = 0; i < length; i++) {
+                float turn = -Mth.HALF_PI + i * 0.09f;
+                int px = cx + Math.round(Mth.cos(turn) * (13 + i % 5 / 4)), py = cy + Math.round(Mth.sin(turn) * 13);
+                mesh.rect(px, py, px + 1, py + 1, argb(0x49C455, 255));
+                if (i % 9 == 5) cross(mesh, px + 1, py - 1, 1, argb(0x6FE06A, 220));
+            }
+            CozyArt.picture(mesh, FLOWER, cx - 2, cy - 15, argb(0xF07888, 255));
+        } else if (kind.rays > 0) {
+            // Two rings of dots, turning against each other.
+            for (int ring = 0; ring < 2; ring++) {
+                for (int i = 0; i < 18 + ring * 6; i++) {
+                    float turn = i * Mth.TWO_PI / (18 + ring * 6) + seconds * (ring == 0 ? 0.5f : -0.35f);
+                    int px = cx + Math.round(Mth.cos(turn) * (13 + ring * 4)), py = cy + Math.round(Mth.sin(turn) * (13 + ring * 4));
+                    mesh.rect(px, py, px + 1, py + 1, argb(color, i % 3 == 0 ? 200 : 90));
+                }
+            }
+        } else {
+            // Two triangles turning into a star and out of it.
+            for (int triangle = 0; triangle < 2; triangle++) {
+                float turn = -Mth.HALF_PI + triangle * Mth.PI + seconds * (triangle == 0 ? 0.6f : -0.6f);
+                for (int side = 0; side < 3; side++) {
+                    float a = turn + side * Mth.TWO_PI / 3, b = turn + (side + 1) * Mth.TWO_PI / 3;
+                    for (int i = 0; i < 26; i++) {
+                        int px = cx + Math.round(Mth.lerp(i / 26f, Mth.cos(a), Mth.cos(b)) * 16), py = cy + Math.round(Mth.lerp(i / 26f, Mth.sin(a), Mth.sin(b)) * 16);
+                        mesh.rect(px, py, px + 1, py + 1, argb(triangle == 0 ? color : under(color) | 0x404040, 110));
+                    }
+                }
+            }
+        }
+        diamond(mesh, cx, cy, 12, argb(mix(color, 0xFFFFFF, 0.3f), 255));
         ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 

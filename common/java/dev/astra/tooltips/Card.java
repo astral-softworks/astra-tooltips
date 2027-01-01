@@ -18,6 +18,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public final class Card implements ClientTooltipComponent {
 
@@ -77,7 +78,7 @@ public final class Card implements ClientTooltipComponent {
         boolean cozy = config.theme == Theme.COZY;
         int ink = cozy ? config.color(Cozy.Part.TITLE) : 0xFFFFFF;
         // Names wear their rank's color, not the game's, so that the card says one thing. Jade's theme has no rank colors.
-        boolean ranked = config.theme != Theme.JADE && !cozy && Kind.of(stack) != Kind.COMMON;
+        boolean ranked = config.theme != Theme.JADE && !cozy && (Kind.of(stack) != Kind.COMMON || config.theme == Theme.SIGIL);
         if (ranked) ink = Painter.mix(config.color(Kind.of(stack)), 0xFFFFFF, 0.2f);
         int tint = ink;
         title = vanilla || cozy || ranked
@@ -94,7 +95,10 @@ public final class Card implements ClientTooltipComponent {
         // Enchantments carry empty rows above their letters. The first line moves up by them, to start where plain text does.
         lead = !body.isEmpty() && body.getFirst().getHeight(font) == Letters.HEIGHT ? Letters.ABOVE : 0;
         stars = hidden ? 0 : Kind.stars(stack);
-        label = config.theme == Theme.JADE || vanilla || hidden ? null : Component.translatable("astra_tooltips.rarity." + Kind.of(stack).id());
+        label = config.theme == Theme.JADE || vanilla || hidden ? null
+                // Sigil names what the item is; its colors already say the rank.
+                : config.theme == Theme.SIGIL ? Component.literal(Tags.type(stack).getString().toUpperCase(Locale.ROOT))
+                : Component.translatable("astra_tooltips.rarity." + Kind.of(stack).id());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
         else if (durability()) content += gap / 2 + 3;
@@ -282,8 +286,8 @@ public final class Card implements ClientTooltipComponent {
             int text = x + badge + space();
             int middle = y + badge / 2;
             title.extractText(graphics, font, text, label == null ? middle - 4 : middle - 9);
-            if (label != null && Config.get().theme == Theme.SIGIL) graphics.fill(text - 2, middle, text + font.width(label) + 2, middle + 10, Tooltips.fade(0x40000000 | Tooltips.color()));
-            if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, Config.get().theme == Theme.BEDROCK && Kind.of(stack) == Kind.COMMON ? 0.8f : 0.45f));
+            if (label != null && Config.get().theme == Theme.SIGIL) graphics.fill(text - 2, middle, text + font.width(label) + 3, middle + 11, Tooltips.fade(0x90000000 | Painter.mix(0x05060A, Tooltips.color(), 0.22f)));
+            if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, Config.get().theme == Theme.SIGIL ? 0.1f : Config.get().theme == Theme.BEDROCK && Kind.of(stack) == Kind.COMMON ? 0.8f : 0.45f));
             if (label != null) Tags.stars(graphics, stars, text + font.width(label) + 3, middle + 2);
         } else {
             title.extractText(graphics, font, x, y);
