@@ -1,6 +1,8 @@
 package dev.astra.tooltips;
 
 import dev.astra.tooltips.mixin.TextTooltipAccessor;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.network.chat.Style;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -146,7 +148,13 @@ public final class Card implements ClientTooltipComponent {
                 text.append(Component.literal(Character.toString(point)).withStyle(style));
                 return true;
             });
-            for (var part : font.split(text, WIDEST)) result.add(ClientTooltipComponent.create(part));
+            // Lines that carry on keep the indent of the first, as spell descriptions have.
+            var string = text.getString();
+            var indent = string.substring(0, string.length() - string.stripLeading().length());
+            var parts = font.split(text, WIDEST - font.width(indent));
+            for (int i = 0; i < parts.size(); i++) {
+                result.add(ClientTooltipComponent.create(i == 0 ? parts.get(i) : FormattedCharSequence.composite(FormattedCharSequence.forward(indent, Style.EMPTY), parts.get(i))));
+            }
         }
         return result;
     }
