@@ -69,39 +69,44 @@ public final class Card implements ClientTooltipComponent {
         vanilla = config.theme == Theme.VANILLA;
         var rest = lines.subList(start, lines.size());
         var named = Tags.enchantments(stack, rest, config.enchantEffects, vanilla);
-        var iconed = config.statIcons ? Stats.icons(named) : named;
+        boolean sigil = config.theme == Theme.SIGIL;
+        var iconed = config.statIcons && !sigil ? Stats.icons(named) : named;
         // The hotbar card has no models and keeps to the item itself.
-        body = wrapped(models ? Contents.add(stack, iconed) : iconed, font);
+        var all = wrapped(models ? Contents.add(stack, iconed) : iconed, font);
+        body = sigil ? Sigil.body(all, stack, font) : all;
         boolean hidden = brief || config.hideRarity.hides(stack.getItem() instanceof BlockItem);
         rarity = vanilla && !hidden ? Tags.rarity(Kind.of(stack)) : null;
         type = vanilla && !brief ? Tags.type(stack) : null;
         boolean cozy = config.theme == Theme.COZY;
         int ink = cozy ? config.color(Cozy.Part.TITLE) : 0xFFFFFF;
         // Names wear their rank's color, not the game's, so that the card says one thing. Jade's theme has no rank colors.
-        boolean ranked = config.theme != Theme.JADE && !cozy && (Kind.of(stack) != Kind.COMMON || config.theme == Theme.SIGIL);
-        if (ranked) ink = Painter.mix(config.color(Kind.of(stack)), 0xFFFFFF, 0.2f);
+        boolean ranked = config.theme != Theme.JADE && !cozy && (Kind.of(stack) != Kind.COMMON || sigil);
+        if (ranked) ink = Painter.mix(sigil ? Sigil.color(stack, Kind.of(stack)) : config.color(Kind.of(stack)), 0xFFFFFF, sigil ? 0.5f : 0.2f);
         int tint = ink;
         title = vanilla || cozy || ranked
                 ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).withStyle(style -> style.withColor(tint)).getVisualOrderText())
                 : CENTRED_ELSEWHERE ? ClientTooltipComponent.create(stack.getStyledHoverName().copy().append(more).getVisualOrderText()) : lines.getFirst();
         var view = config.view();
-        solid = models && (view == Config.View.MODEL || view == Config.View.SPLIT) && Preview.has(stack);
+        // The diamond is this theme's stage, so it has no model beside it.
+        solid = models && !sigil && (view == Config.View.MODEL || view == Config.View.SPLIT) && Preview.has(stack);
         icon = !vanilla && config.icon;
         boolean astra = config.theme == Theme.ASTRA || cozy;
         badge = config.theme == Theme.JADE ? 20 : BADGE;
         boolean bar = !astra && durability();
         // A bar sits with as much room above it as below.
-        gap = durability() ? 13 : astra ? 11 : config.theme == Theme.JADE ? 5 : 9;
+        gap = sigil ? 20 : durability() ? 13 : astra ? 11 : config.theme == Theme.JADE ? 5 : 9;
         // Enchantments carry empty rows above their letters. The first line moves up by them, to start where plain text does.
         lead = !body.isEmpty() && body.getFirst().getHeight(font) == Letters.HEIGHT ? Letters.ABOVE : 0;
         stars = hidden ? 0 : Kind.stars(stack);
         label = config.theme == Theme.JADE || vanilla || hidden ? null
                 // Sigil names what the item is; its colors already say the rank.
-                : config.theme == Theme.SIGIL ? Component.literal(Tags.type(stack).getString().toUpperCase(Locale.ROOT))
+                : sigil ? Component.literal(Tags.type(stack).getString().toUpperCase(Locale.ROOT))
                 : Component.translatable("astra_tooltips.rarity." + Kind.of(stack).id());
         int content = header(font);
         if (!body.isEmpty()) content += gap;
-        else if (durability()) content += gap / 2 + 3;
+        else if (durability()) content += sigil ? 15 : gap / 2 + 3;
+        // Room for the stars at the foot.
+        if (sigil) content += 9;
         content -= lead;
         for (var line : body) content += line.getHeight(font);
         // A bundle ends in empty rows of its own. What is left under its bar matches the room beside it.
@@ -255,13 +260,14 @@ public final class Card implements ClientTooltipComponent {
     public int getWidth(Font font) {
         int width = title.getWidth(font);
         if (icon) {
-            if (label != null) width = Math.max(width, font.width(label) + Tags.starsWidth(stars));
+            if (label != null) width = Math.max(width, font.width(label) + Tags.starsWidth(stars) + (Config.get().theme == Theme.SIGIL ? 7 : 0));
             // Jade has no slot, so its item needs no more room on the left than the name gets on the right.
             width += badge + space() + (Config.get().theme == Theme.JADE ? 2 : 0);
         }
         if (vanilla) width = Math.max(width, Math.max(head + 4, 72));
         for (var line : body) width = Math.max(width, line.getWidth(font));
         if (type != null) width = Math.max(width, tags(font));
+        if (Config.get().theme == Theme.SIGIL) width = Math.max(width, 104);
         if (Config.get().theme != Theme.DUNGEONS && Config.get().theme != Theme.BEDROCK) return width + side;
         return split > 0 ? (width | 1) + side : width + side | 1;
     }
@@ -276,26 +282,31 @@ public final class Card implements ClientTooltipComponent {
             banner(graphics, font, x, y, width);
             return;
         }
+        boolean sigil = Config.get().theme == Theme.SIGIL;
+        if (sigil) Sigil.foot(graphics, stack, x + width / 2, y + content + 1, Tooltips.alpha());
         if (icon) {
-            Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
-            if (side == 0 && !Tooltips.old()) {
+            if (sigil) Sigil.slot(graphics, stack, x, y, Tooltips.color(), Tooltips.alpha());
+            else Painter.slot(graphics, x, y, Tooltips.color(), Tooltips.alpha());
+            if (side == 0 && !Tooltips.old() && !sigil) {
                 int room = Painter.padX();
                 Painter.about(stack);
                 Painter.shine(graphics, Kind.of(stack), Tooltips.color(), x + badge / 2f, y + badge / 2f, x - room, y - room, x + width + room, y + content + room, Tooltips.alpha(), Tooltips.now());
             }
             int text = x + badge + space();
             int middle = y + badge / 2;
-            title.extractText(graphics, font, text, label == null ? middle - 4 : middle - 9);
-            if (label != null && Config.get().theme == Theme.SIGIL) graphics.fill(text - 2, middle, text + font.width(label) + 3, middle + 11, Tooltips.fade(0x90000000 | Painter.mix(0x05060A, Tooltips.color(), 0.22f)));
-            if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, Config.get().theme == Theme.SIGIL ? 0.1f : Config.get().theme == Theme.BEDROCK && Kind.of(stack) == Kind.COMMON ? 0.8f : 0.45f));
-            if (label != null) Tags.stars(graphics, stars, text + font.width(label) + 3, middle + 2);
+            title.extractText(graphics, font, text, label == null ? middle - 4 : sigil ? y + 2 : middle - 9);
+            if (label != null && sigil) Sigil.tag(graphics, font, stack, label, text, y + 14);
+            else if (label != null) graphics.text(font, label, text, middle + 1, 0xFF000000 | Painter.mix(Tooltips.color(), 0xB8B8C4, Config.get().theme == Theme.BEDROCK && Kind.of(stack) == Kind.COMMON ? 0.8f : 0.45f));
+            if (label != null) Tags.stars(graphics, stars, text + font.width(label) + (sigil ? 10 : 3), middle + (sigil ? 4 : 2));
         } else {
             title.extractText(graphics, font, x, y);
         }
         if (body.isEmpty() && !durability()) return;
         y += header(font);
         var theme = Config.get().theme;
-        if (durability() && theme != Theme.ASTRA && theme != Theme.COZY) {
+        if (sigil) {
+            Sigil.rule(graphics, stack, x, y + 13, width, durability() ? Tooltips.level() : 1, Tooltips.color(), Tooltips.alpha());
+        } else if (durability() && theme != Theme.ASTRA && theme != Theme.COZY) {
             Painter.durability(graphics, x, y + gap / 2 - 2, width, Kind.of(stack), Tooltips.color(), Tooltips.alpha());
         } else {
             Painter.divider(graphics, x, y + gap / 2, width, Tooltips.color(), Tooltips.alpha());
@@ -315,6 +326,7 @@ public final class Card implements ClientTooltipComponent {
         Letters.bounds(x - room, x + width + room);
         int line = y;
         for (var part : body) {
+            if (part instanceof Sigil.Rule) Sigil.rule(graphics, stack, x, line + 3, width, 1, Tooltips.color(), Tooltips.alpha());
             part.extractText(graphics, font, centered ? x + (width - part.getWidth(font)) / 2 : x, line);
             line += part.getHeight(font);
         }
@@ -436,7 +448,7 @@ public final class Card implements ClientTooltipComponent {
     }
 
     private int space() {
-        return Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.COZY ? 7 : 5;
+        return Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.COZY ? 7 : Config.get().theme == Theme.SIGIL ? 10 : 5;
     }
 
     private int lift() {

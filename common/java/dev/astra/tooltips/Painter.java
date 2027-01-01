@@ -86,6 +86,7 @@ public final class Painter {
             case JADE -> 4;
             // Stitches need a lane of their own.
             case COZY -> config.cozyStitched ? 9 : 7;
+            case SIGIL -> 10;
             default -> 7;
         };
     }
@@ -103,7 +104,7 @@ public final class Painter {
         int padX = padX();
         int padY = padY();
         // Items made of something in particular are dressed up in the game's own art, on the themes made of pixels.
-        boolean scenery = config.has(Effect.WAVES) && config.theme != Theme.ASTRA && config.theme != Theme.JADE;
+        boolean scenery = config.has(Effect.WAVES) && config.theme != Theme.ASTRA && config.theme != Theme.JADE && config.theme != Theme.SIGIL;
         float seconds = config.animation ? now % 6283185 / 1000f : 0;
         var area = new ScreenRectangle(x - padX - MARGIN, y - padY - MARGIN, (int) width + padX * 2 + 1 + MARGIN * 2, (int) height + padY * 2 + 1 + MARGIN * 2);
         Mesh mesh = new Mesh(graphics.pose(), area, alpha);
@@ -114,7 +115,8 @@ public final class Painter {
             case BEDROCK -> painter.bedrock();
             case JADE -> painter.jade();
             case VANILLA -> painter.vanilla();
-            case SIGIL -> painter.sigil();
+            case SIGIL -> Sigil.card(mesh, element, kind, color, Math.round(painter.left), Math.round(painter.top), Math.round(painter.right) - Math.round(painter.left),
+                    Math.round(painter.bottom) - Math.round(painter.top), bare, painter.panel(250), seconds);
             case COZY -> {
                 int across = Math.round(width) + padX * 2;
                 int down = Math.round(height) + padY * 2;
@@ -137,8 +139,8 @@ public final class Painter {
         bare = false;
         stage = false;
         ornaments(graphics, config, kind, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
-        if (config.theme == Theme.SIGIL) studs(graphics, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, seconds);
-        if (!plain && (scenery || config.theme == Theme.SIGIL)) Scenery.over(graphics, element, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
+        if (!plain && config.theme == Theme.SIGIL) Sigil.letters(graphics, element, kind, x - padX, y - padY, x + width + padX, y + height + padY, alpha, seconds);
+        if (!plain && scenery) Scenery.over(graphics, element, x - padX, y - padY, x + width + padX, y + height + padY, alpha * config.opacity(), seconds);
         if (!plain) glitter(graphics, config, kind, foil, color, x - padX, y - padY, x + width + padX, y + height + padY, alpha, now);
         element = Element.NONE;
         stars = 0;
@@ -149,7 +151,6 @@ public final class Painter {
         var theme = Config.get().theme;
         if (theme == Theme.ASTRA) badge(graphics, x, y, color, alpha);
         else if (theme == Theme.COZY) CozyArt.slot(graphics, x, y, color, alpha);
-        else if (theme == Theme.SIGIL) sigil(graphics, x, y, color, alpha);
         else if (theme == Theme.BEDROCK) {
             var mesh = new Mesh(graphics.pose(), new ScreenRectangle(x, y, Card.BADGE, Card.BADGE), alpha);
             inset(mesh, x, y, Card.BADGE, Card.BADGE, mix(color, 0x000000, 0.2f));
@@ -187,16 +188,6 @@ public final class Painter {
             CozyArt.divider(graphics, x, y, width, alpha);
             return;
         }
-        if (theme == Theme.SIGIL) {
-            // Two rules that stop short of a small cross in the middle.
-            var rules = new Mesh(graphics.pose(), new ScreenRectangle(x, y - 2, width, 5), alpha);
-            int middle = x + width / 2;
-            rules.horizontal(x, y, middle - 5, y + 1, argb(color, 40), argb(color, 170));
-            rules.horizontal(middle + 5, y, x + width, y + 1, argb(color, 170), argb(color, 40));
-            cross(rules, middle, y, 1, argb(mix(color, 0xFFFFFF, 0.4f), 255));
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(rules);
-            return;
-        }
         if (theme == Theme.VANILLA) {
             // Brightest in the middle, fading out to both sides.
             var fading = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
@@ -224,14 +215,6 @@ public final class Painter {
         float level = Tooltips.level();
         // The same colors as the bar under a worn item in the inventory.
         int fill = Mth.hsvToRgb(level / 3, 0.8f, 0.95f) & 0xFFFFFF;
-        if (theme == Theme.SIGIL) {
-            var rule = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
-            rule.rect(x, y + 2, x + width, y + 3, argb(color, 70));
-            rule.rect(x, y + 2, x + Math.round(width * level), y + 3, argb(mix(fill, 0xFFFFFF, 0.2f), 255));
-            cross(rule, x + Math.round((width - 1) * level), y + 2, 2, argb(0xFFFFFF, 255));
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(rule);
-            return;
-        }
         if (theme == Theme.BEDROCK) {
             var bar = new Mesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
             block(bar, x, y, width, 5, x + 1 + Math.max(1, Math.round((width - 2) * level)), fill);
@@ -980,42 +963,6 @@ public final class Painter {
         mesh.rect(left + 2, top + 2, right - 2, bottom - 2, back);
         lights(1);
         frame(argb(edge, panel(255)), argb(mix(0, edge, 0.643f), panel(255)));
-    }
-
-    private void sigil() {
-        mesh.vertical(left, top, right, bottom, argb(mix(0x07080D, color, 0.15f), panel(250)), argb(mix(0x07080D, color, 0.05f), panel(250)));
-        int x = Math.round(left), y = Math.round(top), width = Math.round(right) - x, height = Math.round(bottom) - y;
-        // A dark rim outside and a shaded one inside, the way the game's own windows are bevelled.
-        border(mesh, x - 1, y - 1, width + 2, height + 2, argb(0x05050A, 255));
-        border(mesh, x + 1, y + 1, width - 2, height - 2, argb(mix(color, 0x000000, 0.68f), 255));
-        border(mesh, x, y, width, height, argb(color, 255));
-    }
-
-    private static void cross(Mesh mesh, float x, float y, int arm, int color) {
-        mesh.rect(x - arm, y, x + arm + 1, y + 1, color);
-        mesh.rect(x, y - arm, x + 1, y, color);
-        mesh.rect(x, y + 1, x + 1, y + arm + 1, color);
-    }
-
-    /** The item sits in one of the game's advancement frames, grander the rarer it is. */
-    private static void sigil(GuiGraphicsExtractor graphics, int x, int y, int color, float alpha) {
-        var kind = Kind.of(Tooltips.stack());
-        var frame = kind.rays == 0 ? "task" : kind.ordinal() < Kind.ANCIENT.ordinal() ? "goal" : "challenge";
-        // The plain frame is light grey art, so the rank's color dyes it without losing its bevel.
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("advancements/" + frame + "_frame_unobtained"),
-                x - 1, y - 1, Card.BADGE + 2, Card.BADGE + 2, argb(mix(color, 0x101018, 0.4f), (int) (255 * alpha)));
-    }
-
-    /** The game's sparkle at each corner of the card, winking in turn. */
-    private static void studs(GuiGraphicsExtractor graphics, int color, float left, float top, float right, float bottom, float alpha, float seconds) {
-        int x = Math.round(left), y = Math.round(top), x1 = Math.round(right), y1 = Math.round(bottom);
-        int[][] corners = {{x, y}, {x1, y}, {x1, y1}, {x, y1}};
-        for (int i = 0; i < 4; i++) {
-            // Mostly the full four-pointed star, shrinking for a moment now and then.
-            int frame = Math.max(5, 7 - (int) (Math.max(0, Mth.sin(seconds * 1.5f - i * 1.6f)) * 3));
-            graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("textures/particle/spark_" + frame + ".png"),
-                    corners[i][0] - 4, corners[i][1] - 4, 0, 0, 8, 8, 8, 8, argb(mix(color, 0xFFFFFF, 0.5f), (int) (255 * alpha)));
-        }
     }
 
     // Corner of the Enhanced Vanilla frame, a small square knot the lines run into. Mirrored for the other three.

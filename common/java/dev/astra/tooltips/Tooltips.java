@@ -552,7 +552,7 @@ public final class Tooltips {
             kind = Kind.of(stack);
             foil = Kind.foil(stack);
         }
-        color = Config.get().color(kind);
+        color = Config.get().theme == Theme.SIGIL ? Sigil.color(stack, kind) : Config.get().color(kind);
         if (!visible) {
             changed = time;
             swap = 1;
