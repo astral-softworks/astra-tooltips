@@ -142,8 +142,8 @@ public final class Tooltips {
         } else {
             // Enhanced Vanilla carries the item on a tab above the card.
             greeted[1] += Math.max(0, card.head() + headShift - 4);
-            // The tab starts a little under the box, so the caption can sit closer to it.
-            if (card.head() > 0) greetedTop += 4;
+            // The top edge is taken by the item's tab, so the caption goes into the bottom one.
+            if (card.head() > 0) greetedTop = -1;
         }
     }
 

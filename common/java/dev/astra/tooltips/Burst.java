@@ -49,11 +49,19 @@ final class Burst {
         var label = Component.translatable("astra_tooltips.first_find");
         graphics.pose().pushMatrix();
         graphics.pose().translate(0, -(1 - settle) * -8);
-        // A caption of its own, clear of the card and whatever stands on top of it. With no room up there, it goes below.
+        // A name plate set into the top edge, in the frame's own colors, so that it reads as part of the card.
         var font = Minecraft.getInstance().font;
-        int x = Math.round((left + right - Tags.width(font, label, null)) / 2);
-        int y = above >= 16 ? (int) above - 15 : (int) bottom + 6;
-        Tags.draw(graphics, font, label, x, y, Painter.mix(color, 0x000000, 0.12f), null);
+        int width = font.width(label) + 12;
+        int x = Math.round((left + right - width) / 2);
+        int y = above < 0 ? (int) bottom - 7 : Math.max(1, (int) above - 6);
+        int frame = 0xFF000000 | color, light = 0xFF000000 | Painter.mix(color, 0xFFFFFF, 0.65f);
+        // Dark round the outside, then the rank's color, then the card's own dark; corners left off like the game's.
+        graphics.fill(x, y - 1, x + width, y + 14, 0xFF0B080E);
+        graphics.fill(x - 1, y, x + width + 1, y + 13, 0xFF0B080E);
+        graphics.fill(x + 1, y, x + width - 1, y + 13, frame);
+        graphics.fill(x, y + 1, x + width, y + 12, frame);
+        graphics.fill(x + 1, y + 1, x + width - 1, y + 12, 0xFF000000 | Painter.mix(0x141018, color, 0.18f));
+        graphics.text(font, label, x + 6, y + 3, light);
         graphics.pose().popMatrix();
     }
 
