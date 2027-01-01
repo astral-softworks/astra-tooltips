@@ -4,6 +4,8 @@ import dev.astra.tooltips.mixin.GraphicsAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
 
 /** The Cozy theme, drawn in whole pixels with stepped corners so it sits well next to the game's own art. */
 final class CozyArt {
@@ -138,6 +140,18 @@ final class CozyArt {
     };
     private static final String[] SNORE = {"###", ".#.", "###"};
     private static final String[] STINK = {".#", "#.", ".#", "#."};
+    // The "go" of a menacing standoff.
+    private static final String[] MENACE = {
+            ".......#..#.",
+            "######..#..#",
+            "######......",
+            "....##......",
+            "....##......",
+            "....##......",
+            "....##......",
+            "######......",
+            "######......",
+    };
     private static final String[] BANG = {"##", "##", "##", "..", "##"};
     private static final String[] HEART = {".#.#.", "#####", "#####", ".###.", "..#.."};
     private static final String[] STAR = {"..#..", "..#..", "#####", "..#..", "..#.."};
@@ -519,6 +533,7 @@ final class CozyArt {
         mesh.anchor(x + rows[0].length() / 2f, top - 4);
         // Wings are its dress-up for an elytra, with its face left showing.
         if (feeling.helmet() >= 0 && !winged) helmet(mesh, config, x + (rows[0].length() - HELMET[0].length()) / 2, y + duck + crown(config.cozyBuddy, rows) - 1, feeling.helmet());
+        if (config.jojo && scary(Tooltips.stack())) menace(mesh, x, top, rows[0].length(), beat);
         if (mood == Reactions.Mood.CRY) tears(mesh, rows, x, y, beat);
         if (mood == Reactions.Mood.HIDE) picture(mesh, BANG, x - 4, top - 9, argb(0xFF6B5E, 255));
         if (feeling.asleep()) {
@@ -555,6 +570,28 @@ final class CozyArt {
                 mesh.rect(left, y + row, left + 1, y + row + 1, argb(color, 255));
                 mesh.rect(right, y + row, right + 1, y + row + 1, argb(color, 255));
             }
+        }
+    }
+
+    private static boolean scary(ItemStack stack) {
+        return stack.is(Items.NETHERITE_SWORD) || stack.is(Items.NETHERITE_AXE) || stack.is(Items.MACE) || stack.is(Items.TRIDENT);
+    }
+
+    /** Three letters that shudder and drift up around the buddy. */
+    private static void menace(Mesh mesh, int x, int top, int width, long beat) {
+        int[][] spots = {{-14, -8}, {width + 1, -12}, {-5, -22}};
+        for (int i = 0; i < spots.length; i++) {
+            float age = (beat / 1600f + i / 3f) % 1;
+            int shake = (int) (beat / 110 + i) % 2;
+            int px = x + spots[i][0] + shake;
+            int py = top + spots[i][1] - Math.round(age * 6);
+            // In quickly, out slowly.
+            int alpha = (int) (255 * Mth.clamp(Math.min(age * 10, (1 - age) * 5), 0, 1));
+            if (alpha < 8) continue;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) picture(mesh, MENACE, px + dx, py + dy, argb(0x1D0F2E, alpha));
+            }
+            picture(mesh, MENACE, px, py, argb(0xB77BFF, alpha));
         }
     }
 
