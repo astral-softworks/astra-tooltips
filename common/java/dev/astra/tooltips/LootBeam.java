@@ -22,7 +22,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Quaternionf;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The loot beam over a rare item lying around: a glowing streak of light in the color of its rarity over a soft
@@ -66,14 +68,18 @@ public final class LootBeam {
     private static final float FADES = 10;
     private static final float GONE = 14;
 
-    private record Later(PoseStack.Pose pose, RenderType type, SubmitNodeCollector.CustomGeometryRenderer shape) {}
+    private record Later(PoseStack.Pose pose, SubmitNodeCollector.CustomGeometryRenderer shape) {}
 
-    private static final List<Later> LATER = new ArrayList<>();
+    // What goes over what: pools, shafts, the halos of particles, and the particles themselves.
+    private static final int POOL = 0, SHAFT = 1, HALO = 2, PARTICLE = 3;
+    // Every change of texture costs a draw call, so all the beams of a frame are sorted by it. A pile of a hundred
+    // drops then takes hardly more of them than one.
+    private static final List<Map<RenderType, List<Later>>> LAYERS = List.of(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
 
     private LootBeam() {}
 
-    private static void later(PoseStack pose, RenderType type, SubmitNodeCollector.CustomGeometryRenderer shape) {
-        LATER.add(new Later(pose.last().copy(), type, shape));
+    private static void later(int layer, PoseStack pose, Identifier texture, SubmitNodeCollector.CustomGeometryRenderer shape) {
+        LAYERS.get(layer).computeIfAbsent(RenderTypes.beaconBeam(texture, true), type -> new ArrayList<>()).add(new Later(pose.last().copy(), shape));
     }
 
     /**
@@ -81,11 +87,16 @@ public final class LootBeam {
      * and clouds drawn afterwards would paint over it, even from behind.
      */
     public static void flush() {
-        if (LATER.isEmpty()) return;
+        if (LAYERS.stream().allMatch(Map::isEmpty)) return;
         var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        for (var later : LATER) later.shape().render(later.pose(), buffers.getBuffer(later.type()));
+        for (var layer : LAYERS) {
+            layer.forEach((type, shapes) -> {
+                var buffer = buffers.getBuffer(type);
+                for (var later : shapes) later.shape().render(later.pose(), buffer);
+            });
+            layer.clear();
+        }
         buffers.endBatch();
-        LATER.clear();
     }
 
     /** Snow and the like look taller than what an item rests on, and would bury the pool of light. */
@@ -214,7 +225,7 @@ public final class LootBeam {
 
     /** A soft pool of light under the item, hot in the middle. */
     private static void ground(PoseStack pose, int color, int bright, float pulse, float near) {
-        later(pose, RenderTypes.beaconBeam(GLOW, true), (at, buffer) -> {
+        later(POOL, pose, GLOW, (at, buffer) -> {
             flat(at, buffer, FOOT, 0.85f * pulse, color, 0.9f * near);
             flat(at, buffer, FOOT + 0.004f, 0.36f, bright, 0.85f * near);
         });
@@ -225,7 +236,7 @@ public final class LootBeam {
                               float near, float yaw, float from, float to) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotation(yaw));
-        later(pose, RenderTypes.beaconBeam(STREAK, true), (at, buffer) -> {
+        later(SHAFT, pose, STREAK, (at, buffer) -> {
             blade(at, buffer, height * 0.75f, 0.34f * pulse, color, 0.45f * near, from, to);
             // One soft body of light: a separate thin core shows as a smeared line inside it.
             blade(at, buffer, height, 0.13f * pulse, Painter.mix(color, bright, 0.4f), near, from, to);
@@ -313,7 +324,7 @@ public final class LootBeam {
             vertex(at, buffer, half, half, 0, tint, 1, 0);
             vertex(at, buffer, -half, half, 0, tint, 0, 0);
         };
-        later(pose, RenderTypes.beaconBeam(art, true), quad);
+        later(art == GLOW ? HALO : PARTICLE, pose, art, quad);
         pose.popPose();
     }
 
