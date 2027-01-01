@@ -15,13 +15,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 
-/** A nod to JoJo: hovering a clock stops time in a bubble that spreads from it and drains the color. */
+/** A nod to JoJo: hovering a clock, Cozy's buddy stops time in a little bubble that drains the color. */
 public final class TimeStop {
 
     public static final RenderPipeline PIPELINE = RenderPipeline.builder()
@@ -34,56 +33,52 @@ public final class TimeStop {
             .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
             .build();
 
+    /** How far the bubble reaches from the middle of the buddy. */
+    private static final float REACH = 15;
+
     private static GpuTexture copy;
     private static GpuTextureView view;
-    private static Screen screen;
     private static long last;
-    private static float held, outer, inner, x, y;
-    private static boolean drawn;
+    private static float held, outer, inner, x, y, reach;
+    private static boolean placed, drawn;
 
     private TimeStop() {}
 
-    /** Once a frame, under the tooltip: above everything else on the screen. */
+    /** Where the buddy is on the screen this frame. */
+    static void place(float centerX, float centerY, float scale) {
+        x = centerX;
+        y = centerY;
+        reach = REACH * scale;
+        placed = true;
+    }
+
+    /** Once the card is drawn, over it. */
     static void draw(GuiGraphicsExtractor graphics, boolean clock) {
-        if (drawn) return;
+        if (!placed || drawn || Minecraft.getInstance().screen == null) return;
         drawn = true;
-        var mc = Minecraft.getInstance();
         long now = Util.getMillis();
         float delta = Math.min(now - last, 50);
         last = now;
-        if (mc.screen != screen) {
-            screen = mc.screen;
-            held = outer = inner = 0;
-        }
-        clock &= screen != null && Config.get().enabled && Config.get().jojo;
-        int width = graphics.guiWidth(), height = graphics.guiHeight();
-        if (clock) {
-            if (outer == 0 && held == 0) {
-                x = (float) mc.mouseHandler.getScaledXPos(mc.getWindow());
-                y = (float) mc.mouseHandler.getScaledYPos(mc.getWindow());
-                held = 0;
-            }
+        if (clock && Config.get().jojo) {
             held += Config.get().animation ? delta : 2000;
-            outer = Math.max(outer, ease(held / 550));
-            inner = Math.max(inner, ease((held - 250) / 650));
+            outer = Math.max(outer, ease(held / 350));
+            inner = Math.max(inner, ease((held - 150) / 400));
         } else {
-            // Time starts again: the bubble draws back into where it came from.
-            inner = Config.get().animation ? Math.max(0, inner - delta / 450) : 0;
+            // Time starts again: the bubble draws back into the buddy.
+            inner = Config.get().animation ? Math.max(0, inner - delta / 300) : 0;
             outer = inner;
             held = 0;
         }
         if (outer <= 0) return;
-        // Past the farthest corner, so that a full bubble leaves no edge on the screen.
-        float full = (float) Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * 1.05f;
         graphics.nextStratum();
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(new Bubble(x, y, outer * full, Mth.clamp(inner / outer, 0, 1), width, height, target()));
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(new Bubble(x, y, outer * reach, Mth.clamp(inner / outer, 0, 1), graphics.guiWidth(), graphics.guiHeight(), target()));
         graphics.nextStratum();
     }
 
-    /** Ends the frame, drawing the bubble here if no tooltip came to draw it. */
-    static void finish(GuiGraphicsExtractor graphics) {
-        draw(graphics, false);
-        drawn = false;
+    /** Ends the frame. A frame without a buddy takes the bubble with it. */
+    static void finish() {
+        if (!drawn) held = outer = inner = 0;
+        placed = drawn = false;
     }
 
     private static float ease(float t) {

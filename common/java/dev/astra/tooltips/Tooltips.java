@@ -170,6 +170,7 @@ public final class Tooltips {
         clipped = false;
         pushed = false;
         if (card) Compare.draw(graphics, content.font(), hovered(), Math.round(boxLeft), Math.round(boxTop), Math.round(boxRight), Math.round(boxBottom), alpha, changed, closing);
+        if (card) TimeStop.draw(graphics, !closing && hovered().is(Items.CLOCK));
     }
 
     /** Whether the tooltip being drawn has one of our cards behind it. */
@@ -291,7 +292,6 @@ public final class Tooltips {
     }
 
     public static void finish(GuiGraphicsExtractor graphics) {
-        TimeStop.finish(graphics);
         if (!shown && alpha > 0) {
             if (content == null || screen != Minecraft.getInstance().screen || !Config.get().animation || !Config.get().enabled) {
                 alpha = 0;
@@ -303,6 +303,7 @@ public final class Tooltips {
             }
             if (alpha == 0) content = past = null;
         }
+        TimeStop.finish();
         shown = false;
         queued = null;
         pending = ItemStack.EMPTY;
@@ -321,8 +322,6 @@ public final class Tooltips {
             Painter.draw(graphics, kind, Kind.foil(stack), Config.get().color(kind), newX, newY, newWidth, newHeight, 10, 10, pushed ? alpha() : 1, now);
             return;
         }
-
-        if (!closing) TimeStop.draw(graphics, hovered().is(Items.CLOCK));
 
         float delta = now - time;
         time = now;

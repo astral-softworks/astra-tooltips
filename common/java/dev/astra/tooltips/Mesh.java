@@ -49,6 +49,11 @@ public final class Mesh implements GuiElementRenderState {
         return WINDOWS.isEmpty() ? null : WINDOWS.getLast();
     }
 
+    /** Tells the time-stop bubble where a point of this mesh lands on the screen. */
+    void anchor(float x, float y) {
+        TimeStop.place(pose.m00 * x + pose.m10 * y + pose.m20, pose.m01 * x + pose.m11 * y + pose.m21, (float) Math.hypot(pose.m00, pose.m01));
+    }
+
     public void rect(float x0, float y0, float x1, float y1, int color) {
         rect(x0, y0, x1, y1, color, color, color, color);
     }

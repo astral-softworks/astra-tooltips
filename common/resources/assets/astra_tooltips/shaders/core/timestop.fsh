@@ -17,8 +17,10 @@ void main() {
     }
     vec2 size = vec2(textureSize(Sampler0, 0));
     // The skin of the bubble bends what is behind it a little.
-    float rim = smoothstep(0.86, 1.0, dist);
-    vec2 bend = vec2(texCoord0.x, -texCoord0.y) * rim * rim * 0.025 * vec2(size.y / size.x, 1.0);
+    float rim = smoothstep(0.75, 1.0, dist);
+    // The radius in screen pixels, so that a small bubble bends as little as it should.
+    float radius = 1.0 / max(fwidth(dist), 0.0001);
+    vec2 bend = vec2(texCoord0.x, -texCoord0.y) * rim * rim * radius * 0.08 / size;
     vec3 color = texture(Sampler0, gl_FragCoord.xy / size - bend).rgb;
     if (dist > vertexColor.r) {
         // The shock that runs ahead turns every color inside out.
@@ -28,6 +30,6 @@ void main() {
         // Lifted a little, so that night does not go solid black.
         color = vec3(pow(gray, 0.85));
     }
-    color = mix(color, vec3(1.0), smoothstep(0.975, 1.0, dist) * 0.7);
+    color = mix(color, vec3(1.0), smoothstep(0.92, 1.0, dist) * 0.7);
     fragColor = vec4(color, 1.0);
 }

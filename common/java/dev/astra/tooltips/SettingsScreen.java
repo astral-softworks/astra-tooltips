@@ -102,7 +102,8 @@ public final class SettingsScreen extends TabbedScreen {
         var page = new Page("Extras");
         page.add(when(onOff("Buddy reactions", config.reactions, "Cozy's buddy sniffs food, hides from explosives, wears a helmet for armor, cries over a nearly broken item and dozes off.", v -> config.reactions = v),
                 () -> config.enabled && config.theme == Theme.COZY && config.cozyBuddy != Cozy.Buddy.NONE));
-        page.add(enabled(onOff("JoJo references", config.jojo, "Hover over a clock and time stops: a bubble spreads from it and turns the screen black and white.", v -> config.jojo = v)));
+        page.add(when(onOff("JoJo references", config.jojo, "Hover over a clock and Cozy's buddy stops time in a little black and white bubble.", v -> config.jojo = v),
+                () -> config.enabled && config.theme == Theme.COZY && config.cozyBuddy != Cozy.Buddy.NONE));
         page.add(enabled(onOff("Box preview", config.containers, "Shows what is inside shulker boxes and other containers you carry.", v -> config.containers = v)));
         page.add(enabled(onOff("Loot beams", config.lootBeams, "A beam over rare, epic, enchanted and cursed items lying around. Aim at one to see its card.", v -> config.lootBeams = v)));
         if (JadePanel.PRESENT) page.add(enabled(onOff("Jade box", config.jadeLook, "Jade's box gets your theme's panel, and steps aside for the card on a dropped item.", v -> config.jadeLook = v)));

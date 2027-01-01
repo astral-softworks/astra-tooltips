@@ -515,6 +515,8 @@ final class CozyArt {
                 if (color >= 0) mesh.rect(x + column, py, x + column + 1, py + 1, argb(color, 255));
             }
         }
+        // Its bubble, should it stop time, sits around its head and paws.
+        mesh.anchor(x + rows[0].length() / 2f, top - 4);
         // Wings are its dress-up for an elytra, with its face left showing.
         if (feeling.helmet() >= 0 && !winged) helmet(mesh, config, x + (rows[0].length() - HELMET[0].length()) / 2, y + duck + crown(config.cozyBuddy, rows) - 1, feeling.helmet());
         if (mood == Reactions.Mood.CRY) tears(mesh, rows, x, y, beat);
