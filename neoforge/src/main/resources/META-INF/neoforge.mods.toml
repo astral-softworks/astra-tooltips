@@ -2,7 +2,7 @@ license="PolyForm-Noncommercial-1.0.0"
 
 [[mods]]
 modId="astra_tooltips"
-version="0.4"
+version="0.5"
 displayName="Astra Tooltips"
 logoFile="astra_tooltips.png"
 logoBlur=false
