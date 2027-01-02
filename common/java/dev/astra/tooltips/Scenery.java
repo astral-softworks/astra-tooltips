@@ -57,13 +57,9 @@ final class Scenery {
 
     private static void frost(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
         // Snowflakes first, so that the ice stays in front.
-        int count = count(left, top, right, bottom, 900) / 3;
-        for (int i = 0; i < count; i++) {
-            float way = way(i, time, 4, bottom - top);
-            int x = drift(i, left, right, time, 3), y = top + 1 + (int) (way * (bottom - top - 9));
-            // The game's dust, whitened, falls like its snow.
-            sprite(graphics, DUST[(int) (noise(i, 6) * 4)], x - 4, y, 8, 0xEEF6FF, edges(way) * alpha * 0.45f);
-        }
+        // The game's dust, whitened, falls like its snow.
+        drift(2400, 4, true, 8, time, right - left - 10, bottom - top, (i, x, y, fade) ->
+                sprite(graphics, DUST[(int) (noise(i, 6) * 4)], left + 1 + sway(i, x, time, 3), top + y, 8, 0xEEF6FF, fade * alpha * 0.45f));
         // Icicles cut from packed ice, long and short by turns.
         for (int x = left + 5, i = 0; x < right - 8; i++) {
             int length = 3 + (int) (noise(i, 4) * 3);
@@ -84,22 +80,13 @@ final class Scenery {
     }
 
     private static void fire(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        int count = count(left, top, right, bottom, 800) / 3;
-        for (int i = 0; i < count; i++) {
-            float way = way(i, time, 9, bottom - top);
-            int x = drift(i, left, right, time, 2), y = bottom - 7 - (int) (way * (bottom - top - 7));
-            var art = noise(i, 6) < 0.4f ? FLAME : EMBER;
-            sprite(graphics, art, x - 4, y - 1, 8, 0xFFFFFF, edges(way) * alpha * 0.45f);
-        }
+        drift(2200, 9, false, 8, time, right - left - 10, bottom - top, (i, x, y, fade) ->
+                sprite(graphics, noise(i, 6) < 0.4f ? FLAME : EMBER, left + 1 + sway(i, x, time, 2), top + y, 8, 0xFFFFFF, fade * alpha * 0.45f));
     }
 
     private static void water(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        int count = count(left, top, right, bottom, 900);
-        for (int i = 0; i < count; i++) {
-            float way = way(i, time, 6, bottom - top);
-            int x = drift(i, left, right, time, 2), y = bottom - 8 - (int) (way * (bottom - top - 10));
-            sprite(graphics, BUBBLE, x - 4, y, 8, 0xFFFFFF, edges(way) * alpha * 0.6f);
-        }
+        drift(1100, 6, false, 8, time, right - left - 10, bottom - top, (i, x, y, fade) ->
+                sprite(graphics, BUBBLE, left + 1 + sway(i, x, time, 2), top + y, 8, 0xFFFFFF, fade * alpha * 0.6f));
         // Drips gather under the card and let go.
         for (int x = left + 7, i = 0; x < right - 7; i++) {
             float fall = (time * 0.55f + noise(i, 3)) % 1;
@@ -110,43 +97,43 @@ final class Scenery {
     }
 
     private static void nature(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        int count = count(left, top, right, bottom, 1100);
-        for (int i = 0; i < count; i++) {
-            float way = way(i, time, 5, bottom - top);
-            int x = drift(i, left, right, time, 6), y = top + 1 + (int) (way * (bottom - top - 7));
-            var art = LEAVES[(int) (noise(i, 6) * LEAVES.length + time * 4) % LEAVES.length];
-            sprite(graphics, art, x - 2, y, 5, LEAF_GREEN, edges(way) * alpha);
-        }
+        drift(1300, 5, true, 5, time, right - left - 10, bottom - top, (i, x, y, fade) ->
+                sprite(graphics, LEAVES[(int) (noise(i, 6) * LEAVES.length + time * 4) % LEAVES.length], left + 3 + sway(i, x, time, 6), top + y, 5, LEAF_GREEN, fade * alpha));
     }
 
     /** Souls rising, as they do off soul sand. */
     private static void curse(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        int count = Math.max(3, count(left, top, right, bottom, 1600));
-        for (int i = 0; i < count; i++) {
-            float way = way(i, time, 4, bottom - top);
-            int x = drift(i, left, right, time, 4), y = bottom - 9 - (int) (way * (bottom - top - 10));
-            sprite(graphics, SOULS[(int) (way * (SOULS.length - 1))], x - 4, y, 8, 0xFFFFFF, edges(way) * alpha * 0.8f);
+        int height = bottom - top;
+        drift(1600, 4, false, 8, time, right - left - 10, height, (i, x, y, fade) ->
+                sprite(graphics, SOULS[(int) ((1 - y / (float) height) * (SOULS.length - 1))], left + 1 + sway(i, x, time, 4), top + y, 8, 0xFFFFFF, fade * alpha * 0.8f));
+    }
+
+    /** Draws one particle, given its place on the card and how much of it shows. */
+    interface Speck {
+        void draw(int i, int x, int y, float fade);
+    }
+
+    // shortcut: nothing drifts past this many pixels from the card's corner, raise it if cards ever get larger.
+    private static final int FIELD = 512;
+
+    /**
+     * Particles adrift in a field larger than any card, of which the card shows the part it covers. Their places never
+     * depend on the card's size, or they would all leap about whenever it grows or shrinks.
+     */
+    static void drift(int share, float speed, boolean falls, int size, float time, float width, float height, Speck speck) {
+        for (int i = 0; i < FIELD * FIELD / share; i++) {
+            // These two steps spread points evenly, with no two close together.
+            float x = Mth.frac(i * 0.7548777f) * FIELD;
+            if (x >= width) continue;
+            float gone = time * speed * (0.6f + noise(i, 1) * 0.8f);
+            float y = Mth.positiveModulo(Mth.frac(i * 0.5698403f) * FIELD + (falls ? gone : -gone), FIELD);
+            float fade = Math.min(Math.min(y, height - size - y), width - x) / 6;
+            if (fade > 0) speck.draw(i, (int) x, (int) y, Math.min(1, fade));
         }
     }
 
-    private static int count(int left, int top, int right, int bottom, int share) {
-        return Mth.clamp((right - left) * (bottom - top) / share, 4, 22);
-    }
-
-    /** How far along its trip the particle is. */
-    private static float way(int i, float time, float speed, float height) {
-        return Mth.positiveModulo(noise(i, 2) + time * speed * (0.6f + noise(i, 1) * 0.8f) / height, 1);
-    }
-
-    /** Each keeps to its own stretch of the card, so that they don't bunch up. */
-    private static int drift(int i, int left, int right, float time, float sway) {
-        float lane = (i + noise(i, 3)) / Math.max(1, i + 1 + (int) (noise(i, 9) * 8));
-        float x = left + 6 + Mth.frac(lane + i * 0.618f) * (right - left - 12) + Mth.sin(time * 0.7f + noise(i, 4) * Mth.TWO_PI) * sway;
-        return Mth.clamp((int) x, left + 5, right - 5);
-    }
-
-    private static float edges(float way) {
-        return Math.min(1, Math.min(way, 1 - way) * 7);
+    private static int sway(int i, int x, float time, float reach) {
+        return Math.max(0, x + Math.round(Mth.sin(time * 0.7f + noise(i, 4) * Mth.TWO_PI) * reach));
     }
 
     private static void sprite(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int size, int color, float alpha) {

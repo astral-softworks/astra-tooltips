@@ -813,7 +813,8 @@ public final class Painter {
         };
         float width = right - left;
         float reach = (bottom - top) * 0.65f;
-        int count = Math.round(base * config.amount * Mth.clamp(width / 120, 0.7f, 1.4f));
+        // Not by the width: the lanes would be dealt out anew with every step of a card that resizes.
+        int count = Math.round(base * config.amount);
         int hot = plain ? 0xE0AC88 : mix(color, 0xFFF0C0, 0.55f);
         int cool = plain ? 0x946450 : mix(deepen(color), 0xE05018, 0.3f);
         for (int i = 0; i < count; i++) {

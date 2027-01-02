@@ -347,26 +347,18 @@ final class CozyArt {
             case LEAVES -> LEAF;
             case NONE -> null;
         };
-        if (shape == null || width < 24 || height < 20) return;
-        int count = Math.round(Mth.clamp(width * height / 1600f, 2, 6) * config.amount);
-        int color = argb(config.color(Cozy.Part.BITS), (int) (105 * config.opacity()));
+        if (shape == null || width < 24 || height < 20 || config.amount <= 0) return;
+        float shown = 105 * config.opacity();
         // Clear of the frame, and of the stitches if there are any. Corner steps only reach the first and last three rows, so they stay out of this window too.
         int edge = config.cozyStitched ? 7 : 4;
         int right = left + width - edge;
         int bottom = top + height - edge;
-        // Floaties slide in from behind the bottom edge and out behind the top one, so the path is the window plus the picture height.
-        int travel = bottom - (top + edge) + 5;
-        // The path is longer than it was, so the cycle gets longer too and the speed stays the same.
-        float pace = travel / (travel - 10f);
-        for (int i = 0; i < count; i++) {
-            float time = config.animation ? now % 1_000_000 / ((4200f + i % 3 * 900) * pace) : 0;
-            // The offset keeps the first floaty off the edge when the animation is off.
-            float rise = (time + i * 0.37f + 0.2f) % 1;
-            float sway = Mth.sin(rise * Mth.TWO_PI + i) * 3;
-            int x = left + 8 + Math.floorMod(i * 47 + 11, width - 20);
-            picture(mesh, shape, Mth.clamp(x + Math.round(sway), left + edge, left + width - edge - 5), bottom - Math.round(rise * travel), color,
-                    left + edge, top + edge, right, bottom);
-        }
+        float time = config.animation ? now % 6283185 / 1000f : 0;
+        // They slide in from behind the bottom edge and out behind the top one, so they keep clear of fading.
+        Scenery.drift(Math.round(1900 / config.amount), 14, false, -12, time, width - 12, height + 12, (i, x, y, fade) ->
+                picture(mesh, shape, Mth.clamp(left + 6 + x + Math.round(Mth.sin(time * 1.3f + i) * 3), left + edge, left + width - edge - 5), top - 6 + y,
+                        argb(config.color(Cozy.Part.BITS), (int) (shown * Math.min(1, (width - 12 - x) / 6f))),
+                        left + edge, top + edge, right, bottom));
     }
 
     private static void picture(Mesh mesh, String[] rows, int x, int y, int color) {

@@ -124,29 +124,29 @@ final class Sigil {
 
     private static void scene(Mesh mesh, Mood mood, int color, int x, int y, int width, int height, float time) {
         switch (mood) {
-            case COMMON -> motes(mesh, mood.accent, x, y, width, height, 7, 3, time, 90);
+            case COMMON -> motes(mesh, mood.accent, x, y, width, height, 1800, 3, time, 90);
             case UNCOMMON -> {
                 seal(mesh, color, x, y, width, height, 1, time);
-                motes(mesh, mood.accent, x, y, width, height, 6, 5, time, 100);
+                motes(mesh, mood.accent, x, y, width, height, 2000, 5, time, 100);
             }
             case RARE -> constellation(mesh, color, x, y, width, height, time);
             case EPIC -> {
                 seal(mesh, color, x, y, width, height, 2, time);
-                motes(mesh, mood.accent, x, y, width, height, 8, 4, time, 130);
+                motes(mesh, mood.accent, x, y, width, height, 1700, 4, time, 130);
             }
             case LEGENDARY -> {
                 seal(mesh, color, x, y, width, height, 3, time);
-                motes(mesh, mood.accent, x, y, width, height, 10, 5, time, 150);
+                motes(mesh, mood.accent, x, y, width, height, 1400, 5, time, 150);
             }
             case ANCIENT, FIRE -> {
                 if (mood == Mood.ANCIENT) seal(mesh, color, x, y, width, height, 2, time);
                 int glow = mood == Mood.FIRE ? 0xFF6A1E : 0xB0402C;
                 mesh.vertical(x, y + height * 0.55f, x + width, y + height, argb(glow, 0), argb(glow, 46 + (int) (8 * Mth.sin(time * 2.3f))));
-                motes(mesh, mood.accent, x, y, width, height, width * height / 700 + 6, 11, time, 190);
+                motes(mesh, mood.accent, x, y, width, height, 600, 11, time, 190);
             }
             case CURSED -> {
                 mesh.vertical(x, y + height * 0.5f, x + width, y + height, argb(0x8A1030, 0), argb(0x8A1030, 60));
-                motes(mesh, color, x, y, width, height, 9, 7, time, 120);
+                motes(mesh, color, x, y, width, height, 1500, 7, time, 120);
             }
             case FROST -> frost(mesh, x, y, width, height, time);
             case NATURE -> meadow(mesh, mood.accent, x, y, width, height, time);
@@ -154,14 +154,12 @@ final class Sigil {
         }
     }
 
-    /** Specks adrift, rising at their own pace. */
-    private static void motes(Mesh mesh, int color, int x, int y, int width, int height, int count, float speed, float time, int alpha) {
-        for (int i = 0; i < count; i++) {
-            float way = Mth.frac(noise(i, 1) + time * speed * (0.5f + noise(i, 2)) / height);
-            int px = x + 3 + (int) (noise(i, 3) * (width - 6) + Mth.sin(time * (0.5f + noise(i, 4)) + i) * 3);
-            int py = y + height - 3 - (int) (way * (height - 6));
-            mesh.rect(px, py, px + 1, py + (i % 3 == 0 ? 1 : 2), argb(color, (int) (alpha * ends(way) * (0.55f + 0.45f * Mth.sin(time * 3 + i * 2)))));
-        }
+    /** Specks adrift, rising at their own pace. One for every so many pixels of the card. */
+    private static void motes(Mesh mesh, int color, int x, int y, int width, int height, int share, float speed, float time, int alpha) {
+        Scenery.drift(share, speed, false, 2, time, width - 8, height, (i, px, py, fade) -> {
+            int at = x + 4 + px + Math.round(Mth.sin(time * (0.5f + noise(i, 4)) + i) * 3);
+            mesh.rect(at, y + py, at + 1, y + py + (i % 3 == 0 ? 1 : 2), argb(color, (int) (alpha * fade * (0.55f + 0.45f * Mth.sin(time * 3 + i * 2)))));
+        });
     }
 
     /** A great seal behind the text, half off the card's right side. Grander ranks have more squares turning in it. */
@@ -218,17 +216,18 @@ final class Sigil {
 
     /** Stars joined up one after another across the card. */
     private static void constellation(Mesh mesh, int color, int x, int y, int width, int height, float time) {
-        int count = Mth.clamp(width / 22, 4, 9), px = 0, py = 0;
-        for (int i = 0; i < count; i++) {
-            int nx = x + 8 + Math.round((width - 16) * (i + 0.6f * noise(i, 13)) / count) + Math.round(Mth.sin(time * 0.3f + i) * 2);
-            int ny = y + 8 + Math.round((height - 16) * noise(i, 14)) + Math.round(Mth.cos(time * 0.25f + i * 2) * 2);
+        int px = 0, py = 0;
+        // Each star keeps its distance from the left, so that a wider card only brings more of them.
+        for (int i = 0; 20 + i * 24 < width; i++) {
+            int nx = x + 8 + i * 24 + Math.round(12 * noise(i, 13) + Mth.sin(time * 0.3f + i) * 2);
+            int ny = y + 8 + Math.round((height - 16) * noise(i, 14) + Mth.cos(time * 0.25f + i * 2) * 2);
             if (i > 0) {
                 int steps = Math.max(Math.abs(nx - px), Math.abs(ny - py));
-                float run = Mth.frac(time * 0.12f) * (count + 1) - i;
+                float run = Mth.frac(time * 0.12f) * 10 - i;
                 for (int s = 4; s < steps - 3; s++) {
                     float along = s / (float) steps, lit = Math.max(0, 1 - Math.abs(along - run) * 3);
                     int lx = Math.round(Mth.lerp(along, px, nx)), ly = Math.round(Mth.lerp(along, py, ny));
-                    mesh.rect(lx, ly, lx + 1, ly + 1, argb(color, (int) (36 + 90 * lit)));
+                    dot(mesh, lx, ly, argb(color, (int) (36 + 90 * lit)));
                 }
             }
             star(mesh, nx, ny, color, 0.7f + 0.3f * Mth.sin(time * 1.6f + i * 1.9f));
@@ -238,14 +237,11 @@ final class Sigil {
     }
 
     private static void frost(Mesh mesh, int x, int y, int width, int height, float time) {
-        int count = Mth.clamp(width * height / 420, 10, 40);
-        for (int i = 0; i < count; i++) {
-            // The near snow is larger, brighter and faster.
-            int near = i % 3;
-            float way = Mth.frac(noise(i, 18) + time * (3 + near * 3) / height);
-            int px = x + 2 + (int) Mth.positiveModulo(noise(i, 19) * width + Mth.sin(time * 0.6f + i) * 4 + way * 14, width - 5), py = y + (int) (way * (height - 4));
-            mesh.rect(px, py, px + (near == 2 ? 2 : 1), py + (near == 2 ? 2 : 1), argb(0xDCE8FF, (int) ((55 + near * 35) * ends(way))));
-        }
+        Scenery.drift(500, 6, true, 2, time, width - 6, height, (i, px, py, fade) -> {
+            // The near snow is larger and brighter.
+            int near = i % 3, size = near == 2 ? 2 : 1, at = x + 2 + Math.max(0, px + Math.round(Mth.sin(time * 0.6f + i) * 4));
+            mesh.rect(at, y + py, at + size, y + py + size, argb(0xDCE8FF, (int) ((55 + near * 35) * fade)));
+        });
         // It settles into drifts along the bottom.
         for (int column = 0; column < width; column++) {
             int deep = Math.round(3.5f + 1.8f * Mth.sin(column * 0.07f + 1) + 1.2f * Mth.sin(column * 0.19f));
@@ -267,7 +263,7 @@ final class Sigil {
             if (tall > 10) cross(mesh, x + Mth.clamp(px, 1, width - 2), y + height - 1 - tall, 1, argb(accent, 125));
             at += 2 + (int) (noise(i, 23) * 3);
         }
-        motes(mesh, accent, x, y, width, height, 7, 4, time, 130);
+        motes(mesh, accent, x, y, width, height, 2000, 4, time, 130);
     }
 
     private static void water(Mesh mesh, int x, int y, int width, int height, float time) {
@@ -279,31 +275,26 @@ final class Sigil {
                 if (py < y + height) mesh.rect(x + column, py, x + column + 1, py + 1, argb(0x6FC8E8, 62 - band * 17));
             }
         }
-        int count = Mth.clamp(width * height / 1500, 4, 12);
-        for (int i = 0; i < count; i++) {
-            float way = Mth.frac(noise(i, 22) + time * (6 + noise(i, 23) * 7) / height);
-            int size = 2 + i % 3, px = x + 4 + (int) (Mth.frac(i * 0.618f + 0.1f) * (width - 12) + Mth.sin(time * 1.3f + i) * 2), py = y + height - 6 - (int) (way * (height - 10));
-            int ring = argb(0x7FD4F0, (int) (125 * ends(way)));
-            mesh.rect(px + 1, py, px + size, py + 1, ring);
-            mesh.rect(px + 1, py + size, px + size, py + size + 1, ring);
-            mesh.rect(px, py + 1, px + 1, py + size, ring);
-            mesh.rect(px + size, py + 1, px + size + 1, py + size, ring);
-        }
+        Scenery.drift(1500, 9, false, 5, time, width - 9, height, (i, px, py, fade) -> {
+            int size = 2 + i % 3, left = x + 4 + Math.max(0, px + Math.round(Mth.sin(time * 1.3f + i) * 2)), top = y + py;
+            int ring = argb(0x7FD4F0, (int) (125 * fade));
+            mesh.rect(left + 1, top, left + size, top + 1, ring);
+            mesh.rect(left + 1, top + size, left + size, top + size + 1, ring);
+            mesh.rect(left, top + 1, left + 1, top + size, ring);
+            mesh.rect(left + size, top + 1, left + size + 1, top + size, ring);
+        });
     }
 
     /** The game's own enchanting letters and souls, which need the graphics rather than the mesh. */
     static void letters(GuiGraphicsExtractor graphics, Element element, Kind kind, float left, float top, float right, float bottom, float alpha, float time) {
         var mood = Mood.of(element, kind);
         if (mood != Mood.ANCIENT && mood != Mood.CURSED) return;
-        float width = right - left - 24, height = bottom - top - 20;
-        int count = Mth.clamp((int) (width * height / 1900), 3, 9);
-        for (int i = 0; i < count; i++) {
-            float way = Mth.frac(noise(i, 24) + time * (3 + noise(i, 25) * 3) / height);
-            var name = mood == Mood.ANCIENT ? "sga_" + (char) ('a' + (int) (noise(i, 26) * 26)) : "soul_" + (int) (way * 10);
+        float height = bottom - top;
+        Scenery.drift(2200, 4, false, 8, time, right - left - 14, height, (i, px, py, fade) -> {
+            var name = mood == Mood.ANCIENT ? "sga_" + (char) ('a' + (int) (noise(i, 26) * 26)) : "soul_" + (int) ((1 - py / height) * 10);
             graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("textures/particle/" + name + ".png"),
-                    Math.round(left + 8 + Mth.frac(i * 0.618f + 0.4f) * width), Math.round(bottom - 12 - way * height), 0, 0, 8, 8, 8, 8,
-                    argb(mood == Mood.ANCIENT ? mood.frame : 0xFF8A94, (int) (100 * ends(way) * alpha)));
-        }
+                    Math.round(left) + 4 + px, Math.round(top) + py, 0, 0, 8, 8, 8, 8, argb(mood == Mood.ANCIENT ? mood.frame : 0xFF8A94, (int) (100 * fade * alpha)));
+        });
     }
 
     // ---- The item's seal ----
@@ -468,11 +459,6 @@ final class Sigil {
 
     private static float time() {
         return Config.get().animation ? Tooltips.now() % 6283185 / 1000f : 0;
-    }
-
-    /** Nothing pops in or out: it fades at both ends of its way. */
-    private static float ends(float way) {
-        return Math.min(1, Math.min(way, 1 - way) * 6);
     }
 
     private static float noise(int seed, int salt) {
