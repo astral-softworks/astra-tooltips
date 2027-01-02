@@ -1,7 +1,7 @@
 package dev.astra.tooltips.mixin;
 
-import dev.astra.tooltips.Kind;
 import dev.astra.tooltips.LootBeam;
+import dev.astra.tooltips.Tier;
 import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Unique;
 public abstract class ItemBeamStateMixin implements LootBeam.Holder {
 
     @Unique
-    private Kind astra$kind;
+    private Tier astra$kind;
 
     @Unique
     private boolean astra$runes;
@@ -37,15 +37,15 @@ public abstract class ItemBeamStateMixin implements LootBeam.Holder {
     }
 
     @Override
-    public Kind astra$kind() {
+    public Tier astra$kind() {
         return astra$kind;
     }
 
     @Override
-    public void astra$beam(Kind kind, boolean runes, float ground, float behind) {
+    public void astra$beam(Tier tier, boolean runes, float ground, float behind) {
         astra$behind = behind;
         astra$ground = ground;
-        astra$kind = kind;
+        astra$kind = tier;
         astra$runes = runes;
     }
 }

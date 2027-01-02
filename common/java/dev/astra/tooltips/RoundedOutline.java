@@ -2,7 +2,7 @@ package dev.astra.tooltips;
 
 import net.minecraft.util.Mth;
 
-public final class Outline {
+public final class RoundedOutline {
 
     static final int CORNER = 9;
     private static final int EDGE = 10;
@@ -20,7 +20,7 @@ public final class Outline {
             float cy = side < 2 ? top + radius : bottom - radius;
             for (int i = 0; i <= CORNER; i++) {
                 float angle = Mth.PI + side * Mth.HALF_PI + Mth.HALF_PI * i / CORNER;
-                point(n++, cx, cy, Mth.cos(angle), Mth.sin(angle), radius);
+                addPoint(n++, cx, cy, Mth.cos(angle), Mth.sin(angle), radius);
             }
             float ex = side == 0 ? right - radius : side == 1 ? right : side == 2 ? left + radius : left;
             float ey = side == 0 ? top : side == 1 ? bottom - radius : side == 2 ? bottom : top + radius;
@@ -47,7 +47,7 @@ public final class Outline {
         return y[i] + ny[i] * offset;
     }
 
-    private void point(int i, float cx, float cy, float nx, float ny, float radius) {
+    private void addPoint(int i, float cx, float cy, float nx, float ny, float radius) {
         this.nx[i] = nx;
         this.ny[i] = ny;
         x[i] = cx + nx * radius;

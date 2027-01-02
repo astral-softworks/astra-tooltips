@@ -18,27 +18,22 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/**
- * The rare items that have been looked at before, so each gets its reveal only once. In each world, and each
- * set of enchantments or name of its own makes a new item: one enchanted book is not the same find as another.
- */
-public final class Finds {
+public final class FoundItems {
 
     private static Set<String> found;
 
-    private Finds() {}
+    private FoundItems() {}
 
-    /** True the first time a rare item is asked about. */
-    static boolean first(ItemStack stack) {
-        var kind = Kind.of(stack);
-        if (stack.isEmpty() || kind == Kind.COMMON || kind == Kind.UNCOMMON) return false;
-        if (!all().add(key(stack))) return false;
+    static boolean markFound(ItemStack stack) {
+        var tier = Tier.of(stack);
+        if (stack.isEmpty() || tier == Tier.COMMON || tier == Tier.UNCOMMON) return false;
+        if (!getFound().add(createKey(stack))) return false;
         save();
         return true;
     }
 
-    private static String key(ItemStack stack) {
-        var key = new StringBuilder(world()).append('|').append(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+    private static String createKey(ItemStack stack) {
+        var key = new StringBuilder(getWorldName()).append('|').append(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         var enchantments = new ArrayList<String>();
         for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet()) {
             enchantments.add(entry.getKey().getRegisteredName() + "=" + entry.getIntValue());
@@ -50,47 +45,47 @@ public final class Finds {
         return key.toString();
     }
 
-    private static String world() {
+    private static String getWorldName() {
         var minecraft = Minecraft.getInstance();
-        var own = minecraft.getSingleplayerServer();
-        if (own != null) return own.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
+        var integratedServer = minecraft.getSingleplayerServer();
+        if (integratedServer != null) return integratedServer.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
         var server = minecraft.getCurrentServer();
         return server == null ? "" : server.ip;
     }
 
-    static boolean any() {
-        return !all().isEmpty();
+    static boolean hasAny() {
+        return !getFound().isEmpty();
     }
 
-    static void forget() {
-        all().clear();
+    static void clear() {
+        getFound().clear();
         save();
     }
 
-    private static Set<String> all() {
+    private static Set<String> getFound() {
         if (found != null) return found;
         found = new LinkedHashSet<>();
         try {
-            if (Files.exists(path())) {
-                var saved = new Gson().fromJson(Files.readString(path()), String[].class);
+            if (Files.exists(getPath())) {
+                var saved = new Gson().fromJson(Files.readString(getPath()), String[].class);
                 if (saved != null) found.addAll(Arrays.asList(saved));
             }
         } catch (IOException | JsonParseException e) {
-            Config.LOGGER.error("Could not read {}", path(), e);
+            Config.LOGGER.error("Could not read {}", getPath(), e);
         }
         return found;
     }
 
     private static void save() {
         try {
-            Files.createDirectories(path().getParent());
-            Files.writeString(path(), new Gson().toJson(found));
+            Files.createDirectories(getPath().getParent());
+            Files.writeString(getPath(), new Gson().toJson(found));
         } catch (IOException e) {
-            Config.LOGGER.error("Could not save {}", path(), e);
+            Config.LOGGER.error("Could not save {}", getPath(), e);
         }
     }
 
-    private static Path path() {
+    private static Path getPath() {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("config/astra_tooltips_found.json");
     }
 }

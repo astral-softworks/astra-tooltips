@@ -1,6 +1,6 @@
 package dev.astra.tooltips.mixin;
 
-import dev.astra.tooltips.Hotbar;
+import dev.astra.tooltips.HotbarTooltip;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -21,16 +21,17 @@ public abstract class HotbarMixin {
 
     @Inject(method = "extractSelectedItemName(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("RETURN"), require = 0)
     private void astra$leave(GuiGraphicsExtractor graphics, CallbackInfo info) {
-        Hotbar.finish(graphics);
+        HotbarTooltip.endFrame(graphics);
     }
 
     @Inject(method = "extractSelectedItemName(Lnet/minecraft/client/gui/GuiGraphicsExtractor;I)V", at = @At("RETURN"), require = 0)
     private void astra$leaveShifted(GuiGraphicsExtractor graphics, int shift, CallbackInfo info) {
-        Hotbar.finish(graphics);
+        HotbarTooltip.endFrame(graphics);
     }
 
-    @Redirect(method = "extractSelectedItemName*", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;textWithBackdrop(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIII)V"))
+    @Redirect(method = "extractSelectedItemName*",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;textWithBackdrop(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIII)V"))
     private void astra$name(GuiGraphicsExtractor graphics, Font font, Component name, int x, int y, int width, int color) {
-        Hotbar.draw(graphics, font, lastToolHighlight, name, x, y, width, color);
+        HotbarTooltip.draw(graphics, font, lastToolHighlight, name, x, y, width, color);
     }
 }

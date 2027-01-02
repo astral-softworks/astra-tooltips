@@ -20,8 +20,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 
-/** A nod to JoJo: hovering a clock, Cozy's buddy stops time in a little bubble that drains the color. */
-public final class TimeStop {
+public final class TimeStopEffect {
 
     public static final RenderPipeline PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("astra_tooltips", "pipeline/timestop"))
@@ -33,7 +32,6 @@ public final class TimeStop {
             .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
             .build();
 
-    /** How far the bubble reaches from the middle of the buddy. */
     private static final float REACH = 15;
 
     private static GpuTexture copy;
@@ -42,9 +40,8 @@ public final class TimeStop {
     private static float held, outer, inner, x, y, reach;
     private static boolean placed, drawn;
 
-    private TimeStop() {}
+    private TimeStopEffect() {}
 
-    /** Where the buddy is on the screen this frame. */
     static void place(float centerX, float centerY, float scale) {
         x = centerX;
         y = centerY;
@@ -52,7 +49,6 @@ public final class TimeStop {
         placed = true;
     }
 
-    /** Once the card is drawn, over it. */
     static void draw(GuiGraphicsExtractor graphics, boolean clock) {
         if (!placed || drawn || Minecraft.getInstance().screen == null) return;
         drawn = true;
@@ -64,19 +60,18 @@ public final class TimeStop {
             outer = Math.max(outer, ease(held / 350));
             inner = Math.max(inner, ease((held - 150) / 400));
         } else {
-            // Time starts again: the bubble draws back into the buddy.
             inner = Config.get().animation ? Math.max(0, inner - delta / 300) : 0;
             outer = inner;
             held = 0;
         }
         if (outer <= 0) return;
         graphics.nextStratum();
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(new Bubble(x, y, outer * reach, Mth.clamp(inner / outer, 0, 1), graphics.guiWidth(), graphics.guiHeight(), target()));
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(new Bubble(x, y, outer * reach, Mth.clamp(inner / outer, 0, 1),
+                graphics.guiWidth(), graphics.guiHeight(), target()));
         graphics.nextStratum();
     }
 
-    /** Ends the frame. A frame without a buddy takes the bubble with it. */
-    static void finish() {
+    static void endFrame() {
         if (!drawn) held = outer = inner = 0;
         placed = drawn = false;
     }
@@ -86,7 +81,6 @@ public final class TimeStop {
         return 1 - t * t * t;
     }
 
-    /** Where the screen is copied to, made to fit the window. */
     private static TextureSetup target() {
         var main = Minecraft.getInstance().getMainRenderTarget();
         if (copy == null || copy.getWidth(0) != main.width || copy.getHeight(0) != main.height) {
@@ -95,19 +89,21 @@ public final class TimeStop {
                 copy.close();
             }
             var device = RenderSystem.getDevice();
-            copy = device.createTexture("astra_tooltips timestop", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, main.width, main.height, 1, 1);
+            copy = device.createTexture("astra_tooltips timestop", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                    TextureFormat.RGBA8, main.width, main.height, 1, 1);
             view = device.createTextureView(copy);
         }
         return TextureSetup.singleTexture(view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
     }
 
-    /** Takes the screen as drawn so far. Called between render passes, right before the bubble's. */
     public static void grab() {
         var main = Minecraft.getInstance().getMainRenderTarget();
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(main.getColorTexture(), copy, 0, 0, 0, 0, 0, main.width, main.height);
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(main.getColorTexture(), copy, 0, 0, 0, 0, 0, main.width,
+                main.height);
     }
 
-    private record Bubble(float x, float y, float radius, float gray, int width, int height, TextureSetup textureSetup) implements GuiElementRenderState {
+    private record Bubble(float x, float y, float radius, float gray, int width, int height,
+            TextureSetup textureSetup) implements GuiElementRenderState {
 
         @Override
         public void buildVertices(VertexConsumer consumer) {

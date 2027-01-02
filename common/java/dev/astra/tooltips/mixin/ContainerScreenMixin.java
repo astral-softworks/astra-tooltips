@@ -2,7 +2,7 @@ package dev.astra.tooltips.mixin;
 
 import dev.astra.tooltips.Config;
 import dev.astra.tooltips.SettingsScreen;
-import dev.astra.tooltips.Tooltips;
+import dev.astra.tooltips.TooltipManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -24,6 +24,6 @@ public abstract class ContainerScreenMixin {
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void astra$scroll(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> info) {
-        if (Tooltips.scroll(scrollY)) info.setReturnValue(true);
+        if (TooltipManager.onScroll(scrollY)) info.setReturnValue(true);
     }
 }

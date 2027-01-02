@@ -1,6 +1,6 @@
 package dev.astra.tooltips;
 
-public enum Theme {
+public enum TooltipTheme {
     ASTRA("Astra", 0xA9B4C6, 0x7FE08A, 0x6FB8FF, 0xC98BFF, 0xD98563, 0xFFD45E, 0xEC6A70),
     DUNGEONS("Dungeons", 0x9C948A, 0x5FD13C, 0x35A8F0, 0xB45BFF, 0xC8603A, 0xFFAE20, 0xE8342A),
     BEDROCK("Bedrock", 0xC6C6C8, 0x6CC349, 0x4AA3F0, 0xC56CF0, 0xD08A62, 0xFFC43D, 0xF0504A),
@@ -12,12 +12,12 @@ public enum Theme {
     public final String title;
     private final int[] colors;
 
-    Theme(String title, int... colors) {
+    TooltipTheme(String title, int... colors) {
         this.title = title;
         this.colors = colors;
     }
 
-    public int color(Kind kind) {
-        return colors[kind.ordinal()];
+    public int color(Tier tier) {
+        return colors[tier.ordinal()];
     }
 }

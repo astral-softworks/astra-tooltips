@@ -18,69 +18,66 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-/** Pictures for what an item holds: the inside of a shulker box, and what food fills. */
-final class Contents {
+final class ContainerPreview {
 
     private static final int CELL = 18;
 
-    // Where another mod already shows one of these, ours steps aside so it isn't on the card twice.
-    private static final boolean BOXES_SHOWN = present("com/misterpemodder/shulkerboxtooltip/ShulkerBoxTooltipClient");
-    private static final boolean FOOD_SHOWN = present("squeek/appleskin/client/TooltipOverlayHandler");
+    private static final boolean BOXES_SHOWN = isShown("com/misterpemodder/shulkerboxtooltip/ShulkerBoxTooltipClient");
+    private static final boolean FOOD_SHOWN = isShown("squeek/appleskin/client/TooltipOverlayHandler");
 
-    private Contents() {}
+    private ContainerPreview() {}
 
-    private static boolean present(String type) {
-        return Contents.class.getClassLoader().getResource(type + ".class") != null;
+    private static boolean isShown(String type) {
+        return ContainerPreview.class.getClassLoader().getResource(type + ".class") != null;
     }
 
-    static boolean has(ItemStack stack) {
+    static boolean hasPreview(ItemStack stack) {
         var config = Config.get();
-        return food(config) && stack.has(DataComponents.FOOD) || boxes(config) && !items(stack).isEmpty();
+        return showFood(config) && stack.has(DataComponents.FOOD) || showContainers(config) && !getItems(stack).isEmpty();
     }
 
-    private static boolean boxes(Config config) {
+    private static boolean showContainers(Config config) {
         return config.containers && !BOXES_SHOWN;
     }
 
-    private static boolean food(Config config) {
+    private static boolean showFood(Config config) {
         return config.foodInfo && !FOOD_SHOWN;
     }
 
-    static List<ClientTooltipComponent> add(ItemStack stack, List<ClientTooltipComponent> lines) {
+    static List<ClientTooltipComponent> addPreview(ItemStack stack, List<ClientTooltipComponent> lines) {
         var config = Config.get();
         var result = new ArrayList<>(lines);
-        var items = items(stack);
-        if (boxes(config) && !items.isEmpty()) {
-            listed(stack, items, result);
+        var items = getItems(stack);
+        if (showContainers(config) && !items.isEmpty()) {
+            addItemList(stack, items, result);
             boolean shulker = stack.getItem() instanceof BlockItem block && block.getBlock() instanceof ShulkerBoxBlock;
             var slots = new ArrayList<>(items);
             while (shulker && slots.size() < 27) slots.add(ItemStack.EMPTY);
             result.add(0, new Grid(List.copyOf(slots.subList(0, Math.min(54, slots.size())))));
         }
         var food = stack.get(DataComponents.FOOD);
-        if (food(config) && food != null) result.add(0, new Food(food));
+        if (showFood(config) && food != null) result.add(0, new Food(food));
         return result;
     }
 
-    /** Every slot up to the last one in use, or nothing for an empty box. */
-    private static List<ItemStack> items(ItemStack stack) {
+    private static List<ItemStack> getItems(ItemStack stack) {
         var contents = stack.get(DataComponents.CONTAINER);
         if (contents == null) return List.of();
         var items = contents.allItemsCopyStream().collect(Collectors.toList());
         return items.stream().allMatch(ItemStack::isEmpty) ? List.of() : items;
     }
 
-    /** The game's own list of the first few items says nothing the grid doesn't. */
-    private static void listed(ItemStack stack, List<ItemStack> items, List<ClientTooltipComponent> lines) {
+    private static void addItemList(ItemStack stack, List<ItemStack> items, List<ClientTooltipComponent> lines) {
         var named = new ArrayList<String>();
         int rest = 0;
         for (var item : items) {
             if (item.isEmpty()) continue;
-            if (named.size() < 5) named.add(Component.translatable("item.container.item_count", item.getHoverName(), item.getCount()).getString());
+            if (named.size() < 5) named.add(Component.translatable("item.container.item_count", item.getHoverName(),
+                    item.getCount()).getString());
             else rest++;
         }
         if (rest > 0) named.add(Component.translatable("item.container.more_items", rest).getString());
-        lines.removeIf(line -> line instanceof ClientTextTooltip text && named.remove(Tags.read(text)));
+        lines.removeIf(line -> line instanceof ClientTextTooltip text && named.remove(TooltipTags.getText(text)));
     }
 
     private record Grid(List<ItemStack> slots) implements ClientTooltipComponent {
@@ -105,13 +102,12 @@ final class Contents {
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-            Painter.cells(graphics, x, y, CELL, columns(), slots.size());
+            TooltipRenderer.drawGrid(graphics, x, y, CELL, columns(), slots.size());
         }
 
         @Override
         public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
-            // Items can't be see-through, so they wait for the card to be mostly there.
-            if (Tooltips.alpha() < 0.6f) return;
+            if (TooltipManager.getAlpha() < 0.6f) return;
             for (int i = 0; i < slots.size(); i++) {
                 var item = slots.get(i);
                 if (item.isEmpty()) continue;
@@ -127,7 +123,6 @@ final class Contents {
         private static final Identifier FULL = Identifier.withDefaultNamespace("hud/food_full");
         private static final Identifier HALF = Identifier.withDefaultNamespace("hud/food_half");
         private static final Identifier EMPTY = Identifier.withDefaultNamespace("hud/food_empty");
-        // A golden drumstick. K is the outline, G the gold, L its shine and D its shade.
         private static final String[] GOLDEN = {
                 "..KKKK...",
                 ".KLLGGK..",
@@ -162,12 +157,12 @@ final class Contents {
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-            // Hunger in the game's own drumsticks, and saturation under it in gold ones.
             row(graphics, font, x, y, food.nutrition(), Integer.toString(food.nutrition()), false, 0xFFD8B08C);
             row(graphics, font, x, y + 10, food.saturation(), saturation(food), true, 0xFFFFD84A);
         }
 
-        private static void row(GuiGraphicsExtractor graphics, Font font, int x, int y, float points, String amount, boolean golden, int ink) {
+        private static void row(GuiGraphicsExtractor graphics, Font font, int x, int y, float points, String amount, boolean golden,
+                int ink) {
             int count = icons(points);
             for (int i = 0; i < count; i++) {
                 if (golden) {
@@ -175,10 +170,11 @@ final class Contents {
                     continue;
                 }
                 boolean half = points - i * 2 <= 1;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EMPTY, x + i * 8, y, 9, 9, Tooltips.fade(0xFFFFFFFF));
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, half ? HALF : FULL, x + i * 8, y, 9, 9, Tooltips.fade(0xFFFFFFFF));
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EMPTY, x + i * 8, y, 9, 9, TooltipManager.applyAlpha(0xFFFFFFFF));
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, half ? HALF : FULL, x + i * 8, y, 9, 9,
+                        TooltipManager.applyAlpha(0xFFFFFFFF));
             }
-            graphics.text(font, "+" + amount, x + count * 8 + 4, y + 1, Tooltips.fade(ink));
+            graphics.text(font, "+" + amount, x + count * 8 + 4, y + 1, TooltipManager.applyAlpha(ink));
         }
 
         private static void golden(GuiGraphicsExtractor graphics, int x, int y) {
@@ -191,7 +187,7 @@ final class Contents {
                         case 'D' -> 0xFFC98A12;
                         default -> 0;
                     };
-                    if (color != 0) graphics.fill(x + column, y + row, x + column + 1, y + row + 1, Tooltips.fade(color));
+                    if (color != 0) graphics.fill(x + column, y + row, x + column + 1, y + row + 1, TooltipManager.applyAlpha(color));
                 }
             }
         }

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -20,7 +21,7 @@ public final class Config {
     static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Config instance;
 
-    public Theme theme = Theme.ASTRA;
+    public TooltipTheme theme = TooltipTheme.ASTRA;
     public boolean animation = true;
     public boolean icon = true;
     public boolean preview = true;
@@ -34,9 +35,8 @@ public final class Config {
     public boolean jojo = true;
     public boolean containers = true;
     public boolean foodInfo = true;
-    // The buddy drawn by hand, one string a row. See CozyArt for what the letters are.
-    public java.util.List<String> cozyDrawing;
-    public java.util.Map<String, String> cozyPaints;
+    public List<String> cozyDrawing;
+    public Map<String, String> cozyPaints;
     public boolean reveal = true;
     public boolean compare = true;
     public boolean lootBeams = true;
@@ -63,11 +63,8 @@ public final class Config {
     public boolean cozyHeart = false;
     public Map<String, String> cozyColors = Cozy.Palette.COCOA.colors();
     public Map<String, String> colors = new LinkedHashMap<>();
-    // Switches flipped by hand, keyed by theme and effect.
     public Map<String, Boolean> effects = new LinkedHashMap<>();
-    // Set by hand, keyed by theme. The single opacity above is what the others fall back to.
     public Map<String, Float> opacities = new LinkedHashMap<>();
-    // Enhanced Vanilla's own preview. Unset, it follows the older switches.
     public View vanillaView;
 
     public enum View {
@@ -105,10 +102,10 @@ public final class Config {
         return instance;
     }
 
-    public int color(Kind kind) {
-        var hex = colors.get(key(kind));
+    public int color(Tier tier) {
+        var hex = colors.get(key(tier));
         if (hex != null && hex.matches("#?[0-9a-fA-F]{6}")) return Integer.parseInt(hex.replace("#", ""), 16);
-        return theme.color(kind);
+        return theme.color(tier);
     }
 
     public int color(Cozy.Part part) {
@@ -120,7 +117,7 @@ public final class Config {
     public float opacity() {
         var chosen = opacities.get(themeKey());
         if (chosen != null) return chosen;
-        return theme == Theme.JADE ? 0.7f : opacity;
+        return theme == TooltipTheme.JADE ? 0.7f : opacity;
     }
 
     public void opacity(float value) {
@@ -128,18 +125,17 @@ public final class Config {
     }
 
     public View view() {
-        if (theme == Theme.VANILLA) {
+        if (theme == TooltipTheme.VANILLA) {
             if (vanillaView != null) return vanillaView;
             if (!preview) return View.OFF;
             if (vanillaItem) return flat ? View.FLAT : View.MODEL;
             return !flat && separate ? View.SPLIT : View.OFF;
         }
-        // Their item icon is the flat picture already.
         return !preview || flat ? View.OFF : separate ? View.SPLIT : View.MODEL;
     }
 
     public void view(View view) {
-        if (theme == Theme.VANILLA) {
+        if (theme == TooltipTheme.VANILLA) {
             vanillaView = view;
             return;
         }
@@ -152,14 +148,13 @@ public final class Config {
         return theme.name().toLowerCase(Locale.ROOT);
     }
 
-    public String key(Kind kind) {
-        return theme.name().toLowerCase(Locale.ROOT) + "." + kind.id();
+    public String key(Tier tier) {
+        return theme.name().toLowerCase(Locale.ROOT) + "." + tier.id();
     }
 
-    public boolean has(Effect effect) {
+    public boolean has(TooltipEffect effect) {
         var chosen = effects.get(key(effect));
         if (chosen != null) return chosen;
-        // The single switches from before each theme had its own still turn things off.
         boolean before = switch (effect) {
             case GLOW -> glow;
             case WAVES -> true;
@@ -170,30 +165,30 @@ public final class Config {
         return before && effect.builtInto(theme);
     }
 
-    public void set(Effect effect, boolean on) {
+    public void set(TooltipEffect effect, boolean on) {
         effects.put(key(effect), on);
     }
 
-    private String key(Effect effect) {
+    private String key(TooltipEffect effect) {
         return theme.name().toLowerCase(Locale.ROOT) + "." + effect.id();
     }
 
     public void save() {
         try {
-            Files.createDirectories(path().getParent());
-            Files.writeString(path(), GSON.toJson(this));
+            Files.createDirectories(getPath().getParent());
+            Files.writeString(getPath(), GSON.toJson(this));
         } catch (IOException e) {
-            LOGGER.error("Could not save {}", path(), e);
+            LOGGER.error("Could not save {}", getPath(), e);
         }
     }
 
     private static Config load() {
-        if (Files.exists(path())) {
+        if (Files.exists(getPath())) {
             try {
-                var config = GSON.fromJson(Files.readString(path()), Config.class);
-                if (config != null) return config.repaired();
+                var config = GSON.fromJson(Files.readString(getPath()), Config.class);
+                if (config != null) return config.validate();
             } catch (IOException | JsonParseException e) {
-                LOGGER.error("Could not read {}, using the defaults", path(), e);
+                LOGGER.error("Could not read {}, using the defaults", getPath(), e);
                 return new Config();
             }
         }
@@ -203,12 +198,12 @@ public final class Config {
     }
 
     static void replace(Config other) {
-        instance = other.repaired();
+        instance = other.validate();
         instance.save();
     }
 
-    private Config repaired() {
-        if (theme == null) theme = Theme.ASTRA;
+    private Config validate() {
+        if (theme == null) theme = TooltipTheme.ASTRA;
         if (colors == null) colors = new LinkedHashMap<>();
         if (effects == null) effects = new LinkedHashMap<>();
         opacity = Math.clamp(opacity, 0.2f, 1f);
@@ -224,7 +219,6 @@ public final class Config {
         cozyColors.remove("capybara");
         cozyColors.values().removeIf(v -> v == null);
         effects.values().removeIf(v -> v == null);
-        // A color added since the file was written comes from the palette the other colors belong to.
         var palette = Cozy.Palette.COCOA;
         for (var option : Cozy.Palette.values()) {
             var colors = option.colors();
@@ -237,7 +231,7 @@ public final class Config {
         return this;
     }
 
-    private static Path path() {
+    private static Path getPath() {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("config/astra_tooltips.json");
     }
 }

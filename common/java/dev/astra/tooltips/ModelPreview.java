@@ -25,23 +25,24 @@ import org.joml.Vector3f;
 
 import java.util.List;
 
-public final class Preview {
+public final class ModelPreview {
 
     public static final int WIDTH = 42;
     public static final int HEIGHT = 58;
     private static final int MARGIN = 16;
-    private static final List<EntityType<?>> PREFERRED = List.of(EntityType.HORSE, EntityType.WOLF, EntityType.NAUTILUS, EntityType.LLAMA, EntityType.HAPPY_GHAST);
+    private static final List<EntityType<?>> PREFERRED = List.of(EntityType.HORSE, EntityType.WOLF, EntityType.NAUTILUS, EntityType.LLAMA,
+            EntityType.HAPPY_GHAST);
 
     private static ItemStack last = ItemStack.EMPTY;
     private static Level level;
     private static Entity entity;
 
-    public static boolean has(ItemStack stack) {
+    public static boolean hasModel(ItemStack stack) {
         var current = Minecraft.getInstance().level;
         if (current == level && ItemStack.isSameItemSameComponents(stack, last)) return entity != null;
         level = current;
         last = stack.copy();
-        entity = current == null ? null : create(last, current);
+        entity = current == null ? null : createEntity(last, current);
         return entity != null;
     }
 
@@ -58,20 +59,18 @@ public final class Preview {
         if (last.has(DataComponents.GLIDER)) fit *= 0.72f;
         if (boxWidth == boxHeight) fit *= entity.getType() == EntityType.HORSE ? 0.7f : 0.86f;
         if (entity instanceof EndCrystal) fit = Math.min(boxWidth, boxHeight) * 0.45f;
-        // A card drawn smaller, like the sample in the settings, takes its model with it.
         fit *= (to.x - from.x) / (boxWidth + MARGIN * 2);
 
-        var state = state(entity);
+        var state = createState(entity);
         state.shadowPieces.clear();
         state.outlineColor = 0;
         if (state instanceof EndCrystalRenderState crystal) crystal.ageInTicks = now % 6283000 / 50f;
         if (state instanceof LivingEntityRenderState living) {
-            // An elytra hangs at the back, so its stand is turned away to show the wings.
-            living.bodyRot = (last.has(DataComponents.GLIDER) ? 0 : 180) + 35 * Mth.sin(now % 6283000 / 1000f) + (Config.get().popup ? (1 - Math.min(pop, 1)) * 200 : 0);
+            living.bodyRot = (last.has(DataComponents.GLIDER) ? 0 : 180) + 35 * Mth.sin(now % 6283000 / 1000f)
+                    + (Config.get().popup ? (1 - Math.min(pop, 1)) * 200 : 0);
             living.yRot = 0;
             living.xRot = 0;
         }
-        // Folded, the wings are one dark slab. Half open, with a slow beat, they read as an elytra.
         if (state instanceof HumanoidRenderState worn && last.has(DataComponents.GLIDER)) {
             worn.elytraRotX = 0.3f;
             worn.elytraRotY = 0;
@@ -84,14 +83,15 @@ public final class Preview {
             float bob = EndCrystalRenderer.getY(crystal.ageInTicks);
             centre = 2 + bob - (bob + 1.1f) * 0.12f;
         }
-        graphics.entity(state, fit * pop, new Vector3f(0, centre, 0), rotation, tilt, Math.round(from.x), Math.round(from.y), Math.round(to.x), Math.round(to.y));
+        graphics.entity(state, fit * pop, new Vector3f(0, centre, 0), rotation, tilt, Math.round(from.x), Math.round(from.y),
+                Math.round(to.x), Math.round(to.y));
     }
 
-    private static <T extends Entity> EntityRenderState state(T entity) {
+    private static <T extends Entity> EntityRenderState createState(T entity) {
         return Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity).createRenderState(entity, 1);
     }
 
-    private static Entity create(ItemStack stack, Level level) {
+    private static Entity createEntity(ItemStack stack, Level level) {
         if (stack.is(Items.END_CRYSTAL)) {
             var crystal = new EndCrystal(EntityType.END_CRYSTAL, level);
             crystal.setShowBottom(false);

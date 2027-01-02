@@ -7,12 +7,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import java.util.Set;
 
-/**
- * What an item is made of, or what it does. Rarity decides a card's color and this decides what grows on it: icicles
- * for the cold, flames for fire and so on. Items are told apart by the words of their id, which covers most
- * modded ones too.
- */
-enum Element {
+enum ItemElement {
     NONE,
     FROST,
     FIRE,
@@ -22,25 +17,29 @@ enum Element {
     MAGIC;
 
     private static final Set<String> CURSE_WORDS = Set.of("wither");
-    private static final Set<String> FROST_WORDS = Set.of("ice", "icy", "snow", "snowball", "frost", "frozen", "glacial", "cryo", "cryogenic", "blizzard");
-    private static final Set<String> WATER_WORDS = Set.of("water", "prismarine", "nautilus", "trident", "sea", "kelp", "conduit", "turtle", "cod",
+    private static final Set<String> FROST_WORDS = Set.of("ice", "icy", "snow", "snowball", "frost", "frozen", "glacial", "cryo",
+            "cryogenic", "blizzard");
+    private static final Set<String> WATER_WORDS = Set.of("water", "prismarine", "nautilus", "trident", "sea", "kelp", "conduit", "turtle",
+            "cod",
             "salmon", "fish", "pufferfish", "coral", "ink", "sponge", "axolotl", "tadpole", "fishing", "aqua");
-    private static final Set<String> FIRE_WORDS = Set.of("fire", "flame", "blaze", "magma", "lava", "campfire", "torch", "inferno", "ember");
-    private static final Set<String> NATURE_WORDS = Set.of("sapling", "leaves", "leaf", "seeds", "wheat", "flower", "moss", "vine", "vines", "fern",
+    private static final Set<String> FIRE_WORDS = Set.of("fire", "flame", "blaze", "magma", "lava", "campfire", "torch", "inferno",
+            "ember");
+    private static final Set<String> NATURE_WORDS = Set.of("sapling", "leaves", "leaf", "seeds", "wheat", "flower", "moss", "vine", "vines",
+            "fern",
             "grass", "azalea", "bamboo", "petals", "dandelion", "poppy", "tulip", "orchid", "rose", "lilac", "peony", "sunflower", "daisy",
             "allium", "bluet", "cornflower", "lily", "mushroom", "cactus", "roots", "propagule", "blossom");
 
-    static Element of(ItemStack stack) {
+    static ItemElement of(ItemStack stack) {
         if (stack.isEmpty()) return NONE;
         var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack).keySet();
         if (enchantments.stream().anyMatch(v -> v.is(EnchantmentTags.CURSE))) return CURSE;
         var id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         var words = id.split("_");
-        if (has(words, CURSE_WORDS)) return CURSE;
-        if (has(words, FROST_WORDS)) return FROST;
-        if (has(words, WATER_WORDS)) return WATER;
-        if (has(words, FIRE_WORDS) || id.equals("flint_and_steel")) return FIRE;
-        if (has(words, NATURE_WORDS)) return NATURE;
+        if (containsAny(words, CURSE_WORDS)) return CURSE;
+        if (containsAny(words, FROST_WORDS)) return FROST;
+        if (containsAny(words, WATER_WORDS)) return WATER;
+        if (containsAny(words, FIRE_WORDS) || id.equals("flint_and_steel")) return FIRE;
+        if (containsAny(words, NATURE_WORDS)) return NATURE;
         for (var enchantment : enchantments) {
             var name = enchantment.unwrapKey().map(key -> key.identifier().getPath()).orElse("");
             switch (name) {
@@ -60,7 +59,7 @@ enum Element {
         return stack.hasFoil() || !enchantments.isEmpty() ? MAGIC : NONE;
     }
 
-    private static boolean has(String[] words, Set<String> among) {
+    private static boolean containsAny(String[] words, Set<String> among) {
         for (var word : words) if (among.contains(word)) return true;
         return false;
     }

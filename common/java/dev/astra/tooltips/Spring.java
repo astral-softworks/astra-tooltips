@@ -5,22 +5,22 @@ final class Spring {
     private static final float RATE = 1 / 34f;
 
     float value;
-    private float speed;
+    private float velocity;
 
-    void push(float amount) {
+    void add(float amount) {
         value += amount;
     }
 
-    void stop() {
-        value = speed = 0;
+    void reset() {
+        value = velocity = 0;
     }
 
-    void step(float delta) {
+    void update(float delta) {
         delta = Math.clamp(delta, 0, 50);
-        float pull = (speed + RATE * value) * delta;
+        float pull = (velocity + RATE * value) * delta;
         float keep = (float) Math.exp(-RATE * delta);
-        speed = (speed - RATE * pull) * keep;
+        velocity = (velocity - RATE * pull) * keep;
         value = (value + pull) * keep;
-        if (Math.abs(value) < 0.5f && Math.abs(speed) < 0.012f) stop();
+        if (Math.abs(value) < 0.5f && Math.abs(velocity) < 0.012f) reset();
     }
 }

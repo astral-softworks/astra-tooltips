@@ -13,8 +13,7 @@ import java.util.List;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-/** A look written as one line of text, to hand to someone else. Only how cards look travels, not how the mod behaves. */
-final class Share {
+final class ShareCodes {
 
     private static final String PREFIX = "astra1:";
     private static final int LONGEST = 20_000;
@@ -23,17 +22,16 @@ final class Share {
             "vanillaView", "hideRarity", "glow", "sparkles", "rays", "shimmer", "wavy", "enchantEffects", "effects", "opacity", "opacities",
             "amount", "colors", "cozyColors", "cozyBuddy", "cozyFloaties", "cozyRound", "cozyStitched", "cozyShine", "cozyRing",
             "cozyShadow", "cozyHeart");
-    // A drawn buddy goes along only while it is the one on the card, so that any other code leaves yours alone.
     private static final List<String> DRAWING = List.of("cozyDrawing", "cozyPaints");
 
-    private Share() {}
+    private ShareCodes() {}
 
-    static String code(Config config) {
+    static String encode(Config config) {
         var all = Config.GSON.toJsonTree(config).getAsJsonObject();
         var shared = new JsonObject();
         for (var key : LOOK) if (all.has(key)) shared.add(key, all.get(key));
         if (config.cozyBuddy == Cozy.Buddy.CUSTOM) {
-            CozyArt.drawing(config);
+            CozyRenderer.getDrawing(config);
             all = Config.GSON.toJsonTree(config).getAsJsonObject();
             for (var key : DRAWING) if (all.has(key)) shared.add(key, all.get(key));
         }
@@ -46,8 +44,7 @@ final class Share {
         return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
     }
 
-    /** Takes on the look in a code. False, with nothing changed, for anything that isn't one. */
-    static boolean apply(String code) {
+    static boolean decode(String code) {
         if (code == null) return false;
         code = code.replaceAll("\\s", "");
         if (!code.startsWith(PREFIX) || code.length() > LONGEST) return false;

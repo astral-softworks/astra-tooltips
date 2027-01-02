@@ -18,19 +18,18 @@ public abstract class ItemBeamMixin {
 
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;F)V", at = @At("TAIL"))
     private void astra$note(ItemEntity item, ItemEntityRenderState state, float partial, CallbackInfo info) {
-        var kind = LootBeam.kind(item.getItem());
-        ((LootBeam.Holder) state).astra$beam(kind, LootBeam.runes(item.getItem()), kind != null ? LootBeam.ground(item) : 0,
-                kind != null ? LootBeam.behind(item) : 0);
-        // The game's own glowing outline, unless something else has already given the item one.
-        if (kind != null && state.outlineColor == 0) state.outlineColor = LootBeam.outline(item, kind);
-        // Lit like the beam it stands in, or it turns into a black shape against it at night.
-        if (kind != null) state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
+        var tier = LootBeam.getTier(item.getItem());
+        ((LootBeam.Holder) state).astra$beam(tier, LootBeam.hasRunes(item.getItem()), tier != null ? LootBeam.ground(item) : 0,
+                tier != null ? LootBeam.getBehindOffset(item) : 0);
+        if (tier != null && state.outlineColor == 0) state.outlineColor = LootBeam.getOutlineColor(item, tier);
+        if (tier != null) state.lightCoords = LightCoordsUtil.FULL_BRIGHT;
     }
 
     @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"))
-    private void astra$beam(ItemEntityRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo info) {
-        var kind = ((LootBeam.Holder) state).astra$kind();
-        if (kind != null) LootBeam.submit(pose, kind, ((LootBeam.Holder) state).astra$runes(),
+    private void astra$beam(ItemEntityRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera,
+            CallbackInfo info) {
+        var tier = ((LootBeam.Holder) state).astra$kind();
+        if (tier != null) LootBeam.submit(pose, tier, ((LootBeam.Holder) state).astra$runes(),
                 ((LootBeam.Holder) state).astra$ground(), ((LootBeam.Holder) state).astra$behind(), state.ageInTicks, state.bobOffset,
                 camera.pos.subtract(state.x, state.y, state.z), camera.orientation);
     }

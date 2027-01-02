@@ -15,13 +15,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Puts a small icon in front of the lines that list an item's stats. */
-final class Stats {
+final class StatIcons {
 
-    // What vanilla writes in front of the stat's name: " 8 ", "+2 " or "-10% ".
     private static final Pattern AMOUNT = Pattern.compile("\\s*[+\\-]?([0-9]+(?:[.,][0-9]+)?)%?\\s+(.+)");
 
-    static List<ClientTooltipComponent> icons(List<ClientTooltipComponent> lines) {
+    static List<ClientTooltipComponent> replaceWithIcons(List<ClientTooltipComponent> lines) {
         var result = new ArrayList<>(lines);
         for (int i = 0; i < result.size(); i++) {
             if (!(result.get(i) instanceof ClientTextTooltip line)) continue;
@@ -33,13 +31,13 @@ final class Stats {
             });
             var match = AMOUNT.matcher(read);
             if (!match.matches()) continue;
-            var icon = icon(match.group(2), Float.parseFloat(match.group(1).replace(',', '.')));
+            var icon = getIcon(match.group(2), Float.parseFloat(match.group(1).replace(',', '.')));
             if (icon != null) result.set(i, new Stat(Identifier.fromNamespaceAndPath("astra_tooltips", "stat/" + icon), trim(text)));
         }
         return result;
     }
 
-    private static String icon(String name, float amount) {
+    private static String getIcon(String name, float amount) {
         for (var attribute : BuiltInRegistries.ATTRIBUTE) {
             if (!Component.translatable(attribute.getDescriptionId()).getString().equals(name)) continue;
             var id = BuiltInRegistries.ATTRIBUTE.getKey(attribute).getPath();
@@ -62,7 +60,6 @@ final class Stats {
         return null;
     }
 
-    /** Drops the space vanilla indents some stats with, so that every icon lines up. */
     private static FormattedCharSequence trim(FormattedCharSequence text) {
         return sink -> {
             boolean[] started = {false};
@@ -88,8 +85,8 @@ final class Stats {
 
         @Override
         public void extractText(GuiGraphicsExtractor graphics, Font font, int x, int y) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, x, y - 1, 9, 9, Tooltips.fade(0xFFFFFFFF));
-            graphics.text(font, text, x + 12, y, Tooltips.fade(0xFFFFFFFF));
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, x, y - 1, 9, 9, TooltipManager.applyAlpha(0xFFFFFFFF));
+            graphics.text(font, text, x + 12, y, TooltipManager.applyAlpha(0xFFFFFFFF));
         }
     }
 }

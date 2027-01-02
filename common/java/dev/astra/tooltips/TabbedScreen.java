@@ -11,7 +11,9 @@ import net.minecraft.client.gui.components.tabs.GridLayoutTab;
 import net.minecraft.client.gui.components.tabs.TabManager;
 import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
+import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -22,21 +24,24 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 
-/** A settings screen laid out like the game's own: tabs on top, options on the left, a real card on the right. */
 abstract class TabbedScreen extends Screen {
 
     private static final int FOOTER = 33;
@@ -56,7 +61,6 @@ abstract class TabbedScreen extends Screen {
     }
 
     protected final Screen parent;
-    /** The width of the options. */
     protected int column;
     private int left;
     private int sampleWidth;
@@ -64,10 +68,9 @@ abstract class TabbedScreen extends Screen {
     private TabManager tabs;
     private TabNavigationBar bar;
     private int selected;
-    // Options that only do something under a condition.
     private final Map<AbstractWidget, BooleanSupplier> conditions = new LinkedHashMap<>();
     private final Map<Sample, ItemStack> stacks = new EnumMap<>(Sample.class);
-    private final Tooltips.Look look = new Tooltips.Look();
+    private final TooltipManager.RenderState look = new TooltipManager.RenderState();
     private Sample sample = Sample.SWORD;
 
     TabbedScreen(Component title, Screen parent) {
@@ -75,7 +78,7 @@ abstract class TabbedScreen extends Screen {
         this.parent = parent;
     }
 
-    protected abstract List<Page> pages();
+    protected abstract List<Page> createPages();
 
     @Override
     protected void init() {
@@ -85,7 +88,7 @@ abstract class TabbedScreen extends Screen {
         sampleWidth = Math.min(220, width - column - GAP - 16);
         left = (width - column - GAP - sampleWidth) / 2;
 
-        pages = pages();
+        pages = createPages();
         tabs = new TabManager(this::addRenderableWidget, this::removeWidget);
         bar = TabNavigationBar.builder(tabs, width).addTabs(pages.toArray(Page[]::new)).build();
         addRenderableWidget(bar);
@@ -96,9 +99,10 @@ abstract class TabbedScreen extends Screen {
 
         var button = addRenderableWidget(CycleButton.<Sample>builder(v -> Component.literal(v.title), sample)
                 .withValues(Sample.values())
-                .create(left + column + GAP + (sampleWidth - 120) / 2, height - FOOTER - 24, 120, 20, Component.literal("Item"), (widget, v) -> {
+                .create(left + column + GAP + (sampleWidth - 120) / 2, height - FOOTER - 24, 120, 20, Component.literal("Item"),
+                        (widget, v) -> {
                     sample = v;
-                    look.changed = Util.getMillis();
+                    look.changedAt = Util.getMillis();
                 }));
         button.active = minecraft.level != null;
 
@@ -135,50 +139,50 @@ abstract class TabbedScreen extends Screen {
         conditions.forEach((widget, condition) -> widget.active = condition.getAsBoolean());
         super.extractRenderState(graphics, mouseX, mouseY, a);
         graphics.blit(RenderPipelines.GUI_TEXTURED, FOOTER_SEPARATOR, 0, height - FOOTER - 2, 0, 0, width, 2, 32, 2);
-        sample(graphics);
+        drawSample(graphics);
     }
 
-    protected <T extends AbstractWidget> T when(T widget, BooleanSupplier condition) {
+    protected <T extends AbstractWidget> T activeWhen(T widget, BooleanSupplier condition) {
         conditions.put(widget, condition);
         return widget;
     }
 
-    protected static Tooltip tip(String text) {
+    protected static Tooltip createTooltip(String text) {
         return text == null ? null : Tooltip.create(Component.literal(text));
     }
 
-    protected <T> CycleButton<T> cycle(String name, T value, List<T> values, Function<T, String> title, String tip, Consumer<T> change) {
-        var tooltip = tip(tip);
+    protected <T> CycleButton<T> createCycleButton(String name, T value, List<T> values, Function<T, String> title, String tip,
+            Consumer<T> change) {
+        var tooltip = createTooltip(tip);
         return CycleButton.<T>builder(v -> Component.literal(title.apply(v)), value)
                 .withValues(values)
                 .withTooltip(v -> tooltip)
                 .create(0, 0, column, 20, Component.literal(name), (button, v) -> change.accept(v));
     }
 
-    protected CycleButton<Boolean> onOff(String name, boolean value, String tip, Consumer<Boolean> change) {
-        var tooltip = tip(tip);
+    protected CycleButton<Boolean> createToggle(String name, boolean value, String tip, Consumer<Boolean> change) {
+        var tooltip = createTooltip(tip);
         return CycleButton.onOffBuilder(value)
                 .withTooltip(v -> tooltip)
                 .create(0, 0, column, 20, Component.literal(name), (button, v) -> change.accept(v));
     }
 
-    /** A name, a patch of the current color and the box to type a new one in. */
-    protected LinearLayout colorRow(String name, int height, java.util.function.IntSupplier color, Consumer<String> change) {
+    protected LinearLayout createColorRow(String name, int height, IntSupplier color, Consumer<String> change) {
         var row = LinearLayout.horizontal().spacing(4);
         row.addChild(new StringWidget(column - 56 - height - 8, height, Component.literal(name), font));
         row.addChild(new Swatch(height, color));
         var box = new EditBox(font, 56, height, Component.literal(name));
         box.setMaxLength(7);
         box.setValue(String.format("%06X", color.getAsInt()));
-        box.setTooltip(tip("A hex color, like FF8800."));
+        box.setTooltip(createTooltip("A hex color, like FF8800."));
         box.setResponder(v -> {
-            if (v.matches("#?[0-9a-fA-F]{6}")) change.accept(v.replace("#", "").toUpperCase(java.util.Locale.ROOT));
+            if (v.matches("#?[0-9a-fA-F]{6}")) change.accept(v.replace("#", "").toUpperCase(Locale.ROOT));
         });
         row.addChild(box);
         return row;
     }
 
-    private ItemStack stack(Sample sample) {
+    private ItemStack getSampleStack(Sample sample) {
         return stacks.computeIfAbsent(sample, v -> switch (v) {
             case SWORD -> {
                 var sword = enchanted(new ItemStack(Items.DIAMOND_SWORD), Enchantments.SHARPNESS, 5, Enchantments.LOOTING, 3);
@@ -191,59 +195,56 @@ abstract class TabbedScreen extends Screen {
         });
     }
 
-    private ItemStack enchanted(ItemStack stack, net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> first, int level,
-                                net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> second, int other) {
+    private ItemStack enchanted(ItemStack stack, ResourceKey<Enchantment> first, int level,
+                                ResourceKey<Enchantment> second, int other) {
         var all = minecraft.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         stack.enchant(all.getOrThrow(first), level);
         stack.enchant(all.getOrThrow(second), other);
         return stack;
     }
 
-    private void sample(GuiGraphicsExtractor graphics) {
+    private void drawSample(GuiGraphicsExtractor graphics) {
         int x = left + column + GAP;
         int y = bar.getRectangle().bottom() + 4;
         int boxHeight = height - FOOTER - 28 - y;
-        // Items only know what they are once a world is loaded.
         if (minecraft.level == null) {
             graphics.centeredText(font, "Join a world to see a sample", x + sampleWidth / 2, y + boxHeight / 2, 0xFFA0A0A0);
             return;
         }
         var config = Config.get();
-        var stack = stack(sample);
+        var stack = getSampleStack(sample);
         List<ClientTooltipComponent> lines = Screen.getTooltipFromItem(minecraft, stack).stream()
                 .map(v -> ClientTooltipComponent.create(v.getVisualOrderText())).toList();
-        if (config.enabled) lines = Card.wrap(stack, lines, font);
+        if (config.enabled) lines = TooltipCard.wrap(stack, lines, font);
         int cardWidth = 0;
         int cardHeight = lines.size() == 1 ? -2 : 0;
         for (var line : lines) {
             cardWidth = Math.max(cardWidth, line.getWidth(font));
             cardHeight += line.getHeight(font);
         }
-        // Room for the frame and for what sits on its edges.
-        int side = Painter.padX() + 4;
-        int above = Painter.padY() + (config.theme == Theme.COZY && config.cozyBuddy != Cozy.Buddy.NONE ? 14 : 6);
-        int below = Painter.padY() + 5;
+        int side = TooltipRenderer.getPaddingX() + 4;
+        int above = TooltipRenderer.getPaddingY() + (config.theme == TooltipTheme.COZY && config.cozyBuddy != Cozy.Buddy.NONE ? 14 : 6);
+        int below = TooltipRenderer.getPaddingY() + 5;
         float scale = Math.min(1, Math.min(sampleWidth / (float) (cardWidth + side * 2), boxHeight / (float) (cardHeight + above + below)));
-        // Shrunk by whole screen pixels where that costs little, so that the lettering stays even.
         float pixels = minecraft.getWindow().getGuiScale();
         float even = Mth.floor(scale * pixels) / pixels;
         if (even > scale * 0.85f) scale = even;
 
         graphics.nextStratum();
-        Mesh.clip(graphics, x, y, x + sampleWidth, y + boxHeight);
+        GuiMesh.pushClip(graphics, x, y, x + sampleWidth, y + boxHeight);
         graphics.pose().pushMatrix();
-        graphics.pose().translate(Tooltips.snap(x + (sampleWidth - cardWidth * scale) / 2),
-                Tooltips.snap(y + (boxHeight - (cardHeight + above + below) * scale) / 2 + above * scale));
+        graphics.pose().translate(TooltipManager.snapToPixel(x + (sampleWidth - cardWidth * scale) / 2),
+                TooltipManager.snapToPixel(y + (boxHeight - (cardHeight + above + below) * scale) / 2 + above * scale));
         graphics.pose().scale(scale, scale);
         if (config.enabled) {
-            var kind = Kind.of(stack);
-            look.kind = kind;
-            look.foil = Kind.foil(stack);
-            look.color = look.oldColor = config.color(kind);
+            var tier = Tier.of(stack);
+            look.tier = tier;
+            look.foil = Tier.hasFoil(stack);
+            look.color = look.oldColor = config.color(tier);
             look.alpha = 1;
-            look.level = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
-            look.swing = stack.isDamageableItem() ? 1 : 0;
-            Tooltips.overlay(graphics, look, lines, font, 0, 0, cardWidth, cardHeight, cardWidth, cardHeight, Util.getMillis());
+            look.durability = stack.isDamageableItem() ? 1 - stack.getDamageValue() / (float) stack.getMaxDamage() : 1;
+            look.durabilityVisibility = stack.isDamageableItem() ? 1 : 0;
+            TooltipManager.drawOverlay(graphics, look, lines, font, 0, 0, cardWidth, cardHeight, cardWidth, cardHeight, Util.getMillis());
         } else {
             TooltipRenderUtil.extractTooltipBackground(graphics, 0, 0, cardWidth, cardHeight, null);
             int line = 0;
@@ -253,10 +254,9 @@ abstract class TabbedScreen extends Screen {
             }
         }
         graphics.pose().popMatrix();
-        Mesh.unclip(graphics);
+        GuiMesh.popClip(graphics);
     }
 
-    /** One tab of options, stacked in the left column. */
     protected final class Page extends GridLayoutTab {
 
         private int row;
@@ -265,14 +265,13 @@ abstract class TabbedScreen extends Screen {
             super(Component.literal(title));
         }
 
-        void add(net.minecraft.client.gui.layouts.LayoutElement element) {
+        void add(LayoutElement element) {
             layout.addChild(element, row++, 0);
         }
 
         @Override
         public void doLayout(ScreenRectangle area) {
             layout.rowSpacing(4).arrangeElements();
-            // Closer together when the screen is too low for the usual gap.
             if (layout.getHeight() > area.height() - 8) layout.rowSpacing(2).arrangeElements();
             layout.setPosition(left, area.top() + Math.max(1, Math.min(8, (area.height() - layout.getHeight()) / 2)));
         }
@@ -280,9 +279,9 @@ abstract class TabbedScreen extends Screen {
 
     private static final class Swatch extends AbstractWidget {
 
-        private final java.util.function.IntSupplier color;
+        private final IntSupplier color;
 
-        private Swatch(int size, java.util.function.IntSupplier color) {
+        private Swatch(int size, IntSupplier color) {
             super(0, 0, size, size, Component.empty());
             this.color = color;
             active = false;
@@ -295,7 +294,7 @@ abstract class TabbedScreen extends Screen {
         }
 
         @Override
-        protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput output) {
+        protected void updateWidgetNarration(NarrationElementOutput output) {
         }
     }
 }

@@ -10,13 +10,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** The beam stays up when you look above the item it stands on. */
 @Mixin(EntityRenderer.class)
 public abstract class BeamCullMixin {
 
     @Inject(method = "getBoundingBoxForCulling", at = @At("RETURN"), cancellable = true)
     private void astra$tall(Entity entity, CallbackInfoReturnable<AABB> info) {
-        if (entity instanceof ItemEntity item && LootBeam.kind(item.getItem()) != null) {
+        if (entity instanceof ItemEntity item && LootBeam.getTier(item.getItem()) != null) {
             info.setReturnValue(info.getReturnValue().expandTowards(0, 4.2, 0).inflate(1, 0, 1));
         }
     }

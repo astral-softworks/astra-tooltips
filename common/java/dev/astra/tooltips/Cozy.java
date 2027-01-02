@@ -4,7 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Everything that can be picked in the Cozy theme. */
 public final class Cozy {
 
     public enum Part {
@@ -47,7 +46,6 @@ public final class Cozy {
             return colors[part.ordinal()];
         }
 
-        /** The colors as they are written in the config file. */
         public Map<String, String> colors() {
             var map = new LinkedHashMap<String, String>();
             for (var part : Part.values()) map.put(part.id(), String.format("%06X", color(part)));
