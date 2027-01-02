@@ -1,7 +1,7 @@
 package dev.astra.tooltips;
 
-import dev.astra.tooltips.mixin.GraphicsAccessor;
-import dev.astra.tooltips.mixin.TextTooltipAccessor;
+import dev.astra.tooltips.mixin.gui.ClientTextTooltipAccessor;
+import dev.astra.tooltips.mixin.gui.GuiGraphicsExtractorAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -164,7 +164,7 @@ final class SigilTheme {
         int radius = Math.min(width / 2 + 3, height / 2 + 3);
         drawSeal(mesh, color, x + width / 2, y + height / 2, radius, x - 5, y - 5, width + 10, height + 10,
                 1 + Math.min(2, Tier.of(stack).ordinal() / 2), getSeconds());
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     private static void drawSeal(GuiMesh mesh, int color, int cx, int cy, int radius, int x, int y, int width, int height, int squares,
@@ -312,7 +312,7 @@ final class SigilTheme {
             drawCross(mesh, px, py, 1, argb(i < lit ? mood.accent : mood.under, 255));
             if (i < lit) drawDot(mesh, px, py, argb(0xFFFFFF, 255));
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     static void drawTag(GuiGraphicsExtractor graphics, Font font, ItemStack stack, Component label, int x, int y) {
@@ -335,7 +335,7 @@ final class SigilTheme {
         } else mesh.fillHorizontalGradient(from, y, x + width, y + 1, argb(line, 255), argb(line, 0));
         drawCross(mesh, x + 2, y, 2, argb(line, 255));
         mesh.fillRect(x + 1, y - 1, x + 4, y + 2, argb(mood.accent, 255));
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     static List<ClientTooltipComponent> styleLines(List<ClientTooltipComponent> lines, ItemStack stack, Font font) {
@@ -355,7 +355,7 @@ final class SigilTheme {
         int number = mix(shade, 0xFFFFFF, 0.25f);
         var text = Component.empty();
         boolean[] past = {false};
-        ((TextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
+        ((ClientTextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
             var color = style.getColor();
             boolean plain = color == null || PLAIN.stream().anyMatch(v -> v.getColor() == color.getValue());
             boolean digit = Character.isDigit(point) || point == '.' || point == ',';

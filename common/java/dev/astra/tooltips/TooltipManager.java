@@ -1,6 +1,6 @@
 package dev.astra.tooltips;
 
-import dev.astra.tooltips.mixin.ContainerScreenAccessor;
+import dev.astra.tooltips.mixin.gui.AbstractContainerScreenAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -659,7 +659,7 @@ public final class TooltipManager {
 
     private static ItemStack getHoveredStack() {
         if (Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen) {
-            var slot = ((ContainerScreenAccessor) screen).astra$slot();
+            var slot = ((AbstractContainerScreenAccessor) screen).astra$slot();
             if (slot != null && slot.hasItem()) return slot.getItem();
         }
         return pendingStack;

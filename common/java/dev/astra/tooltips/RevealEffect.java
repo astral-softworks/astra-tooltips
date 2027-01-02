@@ -1,6 +1,6 @@
 package dev.astra.tooltips;
 
-import dev.astra.tooltips.mixin.GraphicsAccessor;
+import dev.astra.tooltips.mixin.gui.GuiGraphicsExtractorAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -40,7 +40,7 @@ final class RevealEffect {
         }
         if (age > 90 && age < 690) drawSweep(mesh, left + 1, top + 1, right - 1, bottom - 1, (age - 90) / 600f);
         if (age < 900) drawSparks(mesh, left, top, right, bottom, bright, age / 900f);
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
 
         float in = Mth.clamp((age - 120) / 260f, 0, 1);
         if (in <= 0 || !tag) return;

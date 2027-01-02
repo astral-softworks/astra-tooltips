@@ -1,4 +1,4 @@
-package dev.astra.tooltips.mixin;
+package dev.astra.tooltips.mixin.gui;
 
 import dev.astra.tooltips.Config;
 import dev.astra.tooltips.SettingsScreen;
@@ -13,17 +13,17 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AbstractContainerScreen.class)
-public abstract class ContainerScreenMixin {
+public abstract class AbstractContainerScreenMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
-    private void astra$settings(KeyEvent event, CallbackInfoReturnable<Boolean> info) {
+    private void astra$openSettings(KeyEvent event, CallbackInfoReturnable<Boolean> info) {
         if (event.key() != Config.get().settingsKey) return;
         Minecraft.getInstance().setScreen(new SettingsScreen((Screen) (Object) this));
         info.setReturnValue(true);
     }
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
-    private void astra$scroll(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> info) {
+    private void astra$scrollTooltip(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> info) {
         if (TooltipManager.onScroll(scrollY)) info.setReturnValue(true);
     }
 }

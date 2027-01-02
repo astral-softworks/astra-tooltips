@@ -1,6 +1,6 @@
 package dev.astra.tooltips;
 
-import dev.astra.tooltips.mixin.GraphicsAccessor;
+import dev.astra.tooltips.mixin.gui.GuiGraphicsExtractorAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -129,7 +129,7 @@ public final class TooltipRenderer {
                 painter = cozy;
             }
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
         boolean skipped = noEffects;
         headHeight = -1;
         noEffects = false;
@@ -153,7 +153,7 @@ public final class TooltipRenderer {
         else if (theme == TooltipTheme.BEDROCK) {
             var mesh = new GuiMesh(graphics.pose(), new ScreenRectangle(x, y, TooltipCard.ICON_SIZE, TooltipCard.ICON_SIZE), alpha);
             drawInset(mesh, x, y, TooltipCard.ICON_SIZE, TooltipCard.ICON_SIZE, mix(color, 0x000000, 0.2f));
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+            ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
         } else if (theme == TooltipTheme.DUNGEONS) drawSprite(graphics, theme, "slot", x, y, TooltipCard.ICON_SIZE, TooltipCard.ICON_SIZE,
                 color, alpha);
     }
@@ -172,7 +172,7 @@ public final class TooltipRenderer {
         var painter = new TooltipRenderer(mesh, config, tier, false, color, left, top, right, bottom, x, y, now);
         painter.drawRays();
         painter.drawTwinkles();
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
         element = ItemElement.NONE;
         stars = 0;
     }
@@ -193,19 +193,19 @@ public final class TooltipRenderer {
             int middle = x + width / 2;
             fading.fillHorizontalGradient(x, y, middle, y + 1, argb(color, 0), argb(color, 230));
             fading.fillHorizontalGradient(middle, y, x + width, y + 1, argb(color, 230), argb(color, 0));
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(fading);
+            ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(fading);
             return;
         }
         if (theme == TooltipTheme.BEDROCK) {
             var groove = new GuiMesh(graphics.pose(), new ScreenRectangle(x, y, width, 2), alpha);
             groove.fillRect(x, y, x + width, y + 1, argb(0x1E1E1F, 255));
             groove.fillRect(x, y + 1, x + width, y + 2, argb(0x5A5B5C, 255));
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(groove);
+            ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(groove);
             return;
         }
         var mesh = new GuiMesh(graphics.pose(), new ScreenRectangle(x, y, width, 1), alpha);
         mesh.fillHorizontalGradient(x, y, x + width, y + 1, argb(color, 170), argb(color, 0));
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     public static void drawDurabilityBar(GuiGraphicsExtractor graphics, int x, int y, int width, Tier tier, int color, float alpha) {
@@ -215,13 +215,13 @@ public final class TooltipRenderer {
         if (theme == TooltipTheme.BEDROCK) {
             var bar = new GuiMesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
             drawBlockBar(bar, x, y, width, 5, x + 1 + Math.max(1, Math.round((width - 2) * level)), fill);
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(bar);
+            ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(bar);
             return;
         }
         var mesh = new GuiMesh(graphics.pose(), new ScreenRectangle(x, y, width, 5), alpha);
         int end = x + 1 + Math.max(1, Math.round((width - 2) * level));
         drawFramedBar(mesh, x, y, width, 5, frame(theme), end, fill, true, theme == TooltipTheme.DUNGEONS ? 7 : 0);
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     private static int frame(TooltipTheme theme) {
@@ -263,6 +263,12 @@ public final class TooltipRenderer {
         return theme == TooltipTheme.DUNGEONS || theme == TooltipTheme.BEDROCK ? 0 : 1;
     }
 
+    public static int getBundleRowOffset(int index, int shown, int total) {
+        int more = total > 12 ? 1 : 0;
+        int places = shown + more, rest = places % 4;
+        return rest > 0 && index + more > places - rest ? (4 - rest) * 12 : 0;
+    }
+
     public static void drawBundleBar(GuiGraphicsExtractor graphics, int x, int y, float level) {
         var theme = Config.get().theme;
         var tier = Tier.of(TooltipManager.getStack());
@@ -287,7 +293,7 @@ public final class TooltipRenderer {
             drawFramedBar(mesh, x, y, width, 13, frame(theme), end, fill, theme != TooltipTheme.JADE, theme == TooltipTheme.DUNGEONS ? 8
                     : 0);
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     private static int getBarColor(TooltipTheme theme, Tier tier, int color) {
@@ -327,7 +333,7 @@ public final class TooltipRenderer {
                 case VANILLA -> drawTile(mesh, left, top, size, size, argb(mix(0x201C22, color, 0.3f), 255), argb(0x1A161D, 255));
             }
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     public static void drawBundleSlot(GuiGraphicsExtractor graphics, int x, int y, boolean selected) {
@@ -352,7 +358,7 @@ public final class TooltipRenderer {
                     argb(selected ? mix(0x201C22, color, 0.35f) : 0x1A161D, 255));
             case COZY -> CozyRenderer.drawTile(mesh, Config.get(), x + 1, y + 1, 22, color, selected);
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     public static void drawBundleSelection(GuiGraphicsExtractor graphics, int x, int y) {
@@ -366,7 +372,7 @@ public final class TooltipRenderer {
             case SIGIL, VANILLA -> drawBorder(mesh, x + 1, y + 1, 22, 22, argb(mix(color, 0xFFFFFF, 0.4f), 255));
             case COZY -> drawBorder(mesh, x + 1, y + 1, 22, 22, argb(Config.get().color(Cozy.Part.TITLE), 255));
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     public static void drawModelBackground(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color, float alpha) {
@@ -385,7 +391,7 @@ public final class TooltipRenderer {
             mesh.addTriangle(cx, cy, inner, cx + Mth.cos(a) * rx, cy + Mth.sin(a) * ry, none, cx + Mth.cos(b) * rx, cy + Mth.sin(b) * ry,
                     none);
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     private static void drawOrnaments(GuiGraphicsExtractor graphics, Config config, Tier tier, int color, float left, float top,
@@ -438,7 +444,7 @@ public final class TooltipRenderer {
                 mesh.fillRect(right, top, right + 1, top + 5, tint);
             }
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     private static final Identifier[] TWINKLE = {
@@ -485,7 +491,7 @@ public final class TooltipRenderer {
         if (Config.get().theme == TooltipTheme.ASTRA) {
             var mesh = new GuiMesh(graphics.pose(), new ScreenRectangle((int) x - 8, (int) y - 8, 17, 17), alpha);
             GlowShapes.drawStar(mesh, x, y, (2.5f + 3.5f * size) * open, mix(color, 0xFFFFFF, 0.65f), (int) (255 * Math.min(1, open * 2)));
-            ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+            ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
             return;
         }
         int frame = open > 0.65f && size > 0.3f ? 2 : open > 0.3f ? 1 : 0;
@@ -510,7 +516,7 @@ public final class TooltipRenderer {
                 alpha);
         fillRounded(mesh, x, y, x + TooltipCard.ICON_SIZE, y + TooltipCard.ICON_SIZE, TooltipCard.ICON_SIZE / 2f,
                 argb(mix(color, 0xFFFFFF, 0.55f), 30));
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     static void fillRounded(GuiMesh mesh, float left, float top, float right, float bottom, float radius, int color) {
@@ -554,7 +560,7 @@ public final class TooltipRenderer {
                 argb(fill, (int) (50 + 205 * swing)));
         float rest = end + 4 * swing;
         if (rest < x + width - 1) drawWaveLine(mesh, rest, x + width - 1, y + 0.5f, 0.6f, 0, 0, argb(track, 50));
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     private static void drawWaveLine(GuiMesh mesh, float from, float to, float y, float radius, float swing, float phase, int color) {

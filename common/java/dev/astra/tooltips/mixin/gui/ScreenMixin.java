@@ -1,4 +1,4 @@
-package dev.astra.tooltips.mixin;
+package dev.astra.tooltips.mixin.gui;
 
 import dev.astra.tooltips.TooltipManager;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ScreenMixin {
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("RETURN"))
-    private void astra$finish(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo info) {
+    private void astra$finishTooltips(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo info) {
         TooltipManager.endFrame(graphics);
     }
 }

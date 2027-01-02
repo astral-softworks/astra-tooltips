@@ -1,4 +1,4 @@
-package dev.astra.tooltips.mixin;
+package dev.astra.tooltips.mixin.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.astra.tooltips.LootBeam;
@@ -14,10 +14,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ItemEntityRenderer.class)
-public abstract class ItemBeamMixin {
+public abstract class ItemEntityRendererMixin {
 
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/item/ItemEntity;Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;F)V", at = @At("TAIL"))
-    private void astra$note(ItemEntity item, ItemEntityRenderState state, float partial, CallbackInfo info) {
+    private void astra$extractBeam(ItemEntity item, ItemEntityRenderState state, float partial, CallbackInfo info) {
         var tier = LootBeam.getTier(item.getItem());
         ((LootBeam.Holder) state).astra$beam(tier, LootBeam.hasRunes(item.getItem()), tier != null ? LootBeam.ground(item) : 0,
                 tier != null ? LootBeam.getBehindOffset(item) : 0);
@@ -26,7 +26,7 @@ public abstract class ItemBeamMixin {
     }
 
     @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"))
-    private void astra$beam(ItemEntityRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera,
+    private void astra$submitBeam(ItemEntityRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera,
             CallbackInfo info) {
         var tier = ((LootBeam.Holder) state).astra$kind();
         if (tier != null) LootBeam.submit(pose, tier, ((LootBeam.Holder) state).astra$runes(),

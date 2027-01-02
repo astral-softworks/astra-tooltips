@@ -1,6 +1,6 @@
 package dev.astra.tooltips;
 
-import dev.astra.tooltips.mixin.GraphicsAccessor;
+import dev.astra.tooltips.mixin.gui.GuiGraphicsExtractorAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.util.Mth;
@@ -200,7 +200,7 @@ final class CozyRenderer {
         outer.edge(mesh, argb(config.color(Cozy.Part.OUTLINE), 255));
         rim.edge(mesh, argb(color, 255));
         rim.inner().fill(mesh, argb(TooltipRenderer.mix(back, 0xFFFFFF, 0.08f), 255));
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     static void drawDivider(GuiGraphicsExtractor graphics, int x, int y, int width, float alpha) {
@@ -213,7 +213,7 @@ final class CozyRenderer {
         } else {
             mesh.fillRect(x, y, x + width, y + 1, argb(config.color(Cozy.Part.STITCHES), 255));
         }
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(mesh);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(mesh);
     }
 
     static void drawBar(GuiMesh mesh, int x, int y, int width, int height, int end, int color) {

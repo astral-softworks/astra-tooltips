@@ -1,4 +1,4 @@
-package dev.astra.tooltips.mixin;
+package dev.astra.tooltips.mixin.render;
 
 import dev.astra.tooltips.LootBeam;
 import dev.astra.tooltips.Tier;
@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(ItemEntityRenderState.class)
-public abstract class ItemBeamStateMixin implements LootBeam.Holder {
+public abstract class ItemEntityRenderStateMixin implements LootBeam.Holder {
 
     @Unique
     private Tier astra$kind;

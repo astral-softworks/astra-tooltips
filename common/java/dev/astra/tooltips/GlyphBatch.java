@@ -2,7 +2,7 @@ package dev.astra.tooltips;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.astra.tooltips.mixin.GraphicsAccessor;
+import dev.astra.tooltips.mixin.gui.GuiGraphicsExtractorAccessor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.font.TextRenderable;
@@ -132,7 +132,8 @@ final class GlyphBatch {
         var bounds = window == null ? full : full.intersection(window);
         if (bounds == null) return;
         float alpha = (TooltipManager.applyAlpha(0xFF000000) >>> 24) / 255f;
-        for (var sheet : sheets) ((GraphicsAccessor) graphics).astra$state().addGuiElement(new BatchRenderState(sheet, pose, alpha, bounds,
+        for (var sheet : sheets) ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(new BatchRenderState(sheet, pose,
+                alpha, bounds,
                 window));
     }
 

@@ -10,7 +10,7 @@ import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import dev.astra.tooltips.mixin.GraphicsAccessor;
+import dev.astra.tooltips.mixin.gui.GuiGraphicsExtractorAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -66,7 +66,8 @@ public final class TimeStopEffect {
         }
         if (outer <= 0) return;
         graphics.nextStratum();
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(new Bubble(x, y, outer * reach, Mth.clamp(inner / outer, 0, 1),
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(new Bubble(x, y, outer * reach,
+                Mth.clamp(inner / outer, 0, 1),
                 graphics.guiWidth(), graphics.guiHeight(), target()));
         graphics.nextStratum();
     }

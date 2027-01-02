@@ -1,4 +1,4 @@
-package dev.astra.tooltips.mixin;
+package dev.astra.tooltips.mixin.gui;
 
 import dev.astra.tooltips.TooltipManager;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ChatScreenMixin {
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
-    private void astra$scroll(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> info) {
+    private void astra$scrollTooltip(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> info) {
         if (TooltipManager.onScroll(scrollY)) info.setReturnValue(true);
     }
 }

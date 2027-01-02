@@ -1,4 +1,4 @@
-package dev.astra.tooltips.mixin;
+package dev.astra.tooltips.mixin.render;
 
 import dev.astra.tooltips.LootBeam;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -11,10 +11,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityRenderer.class)
-public abstract class BeamCullMixin {
+public abstract class EntityRendererMixin {
 
     @Inject(method = "getBoundingBoxForCulling", at = @At("RETURN"), cancellable = true)
-    private void astra$tall(Entity entity, CallbackInfoReturnable<AABB> info) {
+    private void astra$includeBeamInCulling(Entity entity, CallbackInfoReturnable<AABB> info) {
         if (entity instanceof ItemEntity item && LootBeam.getTier(item.getItem()) != null) {
             info.setReturnValue(info.getReturnValue().expandTowards(0, 4.2, 0).inflate(1, 0, 1));
         }

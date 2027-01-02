@@ -1,6 +1,6 @@
 package dev.astra.tooltips;
 
-import dev.astra.tooltips.mixin.TextTooltipAccessor;
+import dev.astra.tooltips.mixin.gui.ClientTextTooltipAccessor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
@@ -23,7 +23,7 @@ final class StatIcons {
         var result = new ArrayList<>(lines);
         for (int i = 0; i < result.size(); i++) {
             if (!(result.get(i) instanceof ClientTextTooltip line)) continue;
-            var text = ((TextTooltipAccessor) line).astra$text();
+            var text = ((ClientTextTooltipAccessor) line).astra$text();
             var read = new StringBuilder();
             text.accept((index, style, point) -> {
                 read.appendCodePoint(point);

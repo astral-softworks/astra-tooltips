@@ -1,7 +1,7 @@
 package dev.astra.tooltips;
 
-import dev.astra.tooltips.mixin.GraphicsAccessor;
-import dev.astra.tooltips.mixin.TextTooltipAccessor;
+import dev.astra.tooltips.mixin.gui.ClientTextTooltipAccessor;
+import dev.astra.tooltips.mixin.gui.GuiGraphicsExtractorAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -140,7 +140,7 @@ public final class TooltipCard implements ClientTooltipComponent {
                 continue;
             }
             var text = Component.empty();
-            ((TextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
+            ((ClientTextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
                 text.append(Component.literal(Character.toString(point)).withStyle(style));
                 return true;
             });
@@ -336,7 +336,7 @@ public final class TooltipCard implements ClientTooltipComponent {
         var bar = new GuiMesh(graphics.pose(), new ScreenRectangle((int) left, y, 2, (int) Math.ceil(track)), TooltipManager.getAlpha());
         bar.fillRect(left, y, left + 1, y + track, 0x30FFFFFF);
         bar.fillRect(left, top, left + 1, top + thumb, 0xFF000000 | TooltipRenderer.mix(TooltipManager.getColor(), 0xFFFFFF, 0.3f));
-        ((GraphicsAccessor) graphics).astra$state().addGuiElement(bar);
+        ((GuiGraphicsExtractorAccessor) graphics).astra$state().addGuiElement(bar);
     }
 
     private void drawImages(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height, boolean centered) {

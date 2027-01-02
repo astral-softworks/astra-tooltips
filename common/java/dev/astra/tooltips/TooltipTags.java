@@ -1,6 +1,6 @@
 package dev.astra.tooltips;
 
-import dev.astra.tooltips.mixin.TextTooltipAccessor;
+import dev.astra.tooltips.mixin.gui.ClientTextTooltipAccessor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
@@ -93,7 +93,7 @@ final class TooltipTags {
                     result.set(i, new Level(id, holder.value().description().copy().withStyle(full.getStyle()).getVisualOrderText(),
                             level));
                 } else if (styled) {
-                    result.set(i, new Styled(id, ((TextTooltipAccessor) line).astra$text()));
+                    result.set(i, new Styled(id, ((ClientTextTooltipAccessor) line).astra$text()));
                 }
                 break;
             }
@@ -120,7 +120,7 @@ final class TooltipTags {
 
     static String getText(ClientTextTooltip line) {
         var text = new StringBuilder();
-        ((TextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
+        ((ClientTextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
             text.appendCodePoint(point);
             return true;
         });
