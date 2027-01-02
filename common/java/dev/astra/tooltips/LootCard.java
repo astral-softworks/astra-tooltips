@@ -36,7 +36,6 @@ public final class LootCard {
         final Tooltips.Look look = new Tooltips.Look();
         ItemStack stack;
         Vec3 at;
-        int count;
         float shown;
         boolean wanted;
     }
@@ -115,11 +114,6 @@ public final class LootCard {
         card.stack = best.getItem().copy();
         card.at = best.getPosition(partial).add(0, 0.75, 0);
         card.wanted = true;
-        // A heap of the same thing counts as one.
-        card.count = 0;
-        for (var other : near) {
-            if (other.distanceToSqr(best) < 2.25 && ItemStack.isSameItemSameComponents(other.getItem(), best.getItem())) card.count += other.getItem().getCount();
-        }
     }
 
     private static void card(GuiGraphicsExtractor graphics, Minecraft minecraft, Shown card, long now) {
@@ -133,7 +127,7 @@ public final class LootCard {
         float y = (float) (1 - point.y) / 2 * graphics.guiHeight();
 
         var stack = card.stack;
-        var more = card.count > 1 ? " x" + card.count : "";
+        var more = stack.getCount() > 1 ? " x" + stack.getCount() : "";
         var text = new ArrayList<ClientTooltipComponent>();
         // Only what decides whether it is worth picking up: the name and the enchantments.
         var name = stack.getStyledHoverName().copy().append(Component.literal(more));
