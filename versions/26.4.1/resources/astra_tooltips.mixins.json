@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "package": "dev.astra.tooltips.mixin",
+  "compatibilityLevel": "JAVA_${java}",
+  "client": [
+    "compat.JadeBoxStyleMixin",
+    "compat.JadeOverlayRendererMixin",
+    "compat.LegendaryTooltipDecorMixin",
+    "gui.AbstractContainerScreenAccessor",
+    "gui.AbstractContainerScreenMixin",
+    "gui.ChatScreenMixin",
+    "gui.ClientBundleTooltipMixin",
+    "gui.ClientTextTooltipAccessor",
+    "gui.GuiGraphicsExtractorAccessor",
+    "gui.GuiGraphicsExtractorMixin",
+    "gui.GuiMixin",
+    "gui.GuiRendererDrawAccessor",
+    "gui.GuiRendererMixin",
+    "gui.ScreenMixin",
+    "gui.SlotWidgetMixin",
+    "gui.TooltipRenderUtilMixin",
+    "render.EntityRendererMixin",
+    "render.ItemEntityRenderStateMixin",
+    "render.ItemEntityRendererMixin",
+    "render.LevelRendererMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

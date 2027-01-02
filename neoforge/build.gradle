@@ -1,21 +1,9 @@
-plugins {
-    id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.151'
-}
-
-version = '0.5'
-base.archivesName = 'astra-tooltips-neoforge-26.1.2'
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+apply plugin: 'net.neoforged.moddev'
 
 repositories { mavenCentral() }
 
-sourceSets.main {
-    java.srcDirs = ['../common/java', 'src/main/java']
-    resources.srcDirs = ['../common/resources', 'src/main/resources']
-}
-
 neoForge {
-    version = '26.1.2.130'
+    version = neoforge_version
     runs {
         client {
             client()
@@ -24,8 +12,4 @@ neoForge {
     mods {
         astra_tooltips { sourceSet sourceSets.main }
     }
-}
-
-jar {
-    from('../LICENSE.md') { rename { 'LICENSE_astra_tooltips.md' } }
 }

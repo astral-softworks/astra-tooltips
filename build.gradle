@@ -1,0 +1,65 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+    id 'net.fabricmc.fabric-loom-remap' version '1.20.2' apply false
+    id 'net.neoforged.moddev' version '2.0.151' apply false
+}
+
+configure(subprojects.findAll { it.childProjects.isEmpty() }) {
+    apply plugin: 'java'
+
+    def folders = [minecraft_version, it.findProperty('based_on')].findAll()
+    def renames = folders.reverse().collect { rootProject.file("versions/$it/renames.txt") }.findAll { it.exists() }
+
+    def rules = providers.provider {
+        renames.collectMany { it.readLines('UTF-8') }.findAll { it.contains(' -> ') }.collect { it.split(' -> ', 2) }
+    }
+    def adapt = { line -> rules.get().inject(line) { text, rule -> text.replaceAll(rule[0], rule[1]) } }
+
+    version = mod_version
+    base.archivesName = "astra-tooltips-$name-$minecraft_version"
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+    def sources = tasks.register('versionSources', Sync) {
+        into layout.buildDirectory.dir('sources')
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        filteringCharset = 'UTF-8'
+        inputs.files(renames)
+        folders.each { from rootProject.file("versions/$it/java") }
+        from rootProject.file('common/java')
+        from rootProject.file("${project.name}/src/main/java")
+        filter(adapt)
+    }
+
+    sourceSets.main {
+        java.srcDirs = [sources]
+        resources.srcDirs = []
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = java_version as int
+    }
+
+    processResources {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        folders.each { from rootProject.file("versions/$it/resources") }
+        from rootProject.file('common/resources')
+        from rootProject.file("${project.name}/src/main/resources")
+        def values = [version: mod_version, minecraft: minecraft_version, neoforge: neoforge_version, java: java_version]
+        inputs.properties values
+        filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'astra_tooltips.mixins.json']) { expand values }
+        inputs.files(renames)
+        filesMatching('META-INF/neoforge.mods.toml') { filter(adapt) }
+    }
+
+    jar {
+        from(rootProject.file('LICENSE.md')) { rename { 'LICENSE_astra_tooltips.md' } }
+    }
+}
+
+tasks.register('jars', Sync) {
+    into layout.buildDirectory.dir('jars')
+    subprojects.findAll { it.childProjects.isEmpty() }.each { from it.layout.buildDirectory.dir('libs') }
+    include "*-${mod_version}.jar"
+    dependsOn subprojects.findAll { it.childProjects.isEmpty() }.collect { "$it.path:build" }
+}

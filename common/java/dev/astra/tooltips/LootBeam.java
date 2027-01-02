@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -57,7 +56,11 @@ public final class LootBeam {
     private static final float FADES = 10;
     private static final float GONE = 14;
 
-    private record QueuedShape(PoseStack.Pose pose, SubmitNodeCollector.CustomGeometryRenderer shape) {}
+    interface Shape {
+        void render(PoseStack.Pose pose, VertexConsumer buffer);
+    }
+
+    record QueuedShape(PoseStack.Pose pose, Shape shape) {}
 
     private static final int POOL = 0, SHAFT = 1, HALO = 2, PARTICLE = 3;
     private static final List<Map<RenderType,
@@ -66,22 +69,15 @@ public final class LootBeam {
 
     private LootBeam() {}
 
-    private static void queueShape(int layer, PoseStack pose, Identifier texture, SubmitNodeCollector.CustomGeometryRenderer shape) {
+    private static void queueShape(int layer, PoseStack pose, Identifier texture, Shape shape) {
         LAYERS.get(layer).computeIfAbsent(RenderTypes.beaconBeam(texture, true),
                 type -> new ArrayList<>()).add(new QueuedShape(pose.last().copy(), shape));
     }
 
     public static void renderQueued() {
         if (LAYERS.stream().allMatch(Map::isEmpty)) return;
-        var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        for (var layer : LAYERS) {
-            layer.forEach((type, shapes) -> {
-                var buffer = buffers.getBuffer(type);
-                for (var later : shapes) later.shape().render(later.pose(), buffer);
-            });
-            layer.clear();
-        }
-        buffers.endBatch();
+        BeamBuffer.draw(LAYERS);
+        LAYERS.forEach(Map::clear);
     }
 
     public static float ground(ItemEntity item) {
@@ -277,7 +273,7 @@ public final class LootBeam {
         pose.translate(x, y, z);
         pose.mulPose(camera);
         int tint = ARGB.color((int) (alpha * 255), color);
-        SubmitNodeCollector.CustomGeometryRenderer quad = (at, buffer) -> {
+        Shape quad = (at, buffer) -> {
             float half = size / 2;
             addVertex(at, buffer, -half, -half, 0, tint, 0, 1);
             addVertex(at, buffer, half, -half, 0, tint, 1, 1);

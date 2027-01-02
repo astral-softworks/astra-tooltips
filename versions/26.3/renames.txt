@@ -1,0 +1,22 @@
+import com\.mojang\.blaze3d\.(buffers|textures)\. -> import com.mojang.renderpearl.api.$1.
+import com\.mojang\.blaze3d\.pipeline\.RenderPipeline; -> import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+\.screen\b(?!\() -> .gui.screen()
+\b(minecraft|getInstance\(\))\.setScreen\( -> $1.gui.setScreen(
+minecraft\.options\.hideGui -> minecraft.gui.hud.isHidden()
+\.getMainCamera\(\) -> .mainCamera()
+pose\.mulPose\( -> pose.rotate(
+\bEntityType\.(?=[A-Z]) -> net.minecraft.world.entity.EntityTypes.
+\ballItemsCopyStream\b -> itemCopies
+\bTabNavigationBar\b -> MenuTabBar
+bar\.updateWidth\( -> bar.arrangeElements(
+content\.positioner\(\), null\) -> content.positioner(), null, !lastStack.isEmpty())
+"setTooltipForNextFrameInternal" -> "setTooltipForNextFrameInternal(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;ZZ)V"
+Identifier style, boolean replace, CallbackInfo info -> Identifier style, boolean replace, boolean gap, CallbackInfo info
+("tooltip\(.*Lnet/minecraft/resources/Identifier;)(.*V") -> $1Z$2
+"Ljava/util/List;size\(\)I" -> "Ljava/util/List;iterator()Ljava/util/Iterator;"
+\bclient\.gui\.Gui; -> client.gui.Hud;
+@Mixin\(Gui\.class\) -> @Mixin(Hud.class)
+method = "renderLevel" -> method = "render"
+Lcom/mojang/blaze3d/pipeline/RenderPipeline; -> Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;
+Entity entity, CallbackInfoReturnable<AABB> info -> Entity entity, float partial, CallbackInfoReturnable<AABB> info
+^logoFile= -> iconFile=

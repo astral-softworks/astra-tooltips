@@ -10,6 +10,7 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -357,7 +358,7 @@ final class SigilTheme {
         boolean[] past = {false};
         ((ClientTextTooltipAccessor) line).astra$text().accept((index, style, point) -> {
             var color = style.getColor();
-            boolean plain = color == null || PLAIN.stream().anyMatch(v -> v.getColor() == color.getValue());
+            boolean plain = color == null || PLAIN.stream().anyMatch(v -> color.equals(TextColor.fromLegacyFormat(v)));
             boolean digit = Character.isDigit(point) || point == '.' || point == ',';
             if (point == ' ' && index > 0) past[0] = true;
             var ink = !plain ? style : style.withItalic(false).withColor(stat && digit && !past[0] ? number : 0xE2EAE8);

@@ -2,7 +2,7 @@ license="PolyForm-Noncommercial-1.0.0"
 
 [[mods]]
 modId="astra_tooltips"
-version="0.5"
+version="${version}"
 displayName="Astra Tooltips"
 logoFile="astra_tooltips.png"
 logoBlur=false
@@ -15,13 +15,13 @@ config="astra_tooltips.mixins.json"
 [[dependencies.astra_tooltips]]
 modId="neoforge"
 type="required"
-versionRange="[26.1.2.130,)"
+versionRange="[${neoforge},)"
 ordering="NONE"
 side="CLIENT"
 
 [[dependencies.astra_tooltips]]
 modId="minecraft"
 type="required"
-versionRange="[26.1.2]"
+versionRange="[${minecraft}]"
 ordering="NONE"
 side="CLIENT"

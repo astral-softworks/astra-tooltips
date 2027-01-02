@@ -1,0 +1,20 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'astra-tooltips'
+
+for (version in file('versions').listFiles().findAll { it.directory }) {
+    include version.name
+    project(":$version.name").projectDir = version
+    for (loader in ['fabric', 'neoforge']) {
+        include "$version.name:$loader"
+        def module = project(":$version.name:$loader")
+        module.projectDir = new File(version, loader)
+        module.projectDir.mkdirs()
+        module.buildFileName = "../../../$loader/build.gradle"
+    }
+}

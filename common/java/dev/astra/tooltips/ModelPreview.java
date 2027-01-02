@@ -43,6 +43,7 @@ public final class ModelPreview {
         level = current;
         last = stack.copy();
         entity = current == null ? null : createEntity(last, current);
+        if (entity != null) entity.setId(-1);
         return entity != null;
     }
 

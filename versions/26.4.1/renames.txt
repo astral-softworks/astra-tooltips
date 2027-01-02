@@ -1,0 +1,25 @@
+import com\.mojang\.renderpearl\.api\.pipeline\.RenderPipeline; -> import com.mojang.blaze3d.pipeline.RenderPipeline;
+net\.minecraft\.client\.renderer\.RenderPipelines\b -> net.minecraft.client.gui.GuiPipeline
+RenderPipelines\.GUI_TEXTURED -> GuiPipeline.TEXTURED
+RenderPipelines\.GUI\b -> GuiPipeline.DEFAULT
+public RenderPipeline pipeline\(\) -> public net.minecraft.client.gui.GuiPipeline pipeline()
+\bMth\.clamp\( -> Clamp.clamp(
+builder\.addTabs\(page\) -> builder.addTab(page.title, page)
+super\(Component\.literal\(title\)\); -> super();
+^            super\(title\);$ ->             super();
+null, !lastStack\.isEmpty\(\)\) -> null, lastStack.isEmpty() ? 0 : 1)
+return PIPELINE; -> return GUI_PIPELINE;
+private static GpuTexture copy; -> private static final net.minecraft.client.gui.GuiPipeline GUI_PIPELINE = net.minecraft.client.gui.GuiPipeline.of(() -> PIPELINE); private static GpuTexture copy;
+target\.getColorTextureView\(\), Optional\.empty\(\), target\.getDepthTextureView\(\), OptionalDouble\.empty\(\) -> net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(), target.getDepthTextureView()
+void extractRenderState\(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a\) \{ -> void extractRenderState(GuiGraphicsExtractor graphics) { int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
+super\.extractRenderState\(graphics, mouseX, mouseY, a\) -> super.extractRenderState(graphics)
+GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo -> GuiGraphicsExtractor graphics, CallbackInfo
+extractWidgetRenderState\(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a\) -> extractWidgetRenderState(GuiGraphicsExtractor graphics)
+var slot = (\(\(AbstractContainerScreenAccessor\) screen\)\.astra\$slot\(\)); -> var widget = $1; var slot = widget == null ? null : widget.slot();
+\(GuiGraphicsExtractor graphics, DeltaTracker delta, CallbackInfo -> (GuiGraphicsExtractor graphics, CallbackInfo
+LootTooltip\.draw\(graphics, delta\) -> LootTooltip.draw(graphics, net.minecraft.client.Minecraft.getInstance().getDeltaTracker())
+boolean replace, boolean gap, -> boolean replace, int gap,
+Lnet/minecraft/resources/Identifier;ZZ\)V -> Lnet/minecraft/resources/Identifier;ZI)V
+("tooltip\(.*Lnet/minecraft/resources/Identifier;)Z -> $1I
+Lcom/mojang/renderpearl/api/pipeline/RenderPipeline; -> Lnet/minecraft/client/gui/GuiPipeline;
+GuiGraphicsExtractor graphics, RenderPipeline pipeline, -> GuiGraphicsExtractor graphics, net.minecraft.client.gui.GuiPipeline pipeline,

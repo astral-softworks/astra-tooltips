@@ -238,7 +238,10 @@ final class GlyphBatch {
             return this;
         }
 
-        @Override
+        public VertexConsumer setUv3(float u, float v) {
+            return this;
+        }
+
         public VertexConsumer setLineWidth(float width) {
             return this;
         }

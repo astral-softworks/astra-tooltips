@@ -1,10 +1,5 @@
-plugins {
-    id 'net.fabricmc.fabric-loom' version '1.20.2'
-}
-
-version = '0.5'
-base.archivesName = 'astra-tooltips-fabric-26.1.2'
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+def remapped = minecraft_version.startsWith('1.')
+apply plugin: remapped ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
 repositories {
     mavenCentral()
@@ -15,17 +10,9 @@ repositories {
 }
 
 dependencies {
-    minecraft 'com.mojang:minecraft:26.1.2'
-    implementation 'net.fabricmc:fabric-loader:0.20.1'
-    implementation 'net.fabricmc.fabric-api:fabric-api:0.155.5+26.1.2'
-    compileOnly 'maven.modrinth:modmenu:18.0.2'
-}
-
-sourceSets.main {
-    java.srcDirs = ['../common/java', 'src/main/java']
-    resources.srcDirs = ['../common/resources', 'src/main/resources']
-}
-
-jar {
-    from('../LICENSE.md') { rename { 'LICENSE_astra_tooltips.md' } }
+    minecraft "com.mojang:minecraft:$minecraft_version"
+    if (remapped) mappings loom.officialMojangMappings()
+    add(remapped ? 'modImplementation' : 'implementation', 'net.fabricmc:fabric-loader:0.20.1')
+    add(remapped ? 'modImplementation' : 'implementation', "net.fabricmc.fabric-api:fabric-api:$fabric_api_version")
+    add(remapped ? 'modCompileOnly' : 'compileOnly', "maven.modrinth:modmenu:$modmenu_version")
 }

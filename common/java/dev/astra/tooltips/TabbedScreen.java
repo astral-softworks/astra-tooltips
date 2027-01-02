@@ -90,7 +90,9 @@ abstract class TabbedScreen extends Screen {
 
         pages = createPages();
         tabs = new TabManager(this::addRenderableWidget, this::removeWidget);
-        bar = TabNavigationBar.builder(tabs, width).addTabs(pages.toArray(Page[]::new)).build();
+        var builder = TabNavigationBar.builder(tabs, width);
+        for (var page : pages) builder.addTabs(page);
+        bar = builder.build();
         addRenderableWidget(bar);
         bar.updateWidth(width);
         int top = bar.getRectangle().bottom();
@@ -259,10 +261,16 @@ abstract class TabbedScreen extends Screen {
 
     protected final class Page extends GridLayoutTab {
 
+        private final Component title;
         private int row;
 
         Page(String title) {
-            super(Component.literal(title));
+            this(Component.literal(title));
+        }
+
+        private Page(Component title) {
+            super(title);
+            this.title = title;
         }
 
         void add(LayoutElement element) {

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import dev.astra.tooltips.TimeStopEffect;
+import dev.astra.tooltips.TimeStopShader;
 import net.minecraft.client.gui.render.GuiRenderer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -41,11 +41,11 @@ public abstract class GuiRendererMixin {
             info.cancel();
             return;
         }
-        if (start < end && astra$isTimeStop(start)) TimeStopEffect.grab();
+        if (start < end && astra$isTimeStop(start)) TimeStopShader.grab();
     }
 
     @Unique
     private boolean astra$isTimeStop(int index) {
-        return ((GuiRendererDrawAccessor) draws.get(index)).astra$pipeline() == TimeStopEffect.PIPELINE;
+        return ((GuiRendererDrawAccessor) draws.get(index)).astra$pipeline() == TimeStopShader.PIPELINE;
     }
 }
