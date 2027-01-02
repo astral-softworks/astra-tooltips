@@ -9,7 +9,6 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientBundleTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
@@ -171,8 +170,7 @@ public final class TooltipCard implements ClientTooltipComponent {
         boolean plain = !config.icon && config.view() == Config.View.OFF && config.theme != TooltipTheme.VANILLA
                 && config.theme != TooltipTheme.COZY && config.hideRarity == Config.HideRarity.NOTHING
                 && !(config.theme != TooltipTheme.ASTRA && stack.isDamageableItem())
-                && !(config.statIcons && stack.has(DataComponents.ATTRIBUTE_MODIFIERS)
-                        && !stack.get(DataComponents.ATTRIBUTE_MODIFIERS).modifiers().isEmpty())
+                && !(config.statIcons && !GearComparison.getModifiers(stack).modifiers().isEmpty())
                 && !(models && ContainerPreview.hasPreview(stack))
                 && !(config.enchantEffects && !EnchantmentHelper.getEnchantmentsForCrafting(stack).isEmpty());
         if (plain && getTotalHeight(lines, font) <= getMaxHeight(config)) return lines;

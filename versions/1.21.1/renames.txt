@@ -1,0 +1,60 @@
+^import dev\.astra\.tooltips\.mixin\.gui\.GuiGraphicsExtractorAccessor;$ -> 
+^import net\.minecraft\.client\.gui\.GuiGraphicsExtractor;$ -> import net.minecraft.client.gui.GuiGraphics;
+^import net\.minecraft\.client\.renderer\.RenderPipelines;$ -> 
+^import net\.minecraft\.client\.input\..*$ -> 
+^import net\.minecraft\.client\.renderer\.rendertype\.RenderTypes;$ -> 
+\brendertype\.RenderType; -> RenderType;
+RenderTypes\. -> RenderType.
+RenderPipelines\.GUI_TEXTURED,  -> 
+\(\(GuiGraphicsExtractorAccessor\) graphics\)\.astra\$state\(\)\.addGuiElement\( -> graphics.draw(
+\bIdentifier\b -> ResourceLocation
+import net\.minecraft\.util\.Util; -> import net.minecraft.Util;
+import net\.minecraft\.util\.ARGB; -> import net.minecraft.util.FastColor;
+\bARGB\. -> FastColor.ARGB32.
+import net\.minecraft\.util\.LightCoordsUtil; -> import net.minecraft.client.renderer.LightTexture;
+LightCoordsUtil\. -> LightTexture.
+implements ClientTooltipComponent \{ -> implements TooltipPart {
+([\w.]+(?:\(i\))?)\.extractText\(graphics,  -> graphics.drawText($1, 
+([\w.]+(?:\(i\))?)\.extractImage\((.*), graphics\); -> graphics.drawImage($1, $2);
+\.getHeight\((?:minecraft\.)?font\) -> .getHeight()
+(camera|getMainCamera\(\))\.position\(\) -> $1.getPosition()
+\.forwardVector\(\) -> .getLookVector()
+minecraft\.gameRenderer\.projectPointToScreen\( -> WorldProjection.toScreen(
+(\w+)\.get\(DataComponents\.EQUIPPABLE\) -> net.minecraft.world.item.Equipable.get($1)
+\b(equippable|worn)\.slot\(\) -> $1.getEquipmentSlot()
+(\w+)\.has\(DataComponents\.GLIDER\) -> $1.getItem() instanceof net.minecraft.world.item.ElytraItem
+stack\.has\(DataComponents\.WEAPON\) -> stack.is(ItemTags.SWORDS) || stack.is(Items.MACE)
+^.*ItemTags\.SPEARS.*$ -> 
+public static int getOutlineColor\(ItemEntity item, Tier tier\) \{ -> public static int getOutlineColor(net.minecraft.world.entity.Entity entity) { if (!(entity instanceof ItemEntity item) || getTier(item.getItem()) == null) return 0; var tier = getTier(item.getItem());
+if \(contents == null\) return List\.of\(\); -> if (contents == null) return stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, net.minecraft.world.item.component.BundleContents.EMPTY).itemCopyStream().toList();
+\.allItemsCopyStream\(\) -> .stream()
+line instanceof ClientTextTooltip text && named -> line instanceof net.minecraft.client.gui.screens.inventory.tooltip.ClientBundleTooltip || line instanceof ClientTextTooltip text && named
+public void extractRenderState\(GuiGraphicsExtractor graphics, (.*)\) \{ -> public void render(GuiGraphics base, $1) { var graphics = new GuiGraphicsExtractor(base);
+super\.extractRenderState\(graphics, -> super.render(base,
+void extractMenuBackground\(GuiGraphicsExtractor graphics\) \{ -> void renderMenuBackground(GuiGraphics base) { var graphics = new GuiGraphicsExtractor(base);
+extractMenuBackground\(graphics, -> renderMenuBackground(base,
+void extractWidgetRenderState\(GuiGraphicsExtractor graphics, (.*)\) \{ -> void renderWidget(GuiGraphics base, $1) { var graphics = new GuiGraphicsExtractor(base);
+TooltipRenderUtil\.extractTooltipBackground\(graphics, (.*), null\); -> TooltipRenderUtil.renderTooltipBackground(graphics.base, $1, 0);
+KeyEvent event -> int key, int scan, int modifiers
+bar\.keyPressed\(event\) -> bar.keyPressed(key)
+keyPressed\(event\) -> keyPressed(key, scan, modifiers)
+event\.key\(\) -> key
+mouse(Clicked|Dragged)\(MouseButtonEvent event(?:, boolean doubled)? -> mouse$1(double mouseX, double mouseY, int button
+super\.mouse(Clicked|Dragged)\(event(?:, doubled)? -> super.mouse$1(mouseX, mouseY, button
+\bdrag\(MouseButtonEvent event\) -> drag(double mouseX, double mouseY, int button)
+\bdrag\(event\) -> drag(mouseX, mouseY, button)
+event\.(x|y|button)\(\) -> event_$1
+event_x -> mouseX
+event_y -> mouseY
+event_button -> button
+(CycleButton\.<.*>builder\(.*), (sample|value)\)$ -> $1).withInitialValue($2)
+(CycleButton\.<.*>builder\(.*\)),$ -> $1).withInitialValue(
+(Minecraft\.getInstance\(\)|minecraft)\.getWindow\(\)\.getGuiScale\(\) -> (float) $1.getWindow().getGuiScale()
+\bMth\.length\( -> (float) Mth.length(
+stack\.getStyledHoverName\(\)\.copy\(\) -> Component.empty().append(stack.getHoverName()).withStyle(stack.getRarity().color()).withStyle(v -> stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME) ? v.withItalic(true) : v)
+bar\.updateWidth\(width\); -> bar.setWidth(width); bar.arrangeElements();
+minecraft\.hasShiftDown\(\) -> net.minecraft.client.gui.screens.Screen.hasShiftDown()
+key\.identifier\(\) -> key.location()
+return stack\.getOrDefault\(DataComponents\.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers\.EMPTY\); -> var own = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY); return own.modifiers().isEmpty() ? stack.getItem().getDefaultAttributeModifiers() : own;
+ATTRIBUTE\.getKey\(attribute\)\.getPath\(\) -> ATTRIBUTE.getKey(attribute).getPath().replaceFirst("^[a-z]+[.]", "")
+particleFrames\("leaf_", 12\) -> particleFrames("cherry_", 12)

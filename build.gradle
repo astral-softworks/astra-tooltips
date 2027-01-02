@@ -10,6 +10,8 @@ configure(subprojects.findAll { it.childProjects.isEmpty() }) {
     def folders = [minecraft_version, it.findProperty('based_on')].findAll()
     def renames = folders.reverse().collect { rootProject.file("versions/$it/renames.txt") }.findAll { it.exists() }
 
+    def skipped = (it.findProperty('without') ?: '').split(',').collect { "**/${it}.java" }
+
     def rules = providers.provider {
         renames.collectMany { it.readLines('UTF-8') }.findAll { it.contains(' -> ') }.collect { it.split(' -> ', 2) }
     }
@@ -25,7 +27,7 @@ configure(subprojects.findAll { it.childProjects.isEmpty() }) {
         filteringCharset = 'UTF-8'
         inputs.files(renames)
         folders.each { from rootProject.file("versions/$it/java") }
-        from rootProject.file('common/java')
+        from(rootProject.file('common/java')) { exclude skipped }
         from rootProject.file("${project.name}/src/main/java")
         filter(adapt)
     }
@@ -45,7 +47,8 @@ configure(subprojects.findAll { it.childProjects.isEmpty() }) {
         folders.each { from rootProject.file("versions/$it/resources") }
         from rootProject.file('common/resources')
         from rootProject.file("${project.name}/src/main/resources")
-        def values = [version: mod_version, minecraft: minecraft_version, neoforge: neoforge_version, java: java_version]
+        def values = [version: mod_version, minecraft: minecraft_version, neoforge: neoforge_version, java: java_version,
+                      fabric_range: minecraft_version.startsWith('1.') ? minecraft_version : "~$minecraft_version"]
         inputs.properties values
         filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'astra_tooltips.mixins.json']) { expand values }
         inputs.files(renames)

@@ -114,9 +114,13 @@ public final class GearComparison {
         return stack.getMaxDamage() - stack.getDamageValue();
     }
 
+    static ItemAttributeModifiers getModifiers(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+    }
+
     private static double getAttributeValue(ItemStack stack, Holder<Attribute> attribute) {
         double sum = 0;
-        for (var entry : stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers()) {
+        for (var entry : getModifiers(stack).modifiers()) {
             if (entry.attribute().equals(attribute) && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE) sum += entry.modifier().amount();
         }
         return sum;

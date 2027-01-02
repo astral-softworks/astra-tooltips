@@ -16,20 +16,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - name: Build Fabric
-        working-directory: fabric
-        run: ./gradlew build
-      - name: Build NeoForge
-        working-directory: neoforge
-        run: ./gradlew build
+      - name: Build every version
+        run: ./gradlew jars
       - name: Upload jars
         env:
           PROJECT: ${{ vars.CURSEFORGE_PROJECT_ID }}
           TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
         run: |
           set -euo pipefail
-          version=$(sed -n "s/^version = '\(.*\)'/\1/p" fabric/build.gradle)
-          for jar in {fabric,neoforge}/build/libs/astra-tooltips-*-"$version".jar; do
+          version=$(sed -n "s/^mod_version=//p" gradle.properties)
+          for jar in build/jars/astra-tooltips-*-"$version".jar; do
             name=$(basename "$jar")
             minecraft=$(cut -d- -f4 <<< "$name")
             case "$name" in

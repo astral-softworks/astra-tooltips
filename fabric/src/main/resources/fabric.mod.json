@@ -10,5 +10,5 @@
   "environment": "client",
   "entrypoints": { "modmenu": ["dev.astra.tooltips.fabric.ModMenuEntry"] },
   "mixins": ["astra_tooltips.mixins.json"],
-  "depends": { "fabricloader": ">=0.19.4", "minecraft": "~${minecraft}", "fabric-api": "*", "java": ">=${java}" }
+  "depends": { "fabricloader": ">=0.19.4", "minecraft": "${fabric_range}", "fabric-api": "*", "java": ">=${java}" }
 }

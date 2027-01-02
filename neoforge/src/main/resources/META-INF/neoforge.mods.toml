@@ -1,3 +1,5 @@
+modLoader="javafml"
+loaderVersion="[1,)"
 license="PolyForm-Noncommercial-1.0.0"
 
 [[mods]]

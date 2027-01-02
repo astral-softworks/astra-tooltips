@@ -1,6 +1,6 @@
 # Astra Tooltips
 
-Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
+Animated item tooltips for Minecraft 1.21.1, 26.1.2, 26.3 and 26.4.1, on Fabric and NeoForge.
 
 - Themes: Astra (default), Dungeons, Bedrock, Jade, Enhanced Vanilla (rarity banner with the item or 3D model on top, coloured enchantment levels, rarity and type tags)
 - A nod to JoJo: hover over a clock and the Cozy buddy stops time in a little black and white bubble, or over a Legendary or Ancient item for menacing letters (turn it off with JoJo references in the settings)
@@ -21,7 +21,9 @@ Animated item tooltips for Minecraft 26.1.2, on Fabric and NeoForge.
 
 Fabric needs [Fabric API](https://modrinth.com/mod/fabric-api). NeoForge needs nothing else.
 
-Build with `./gradlew build` inside `fabric/` or `neoforge/` (Java 25). Shared code is in `common/`.
+Build everything with `./gradlew jars` (Java 25), the jars land in `build/jars`. For one of them use something like `./gradlew :26.3:fabric:build`.
+
+The code in `common/` is written for 26.1.2 and shared by every version. `versions/<minecraft>/` has what is different there: `renames.txt` for small changes (`regex -> replacement`, applied to every line), and `java/` and `resources/` for files that replace the shared ones.
 
 ## License
 
