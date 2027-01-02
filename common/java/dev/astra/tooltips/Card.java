@@ -1,11 +1,13 @@
 package dev.astra.tooltips;
 
+import dev.astra.tooltips.mixin.GraphicsAccessor;
 import dev.astra.tooltips.mixin.TextTooltipAccessor;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.network.chat.Style;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientBundleTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -330,10 +332,14 @@ public final class Card implements ClientTooltipComponent {
         if (overflow <= 0) return;
         graphics.pose().popMatrix();
         Mesh.unclip(graphics);
-        int thumb = Math.max(6, window * window / (window + overflow));
-        int top = y + Math.round((window - thumb) * Math.clamp(scroll / overflow, 0, 1));
-        graphics.fill(x + width + 1, y, x + width + 2, y + window, Tooltips.fade(0x30FFFFFF));
-        graphics.fill(x + width + 1, top, x + width + 2, top + thumb, Tooltips.fade(0xFF000000 | Painter.mix(Tooltips.color(), 0xFFFFFF, 0.3f)));
+        // The bar sits on the frame, so it goes along while the frame is still on its way to this card's size.
+        float left = x + width + 1 + Tooltips.stretchX(), track = Math.max(6, window + Tooltips.stretchY());
+        float thumb = Math.max(6, Tooltips.snap(track * window / (window + overflow)));
+        float top = y + Tooltips.snap((track - thumb) * Math.clamp(scroll / overflow, 0, 1));
+        var bar = new Mesh(graphics.pose(), new ScreenRectangle((int) left, y, 2, (int) Math.ceil(track)), Tooltips.alpha());
+        bar.rect(left, y, left + 1, y + track, 0x30FFFFFF);
+        bar.rect(left, top, left + 1, top + thumb, 0xFF000000 | Painter.mix(Tooltips.color(), 0xFFFFFF, 0.3f));
+        ((GraphicsAccessor) graphics).astra$state().addGuiElement(bar);
     }
 
     private void images(GuiGraphicsExtractor graphics, Font font, int x, int y, int width, int height, boolean centered) {

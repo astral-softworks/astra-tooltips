@@ -243,7 +243,12 @@ public final class Painter {
             }
         }
         if (step <= 0) return;
-        for (int notch = x + 8; notch < x + width - 3; notch += step) mesh.rect(notch, y + 1, notch + 1, y + height - 1, argb(frame, 255));
+        // As many blocks as fit at about this size, sharing out what would be left over.
+        int blocks = Math.max(1, Math.round((width - 1) / (float) step));
+        for (int i = 1; i < blocks; i++) {
+            float notch = x + Tooltips.snap((width - 1) * i / (float) blocks);
+            mesh.rect(notch, y + 1, notch + 1, y + height - 1, argb(frame, 255));
+        }
     }
 
     private static void tile(Mesh mesh, int x, int y, int width, int height, int frame, int back) {

@@ -93,6 +93,8 @@ public final class Tooltips {
     private static boolean clipped;
     // The card as last drawn, frame included.
     private static float boxLeft, boxTop, boxRight, boxBottom;
+    // Where the gliding frame ends, and how far that is past the lines being drawn.
+    private static float frameRight, frameBottom, stretchX, stretchY;
     // What a first find lights up: the panel with the text, and the item's own where it stands apart.
     private static float[] greeted = new float[4];
     private static float[] stage;
@@ -252,6 +254,19 @@ public final class Tooltips {
         return swing;
     }
 
+    static float stretchX() {
+        return stretchX;
+    }
+
+    static float stretchY() {
+        return stretchY;
+    }
+
+    private static void stretch(float right, float bottom) {
+        stretchX = frameRight - right;
+        stretchY = frameBottom - bottom;
+    }
+
     static float scrolled() {
         return snap(scroll);
     }
@@ -317,6 +332,7 @@ public final class Tooltips {
             var kind = Kind.of(stack);
             // Above the text of the card it opens from.
             if (depth > 1) graphics.nextStratum();
+            stretchX = stretchY = 0;
             Painter.bare();
             Painter.about(stack);
             Painter.draw(graphics, kind, Kind.foil(stack), Sigil.color(stack, kind), newX, newY, newWidth, newHeight, 10, 10, pushed ? alpha() : 1, now);
@@ -380,6 +396,8 @@ public final class Tooltips {
             clipped = true;
         }
         ink = 1;
+        frameRight = lead + currentWidth;
+        frameBottom = currentHeight;
         if (swap < 1 && past != null) {
             int shift = headShift;
             headShift += head - pastHead;
@@ -387,6 +405,7 @@ public final class Tooltips {
             headShift = shift;
             ink = inkOf(swap);
         }
+        stretch(width, height);
         // Lines keep their size while the panel grows or shrinks around them, and are cut off at its edges.
         // end() takes this off again.
         graphics.pose().pushMatrix();
@@ -397,6 +416,7 @@ public final class Tooltips {
         ink = leaving ? pastInk * Math.max(0, 1 - swap / HALFWAY) : swap < 1 ? inkOf(swap) : 1;
         if (ink <= 0.03f) return;
         old = leaving;
+        stretch(moveX + width, moveY + height);
         graphics.pose().pushMatrix();
         graphics.pose().translate(snap(moveX), snap(moveY));
         int line = y;
@@ -504,6 +524,8 @@ public final class Tooltips {
         boolean centered = Config.get().theme == Theme.VANILLA;
         boolean resizing = swap < 1 || shownWidth != width || shownHeight != height;
         float left = center - shownWidth / 2, top = base - shownHeight;
+        frameRight = left + shownWidth - x;
+        frameBottom = height;
         int side = Config.get().theme == Theme.ASTRA || Config.get().theme == Theme.COZY || centered ? 6 : 2;
         if (resizing) Mesh.clip(graphics, (int) Math.floor(left) - side, (int) Math.floor(top) - 3, (int) Math.ceil(left + shownWidth) + side, (int) Math.ceil(base) + 3);
         if (swap < 1 && look.past != null) {

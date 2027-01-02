@@ -7,7 +7,7 @@ import net.minecraft.util.Mth;
 
 /**
  * What grows on a card, made of the game's own block and particle textures: snowflakes and icicles on cold items,
- * embers on fiery ones, bubbles and drips, falling leaves and souls. A resource pack restyles these along
+ * bubbles and drips, falling leaves and souls. A resource pack restyles these along
  * with the game.
  */
 final class Scenery {
@@ -15,8 +15,6 @@ final class Scenery {
     private static final Identifier BUBBLE = particle("bubble");
     private static final Identifier DRIP = particle("drip_hang");
     private static final Identifier DROP = particle("drip_fall");
-    private static final Identifier FLAME = particle("flame");
-    private static final Identifier EMBER = particle("lava");
     private static final Identifier[] LEAVES = frames("leaf_", 12);
     private static final Identifier[] DUST = frames("generic_", 8);
     private static final Identifier[] SOULS = frames("soul_", 11);
@@ -46,7 +44,6 @@ final class Scenery {
         int x0 = Math.round(left), y0 = Math.round(top), x1 = Math.round(right), y1 = Math.round(bottom);
         switch (element) {
             case FROST -> frost(graphics, x0, y0, x1, y1, alpha, time);
-            case FIRE -> fire(graphics, x0, y0, x1, y1, alpha, time);
             case WATER -> water(graphics, x0, y0, x1, y1, alpha, time);
             case NATURE -> nature(graphics, x0, y0, x1, y1, alpha, time);
             case CURSE -> curse(graphics, x0, y0, x1, y1, alpha, time);
@@ -77,11 +74,6 @@ final class Scenery {
             // The side toward the light.
             if (wide > 1) graphics.fill(x + (4 - wide) / 2, y + row, x + (4 - wide) / 2 + 1, y + row + 1, tint(0xEAF4FF, alpha * 0.7f));
         }
-    }
-
-    private static void fire(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
-        drift(2200, 9, false, 8, time, right - left - 10, bottom - top, (i, x, y, fade) ->
-                sprite(graphics, noise(i, 6) < 0.4f ? FLAME : EMBER, left + 1 + sway(i, x, time, 2), top + y, 8, 0xFFFFFF, fade * alpha * 0.45f));
     }
 
     private static void water(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, float alpha, float time) {
